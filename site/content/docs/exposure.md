@@ -61,4 +61,4 @@ Every finding carries its evidence and a suggested fix. The HTML report footer s
 
 ## Hosted version
 
-Prefer a hosted version? [Quick check](https://app.openosint.tech/check?utm_source=openosint.tech&utm_medium=referral&utm_campaign=exposure) runs one-off checks on a company, website or email sender in the browser; the first check is free, no account. For ongoing work, the [Investigator Board](https://app.openosint.tech/?utm_source=openosint.tech&utm_medium=referral&utm_campaign=exposure) keeps cases with sources, connections and a signed PDF report.
+Prefer a hosted version? [Quick check](https://app.openosint.tech/check?utm_source=openosint_tech&utm_medium=referral&utm_campaign=exposure) runs one-off checks on a company, website or email sender in the browser; the first check is free, no account. For ongoing work, the [Investigator Board](https://app.openosint.tech/?utm_source=openosint_tech&utm_medium=referral&utm_campaign=exposure) keeps cases with sources, connections and a signed PDF report.

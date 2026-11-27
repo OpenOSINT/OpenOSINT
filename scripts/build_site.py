@@ -29,7 +29,7 @@ SITE = ROOT / "site"
 DOCS = ROOT / "docs"
 BASE_URL = "https://openosint.tech"
 REPO_URL = "https://github.com/OpenOSINT/OpenOSINT"
-HOSTED_URL = "https://app.openosint.tech/?utm_source=openosint.tech&utm_medium=referral&utm_campaign=nav"
+HOSTED_URL = "https://app.openosint.tech/?utm_source=openosint_tech&utm_medium=referral&utm_campaign=nav"
 CONTACT = "mailto:commercial@openosint.tech"
 WORDS_PER_MINUTE = 220
 # MCP-only helpers that are not part of the "N investigation tools" catalog (same set as tests/test_docs_consistency.py).

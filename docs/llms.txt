@@ -72,8 +72,8 @@ holehe, sherlock, sublist3r, phoneinfoga — must be present in PATH
 
 ## Hosted version
 The engine is open source; two hosted products are built on it:
-- [Quick check](https://app.openosint.tech/check?utm_source=openosint.tech&utm_medium=llms-txt) — one-off checks on a company, website or email sender in the browser. First check free, no account; then credit packs.
-- [Investigator Board](https://app.openosint.tech/?utm_source=openosint.tech&utm_medium=llms-txt) — cases with sources, confirmed connections and a signed PDF report.
+- [Quick check](https://app.openosint.tech/check?utm_source=openosint_tech&utm_medium=llms-txt) — one-off checks on a company, website or email sender in the browser. First check free, no account; then credit packs.
+- [Investigator Board](https://app.openosint.tech/?utm_source=openosint_tech&utm_medium=llms-txt) — cases with sources, confirmed connections and a signed PDF report.
 
 ## License
 MIT
