@@ -87,8 +87,9 @@ def project_version() -> str:
 
 
 def stars_display(stars: int) -> str:
-    step = 100 if stars >= 1000 else 10
-    return f"{stars // step * step:,}+"
+    if stars >= 1000:
+        return f"{stars // 100 / 10:g}k+"  # rounded down: 1975 -> 1.9k+
+    return f"{stars // 10 * 10}+"
 
 
 def git_date(path: str) -> str:
@@ -274,7 +275,7 @@ def org_ld() -> dict:
         "name": "OpenOSINT",
         "url": BASE_URL + "/",
         "logo": BASE_URL + "/logo.svg",
-        "description": "Open-source engine for passive checks of public information, with a hosted version, OpenOSINT Cloud.",
+        "description": "Open-source engine for passive checks of public information. Two hosted products run on it: Quick check (one-off checks on a company, website or email sender) and Investigator Board (cases with sources, connections and a signed PDF report).",
         "email": "commercial@openosint.tech",
         "sameAs": [REPO_URL, "https://app.openosint.tech/"],
     }

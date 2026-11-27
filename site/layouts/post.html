@@ -6,6 +6,9 @@
     <h1>{{ page.title }}</h1>
     <p class="meta"><time datetime="{{ page.date }}">{{ page.date }}</time> &middot; {{ page.reading_minutes }} min read</p>
     {{ page.body|safe }}
+    <aside class="oo-cta">
+      <p>Want to try this without installing anything? Run a quick check in the browser, first check free: <a href="https://app.openosint.tech/check?utm_source=openosint.tech&amp;utm_medium=blog">app.openosint.tech/check</a></p>
+    </aside>
   </article>
 </div>
 {% endblock %}

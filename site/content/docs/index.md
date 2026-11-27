@@ -33,7 +33,7 @@ Security researchers, analysts and developers who want repeatable lookups on dom
 3. Run your first investigation in the [quickstart](/docs/quickstart/).
 4. Browse the [CLI reference](/docs/cli/) and the [tools reference](/tools/).
 
-For a hosted version with no setup, see [OpenOSINT Cloud](https://app.openosint.tech/?utm_source=docs&utm_medium=referral&utm_campaign=docs) (first check free, no account).
+No setup? Two hosted products run on this engine. [Quick check](https://app.openosint.tech/check?utm_source=openosint.tech&utm_medium=referral&utm_campaign=docs) runs one-off checks on a company, website or email sender; the first check is free, no account. The [Investigator Board](https://app.openosint.tech/?utm_source=openosint.tech&utm_medium=referral&utm_campaign=docs) keeps cases with sources, connections and a signed PDF report.
 
 ## Compared with other tools
 
