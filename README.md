@@ -167,6 +167,16 @@ _Open: Breach / Compromised-Credential Data · Email / Identity Lookup · Reside
 
 Sponsor on [Open Collective](https://opencollective.com/openosint_oss) · tiers in [SPONSORSHIP.md](SPONSORSHIP.md) · commercial license and support: [COMMERCIAL.md](./COMMERCIAL.md).
 
+## Programs
+
+<!-- PROGRAMS:START -->
+
+<a href="https://www.microsoft.com/startups"><img src="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/assets/badges/microsoft-for-startups.png" alt="Microsoft for Startups badge" height="80"></a>
+
+OpenOSINT is part of Microsoft for Startups.
+
+<!-- PROGRAMS:END -->
+
 ## Contributing
 
 Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Maintainer: [Tommaso Bertocchi](https://x.com/SonoTommy_) · [@openosint_oss](https://x.com/openosint_oss). Contributors: [@consocio](https://github.com/consocio) ([#6](https://github.com/OpenOSINT/OpenOSINT/pull/6)).
