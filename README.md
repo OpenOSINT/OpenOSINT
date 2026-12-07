@@ -193,4 +193,4 @@ MIT. See [LICENSE](./LICENSE).
 
 ## Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=OpenOSINT/OpenOSINT&type=Date)](https://star-history.com/#OpenOSINT/OpenOSINT&Date)
+[![Star History Chart](https://star-history.dera.page/svg?repos=OpenOSINT/OpenOSINT&type=Date)](https://star-history.dera.page/#OpenOSINT/OpenOSINT&Date)
