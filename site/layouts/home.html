@@ -1,46 +1,129 @@
 {% extends "base.html" %}
+{% block announce %}
+<div class="announce">
+  <div class="wrap">
+    <span>Open source under the MIT licence &middot; {{ site.stars_display }} stars on GitHub</span>
+    <a href="/law-enforcement/">Free for law enforcement &rarr;</a>
+  </div>
+</div>
+{% endblock %}
 {% block main %}
-  <section class="intro" aria-label="Introduction">
-    <div class="wrap">
-      <h1>OpenOSINT</h1>
-      <p class="lead">The OSINT toolkit for AI agents: Agent Skill, MCP server and CLI. Passive by default, no API keys needed to start, and every finding cites the tool call that produced it.</p>
-      <div class="hero-actions">
-        <a class="btn" href="/docs/agent-skill/">Add the Agent Skill</a>
-        <a class="btn btn-secondary" href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">View on GitHub &middot; {{ site.stars_display }} stars</a>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="quickstart">
-    <div class="wrap">
-      <h2 id="quickstart">Quickstart</h2>
-      <p class="muted">Needs <a href="https://docs.astral.sh/uv/getting-started/installation/" rel="noopener">uv</a>. No API keys for the default flow.</p>
-      <h3>Claude Code plugin</h3>
-      <pre><code>/plugin marketplace add OpenOSINT/OpenOSINT
-/plugin install openosint@openosint
-/openosint:osint example.com</code></pre>
-      <h3>Any agent</h3>
-      <pre><code>npx skills add OpenOSINT/OpenOSINT</code></pre>
-      <h3>MCP server and pip</h3>
-      <pre><code>claude mcp add openosint -- uvx --from openosint openosint-mcp
-pip install openosint &amp;&amp; openosint exposure example.com</code></pre>
-      <p>Details: <a href="/docs/agent-skill/">Agent Skill and plugin</a> &middot; <a href="/docs/mcp/">MCP clients</a> &middot; <a href="/docs/cli/">CLI reference</a> &middot; <a href="/docs/web-ui/">Web UI</a> &middot; <a href="/docs/install/">Install</a></p>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="hosted">
-    <div class="wrap">
-      <h2 id="hosted">Hosted version</h2>
-      <div class="plans">
-        <div class="plan">
-          <div>
-            <h3>OpenOSINT Investigator Board</h3>
-            <p>The same engine powers the OpenOSINT Investigator Board, a hosted case board for investigators: company lookups with sources, confirmed connections and a signed PDF report. See a sample case rebuilt from public records.</p>
-          </div>
-          <a class="btn" href="https://app.openosint.tech/cases/azerbaijani-laundromat?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=home">See a sample case</a>
+  <header class="hero home-hero">
+    <div class="media hero-media">
+      <video id="hero-video" class="poster" data-video="home-hero" data-eager autoplay muted loop playsinline preload="metadata" poster="/assets/video/home-hero-poster.jpg" role="img" aria-label="Drone view of a city and a river at dusk, with the lights coming on. Stock footage."></video>
+      <div class="shade"></div>
+      <div class="hero-copy">
+        <h1>Open-source intelligence, on the record.</h1>
+        <p>{{ site.tool_count }} public-source tools. Passive by default. Every finding cites the call that produced it.</p>
+        <div class="hero-actions" style="margin-top:24px">
+          <a class="btn" href="/docs/agent-skill/">Add the Agent Skill <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 7h11M7 2l5 5-5 5"/></svg></a>
+          <a class="btn btn-secondary" href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">View on GitHub &middot; {{ site.stars_display }} stars</a>
         </div>
       </div>
+      <button type="button" class="pause" data-pause="#hero-video" aria-label="Pause video"><svg class="i-pause" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><rect x="2" y="1" width="3" height="12"/><rect x="9" y="1" width="3" height="12"/></svg><svg class="i-play" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M3 1l9 6-9 6z"/></svg></button>
     </div>
+  </header>
+
+  <section class="wrap band" aria-labelledby="what">
+    <p class="label" id="what">What it does</p>
+    <div class="cols">
+      <div>
+        <p class="h-light">An OSINT agent that shows its work. Run it from your terminal, your AI assistant or the browser.</p>
+        <p style="font-size:18px;color:var(--body)">Ask about a domain, company, email or handle. The agent calls real tools, keeps the output and tells you which call produced each finding.</p>
+        <a class="btn" href="/docs/install/">Install in one command <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 7h11M7 2l5 5-5 5"/></svg></a>
+      </div>
+      <figure class="terminal">
+        <div class="bar-t"><span>~ openosint exposure example.com</span><span>real output, trimmed</span></div>
+        <pre data-nocopy><code><span class="ln">$ uvx openosint exposure example.com</span><span class="ln">Grade: <span class="warn">B</span>  Score: <span class="warn">88/100</span></span><span class="ln">Checks: email OK, registration OK (passive)</span><span class="ln cont">tls OK, http_headers OK (these touch the target)</span><span class="ln"><span class="warn">[LOW]</span> DMARC has no aggregate report address</span><span class="ln"><span class="warn">[LOW]</span> Strict-Transport-Security header missing</span></code></pre>
+        <figcaption>External exposure report (beta): email authentication, TLS, registration and security headers, graded A to F.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="band band-grey" aria-labelledby="investigate">
+    <div class="wrap">
+      <div class="head-row">
+        <p class="label" id="investigate">What you can investigate</p>
+        <a href="/tools/">All {{ site.tool_count }} tools</a>
+      </div>
+      <p class="lead">Public sources, grouped by what you are looking at.</p>
+      <div class="cats">
+        {%- macro tile(href, image, alt, title, tools, external=False) %}
+        <a class="cat" href="{{ href }}"{% if external %} rel="noopener"{% endif %}>
+          <picture><source type="image/webp" srcset="/assets/img/home/{{ image }}-480.webp 1x, /assets/img/home/{{ image }}-960.webp 2x"><img src="/assets/img/home/{{ image }}-480.jpg" srcset="/assets/img/home/{{ image }}-480.jpg 1x, /assets/img/home/{{ image }}-960.jpg 2x" alt="{{ alt }}" width="480" height="360" loading="lazy" decoding="async"></picture>
+          <div class="shade"></div><span><b>{{ title }}</b><small>{{ tools }}</small></span>
+        </a>
+        {%- endmacro %}
+        {{ tile("/tools/", "tile-domains", "Rack-mounted servers with glowing blue lights and green status LEDs.", "Domains", "dns · rdap · whois") }}
+        {{ tile("/tools/", "tile-infrastructure", "Bundles of fibre-optic patch cables plugged into a network patch panel.", "Infrastructure", "ip · shodan · censys") }}
+        {{ tile(site.hosted_url, "tile-companies", "Three glass skyscrapers seen from below against a blue sky with clouds.", "Companies", "registries · officers · sanctions", True) }}
+        {{ tile("/tools/", "tile-accounts", "A smartphone glowing in a dark room, showing a social media post.", "Accounts", "email · username · breach") }}
+        {{ tile("/tools/", "tile-news", "Close-up of a vintage globe in warm lamplight, showing Russia, Central Asia and China.", "News & places", "gdelt_geo · paste · dorks") }}
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap band" aria-labelledby="ways">
+    <p class="label" id="ways">Three ways in</p>
+    <div class="ways">
+      <a href="/docs/"><h3>Open-source agent</h3><p>Web app with chat, entity graph and news globe; CLI, MCP server, Claude Code plugin. Runs on your machine, with Anthropic, OpenAI or a local model.</p></a>
+      <a href="{{ site.hosted_url }}" rel="noopener"><h3>Investigator Board</h3><p>A hosted case board: company lookups with sources, confirmed connections and a signed PDF report with an AI use log.</p></a>
+      <a href="/law-enforcement/"><h3>For law enforcement</h3><p>Free for police and public agencies. Self-host it, or ask for free access to the board.</p></a>
+    </div>
+    <figure class="finding" style="margin:40px 0 0">
+      <figcaption class="muted">How a finding looks on the board (illustration)</figcaption>
+      <h3>Finding &middot; example.com</h3>
+      <p style="margin:0">Registrar: RESERVED-Internet Assigned Numbers Authority</p>
+      <dl>
+        <dt>Tool call</dt><dd>search_rdap("example.com")</dd>
+        <dt>Source</dt><dd>rdap.verisign.com/com/v1/domain/example.com</dd>
+        <dt>Observed</dt><dd>2026-12-09 18:40 UTC</dd>
+      </dl>
+      <div class="fake-btns" aria-hidden="true"><span>Confirm</span><span>Discard</span></div>
+    </figure>
+    <div class="actions">
+      <a class="btn btn-secondary" href="https://app.openosint.tech/cases/azerbaijani-laundromat?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=home" rel="noopener">See a sample case</a>
+    </div>
+  </section>
+
+  <section class="band band-grey" aria-labelledby="blog">
+    <div class="wrap">
+      <div class="head-row">
+        <p class="label" id="blog">From the blog</p>
+        <a href="/blog/">View all</a>
+      </div>
+      <div class="posts">
+        {%- for post in page.featured %}
+        <a href="{{ post.url }}">
+          <picture><source type="image/webp" srcset="/assets/img/home/{{ post.image }}-480.webp 1x, /assets/img/home/{{ post.image }}-960.webp 2x"><img src="/assets/img/home/{{ post.image }}-480.jpg" srcset="/assets/img/home/{{ post.image }}-480.jpg 1x, /assets/img/home/{{ post.image }}-960.jpg 2x" alt="{{ post.alt }}" width="480" height="270" loading="lazy" decoding="async"></picture>
+          <time datetime="{{ post.date }}">{{ post.label }}</time>
+          <strong>{{ post.title }}</strong>
+          <span class="more">READ MORE</span>
+        </a>
+        {%- endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap band" aria-labelledby="quickstart">
+    <p class="label" id="quickstart">Quickstart</p>
+    <p class="muted">Needs <a href="https://docs.astral.sh/uv/getting-started/installation/" rel="noopener">uv</a>. No API keys for the default flow.</p>
+    <div class="cols">
+      <div>
+        <h2 style="font-size:22px;font-weight:500;margin:0 0 8px">Claude Code plugin</h2>
+        <pre class="wrap-code"><code>/plugin marketplace add OpenOSINT/OpenOSINT
+/plugin install openosint@openosint
+/openosint:osint example.com</code></pre>
+      </div>
+      <div>
+        <h2 style="font-size:22px;font-weight:500;margin:0 0 8px">Any agent</h2>
+        <pre class="wrap-code"><code>npx skills add OpenOSINT/OpenOSINT</code></pre>
+        <h2 style="font-size:22px;font-weight:500;margin:16px 0 8px">MCP server and pip</h2>
+        <pre class="wrap-code"><code>claude mcp add openosint -- uvx --from openosint openosint-mcp
+pip install openosint &amp;&amp; openosint exposure example.com</code></pre>
+      </div>
+    </div>
+    <p>Details: <a href="/docs/agent-skill/">Agent Skill and plugin</a> &middot; <a href="/docs/mcp/">MCP clients</a> &middot; <a href="/docs/cli/">CLI reference</a> &middot; <a href="/docs/web-ui/">Web UI</a> &middot; <a href="/docs/install/">Install</a></p>
   </section>
 
 {% include "partials/sponsors.html" %}

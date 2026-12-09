@@ -6,12 +6,12 @@
 <title>Tools reference: 21 OSINT tools | OpenOSINT</title>
 <meta name="description" content="Reference for all 21 OpenOSINT tools: what each finds, its noise level, the API key or binary it needs, and example output.">
 <link rel="canonical" href="https://openosint.tech/tools/">
-<meta name="theme-color" content="#16181b">
+<meta name="theme-color" content="#0b2340">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="preload" href="/assets/fonts/HankenGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/Barlow-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <meta property="og:site_name" content="OpenOSINT">
 <meta property="og:type" content="website">
@@ -57,22 +57,26 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap bar">
-    <a class="logo" href="/"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="2" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3"/><path d="M11 6v10M6 11h10" stroke="currentColor" stroke-width="1.5"/></svg>OpenOSINT</a>
+    <a class="logo" href="/"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true"><rect x="1" y="1" width="24" height="24" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="13" r="5" stroke="#1a5dab" stroke-width="2"/><path d="M13 1v6M13 19v6M1 13h6M19 13h6" stroke="currentColor" stroke-width="2"/></svg>OpenOSINT</a>
     <nav class="nav" aria-label="Main">
-      <a href="/docs/">Docs</a>
+      <a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">Open source</a>
+      <a href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener">Investigator Board</a>
+      <a href="/law-enforcement/">Law enforcement</a>
       <a href="/tools/" aria-current="page">Tools</a>
       <a href="/blog/">Blog</a>
-      <a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">GitHub</a>
+      <a href="/docs/">Docs</a>
     </nav>
     <div class="bar-right">
-      <a class="btn btn-small" href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav">Investigator Board</a>
+      <a class="btn btn-small" href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener">Open the board <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 7h11M7 2l5 5-5 5"/></svg></a>
       <details class="menu">
         <summary>Menu</summary>
         <div class="menu-panel">
-          <a href="/docs/">Docs</a>
-          <a href="/tools/">Tools</a>
+          <a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">Open source</a>
+          <a href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener">Investigator Board</a>
+          <a href="/law-enforcement/">Law enforcement</a>
+          <a href="/tools/" aria-current="page">Tools</a>
           <a href="/blog/">Blog</a>
-          <a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">GitHub</a>
+          <a href="/docs/">Docs</a>
         </div>
       </details>
     </div>
@@ -80,104 +84,45 @@
 </header>
 
 <main id="main">
+<section class="tools-head" aria-label="Tools reference">
+  <div class="wrap">
+    <p class="label">Tools</p>
+    <h1>21 public-source tools</h1>
+    <p class="lead">Only passive tools are on by default. Tools that touch the target or send many requests from your IP stay off until you opt in with <code>--allow-active</code>.</p>
+  </div>
+</section>
 <div class="wrap page">
-  <div class="docs">
-    <nav class="docs-side" aria-label="Documentation">
-<div class="docs-links">
-  <h2>Get started</h2>
-  <ul>
-    <li><a href="/docs/">Overview</a></li>
-    <li><a href="/docs/agent-skill/">Agent Skill &amp; plugin</a></li>
-    <li><a href="/docs/install/">Install</a></li>
-    <li><a href="/docs/quickstart/">Quickstart</a></li>
-  </ul>
-  <h2>Use</h2>
-  <ul>
-    <li><a href="/docs/mcp/">MCP server</a></li>
-    <li><a href="/docs/web-ui/">Web UI</a></li>
-    <li><a href="/docs/configuration/">Configuration</a></li>
-    <li><a href="/docs/bright-data/">Bright Data</a></li>
-  </ul>
-  <h2>Reference</h2>
-  <ul>
-    <li><a href="/tools/" aria-current="page">Tools reference</a></li>
-    <li><a href="/docs/cli/">CLI reference</a></li>
-    <li><a href="/docs/safety/">Safety</a></li>
-    <li><a href="/docs/exposure/">Exposure report</a></li>
-    <li><a href="/docs/entity-graph/">Entity graph</a></li>
-    <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
-  </ul>
-  <p class="docs-version">Version 2.38.2</p>
-</div>
-</nav>
-    <article class="prose">
-      <details class="docs-menu">
-        <summary>Documentation menu</summary>
-        
-<div class="docs-links">
-  <h2>Get started</h2>
-  <ul>
-    <li><a href="/docs/">Overview</a></li>
-    <li><a href="/docs/agent-skill/">Agent Skill &amp; plugin</a></li>
-    <li><a href="/docs/install/">Install</a></li>
-    <li><a href="/docs/quickstart/">Quickstart</a></li>
-  </ul>
-  <h2>Use</h2>
-  <ul>
-    <li><a href="/docs/mcp/">MCP server</a></li>
-    <li><a href="/docs/web-ui/">Web UI</a></li>
-    <li><a href="/docs/configuration/">Configuration</a></li>
-    <li><a href="/docs/bright-data/">Bright Data</a></li>
-  </ul>
-  <h2>Reference</h2>
-  <ul>
-    <li><a href="/tools/" aria-current="page">Tools reference</a></li>
-    <li><a href="/docs/cli/">CLI reference</a></li>
-    <li><a href="/docs/safety/">Safety</a></li>
-    <li><a href="/docs/exposure/">Exposure report</a></li>
-    <li><a href="/docs/entity-graph/">Entity graph</a></li>
-    <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
-  </ul>
-  <p class="docs-version">Version 2.38.2</p>
-</div>
-
-      </details>
-      <nav class="crumbs" aria-label="Breadcrumb">
-        <ol>
-          <li><a href="/">Home</a></li>
-          <li><a href="/docs/">Docs</a></li>
-          <li>Tools reference</li>
-        </ol>
-      </nav>
-      <h1>Tools reference</h1>
-      <p class="lead">OpenOSINT ships 21 investigation tools. Each one wraps an external API, a binary or a local computation. They are available through the <a href="/docs/quickstart/">CLI and REPL</a>, the <a href="/docs/mcp/">MCP server</a> and the <a href="/docs/web-ui/">web UI</a>. The Source, Noise and Needs columns are generated from the code, so they match the version you install.</p>
-<p>Noise levels (<a href="/docs/safety/">what they mean</a>): passive tools are on by default; tools that touch the target or are noisy need <code>--allow-active</code>.</p>
+  <div class="prose wide">
+    <p class="lead">OpenOSINT ships 21 investigation tools. Each one wraps an external API, a binary or a local computation. They are available through the <a href="/docs/quickstart/">CLI and REPL</a>, the <a href="/docs/mcp/">MCP server</a> and the <a href="/docs/web-ui/">web UI</a>. The Source, Noise and Needs columns are generated from the code, so they match the version you install.</p>
+<p>What each noise level means: <a href="/docs/safety/">safety guide</a>.</p>
 <p><b>Referral links.</b> The Bright Data links on this page are referral links: OpenOSINT earns a commission if you sign up through them, at no extra cost to you.</p>
 <p>Setting up the three Bright Data tools (<code>search_dorks_live</code>, <code>search_footprint</code>, <code>scrape_url</code>): <a href="/docs/bright-data/">Using OpenOSINT with Bright Data</a>.</p>
 
-<div class="table-wrap" tabindex="0" role="region" aria-label="Table"><table>
+<div class="chips" role="group" aria-label="Filter by API key" data-chips hidden><button type="button" class="chip" data-filter="all" aria-pressed="true">All 21</button><button type="button" class="chip" data-filter="none" aria-pressed="false">No key</button><button type="button" class="chip" data-filter="optional" aria-pressed="false">Optional key</button><button type="button" class="chip" data-filter="required" aria-pressed="false">Key required</button></div>
+<p class="muted" role="status" data-count hidden></p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table"><table class="tools-table" id="tools-table">
 <tr><th>Tool</th><th>Source</th><th>What it finds</th><th>Noise</th><th>Needs</th></tr>
-<tr><td><a href="#search_email"><code>search_email</code></a></td><td>holehe</td><td>Accounts linked to an email (noisy, off by default)</td><td>noisy</td><td class="needs"><code>holehe</code> on PATH; <code>--allow-active</code></td></tr>
-<tr><td><a href="#search_username"><code>search_username</code></a></td><td>sherlock</td><td>Accounts across 300+ platforms (noisy, off by default)</td><td>noisy</td><td class="needs"><code>sherlock</code> on PATH; <code>--allow-active</code></td></tr>
-<tr><td><a href="#search_breach"><code>search_breach</code></a></td><td>HaveIBeenPwned API</td><td>Data breach exposure</td><td>passive</td><td class="needs"><code>HIBP_API_KEY</code></td></tr>
-<tr><td><a href="#search_whois"><code>search_whois</code></a></td><td>python-whois</td><td>Domain registration data</td><td>passive</td><td class="needs">&mdash;</td></tr>
-<tr><td><a href="#search_ip"><code>search_ip</code></a></td><td>ipinfo.io</td><td>Geolocation, ASN, hostname</td><td>passive</td><td class="needs"><code>IPINFO_TOKEN</code> (optional)</td></tr>
-<tr><td><a href="#search_domain"><code>search_domain</code></a></td><td>sublist3r</td><td>Subdomain enumeration</td><td>noisy</td><td class="needs"><code>sublist3r</code> on PATH; <code>--allow-active</code></td></tr>
-<tr><td><a href="#generate_dorks"><code>generate_dorks</code></a></td><td>built-in</td><td>12 targeted Google dork URLs</td><td>passive</td><td class="needs">&mdash;</td></tr>
-<tr><td><a href="#search_paste"><code>search_paste</code></a></td><td>psbdmp.ws</td><td>Pastebin dump mentions</td><td>passive</td><td class="needs">&mdash;</td></tr>
-<tr><td><a href="#search_phone"><code>search_phone</code></a></td><td>phoneinfoga</td><td>Carrier, country, line type</td><td>unverified</td><td class="needs"><code>phoneinfoga</code> on PATH; <code>--allow-active</code></td></tr>
-<tr><td><a href="#search_shodan"><code>search_shodan</code></a></td><td>Shodan API</td><td>Host banners, open ports</td><td>passive</td><td class="needs"><code>SHODAN_API_KEY</code></td></tr>
-<tr><td><a href="#search_virustotal"><code>search_virustotal</code></a></td><td>VirusTotal API</td><td>URL / hash / IP analysis</td><td>passive</td><td class="needs"><code>VIRUSTOTAL_API_KEY</code></td></tr>
-<tr><td><a href="#search_censys"><code>search_censys</code></a></td><td>Censys API</td><td>Open ports, services, certs</td><td>passive</td><td class="needs"><code>CENSYS_API_ID</code>; <code>CENSYS_SECRET</code></td></tr>
-<tr><td><a href="#search_ip2location"><code>search_ip2location</code></a></td><td>IP2Location API</td><td>Geo, ISP, VPN/Proxy/Tor detection</td><td>passive</td><td class="needs"><code>IP2LOCATION_API_KEY</code></td></tr>
-<tr><td><a href="#search_abuseipdb"><code>search_abuseipdb</code></a></td><td>AbuseIPDB v2 API</td><td>Abuse score, reports, ISP</td><td>passive</td><td class="needs"><code>ABUSEIPDB_API_KEY</code></td></tr>
-<tr><td><a href="#search_github"><code>search_github</code></a></td><td>GitHub REST API</td><td>Profile, repos, commit-discovered emails</td><td>passive</td><td class="needs"><code>GITHUB_TOKEN</code> (optional)</td></tr>
-<tr><td><a href="#search_rdap"><code>search_rdap</code></a></td><td>RDAP (IANA bootstrap)</td><td>Registrar, dates, name servers, status</td><td>passive</td><td class="needs">&mdash;</td></tr>
-<tr><td><a href="#search_dns"><code>search_dns</code></a></td><td>dnspython (built-in)</td><td>A/AAAA/MX/NS/TXT/CNAME/SOA, SPF/DMARC/DKIM</td><td>passive</td><td class="needs">&mdash;</td></tr>
-<tr><td><a href="#search_gdelt_geo"><code>search_gdelt_geo</code></a></td><td>GDELT 15-minute GKG feed</td><td>Recent worldwide news on a map (GeoJSON)</td><td>passive</td><td class="needs">&mdash;</td></tr>
-<tr><td><a href="#search_dorks_live"><code>search_dorks_live</code></a></td><td><a href="https://get.brightdata.com/jx2wfi?sid1=docs&amp;sid2=docs&amp;sid3=search_dorks_live&amp;utm_source=openosint&amp;utm_medium=docs&amp;utm_campaign=docs&amp;utm_content=search_dorks_live" target="_blank" rel="noopener sponsored">Bright Data SERP API</a></td><td>Live Google dork results (title, URL, snippet)</td><td>passive</td><td class="needs"><code>BRIGHTDATA_API_KEY</code>; <code>BRIGHTDATA_SERP_ZONE</code></td></tr>
-<tr><td><a href="#scrape_url"><code>scrape_url</code></a></td><td><a href="https://get.brightdata.com/openosint-unlocker?sid1=docs&amp;sid2=docs&amp;sid3=scrape_url&amp;utm_source=openosint&amp;utm_medium=docs&amp;utm_campaign=docs&amp;utm_content=scrape_url" target="_blank" rel="noopener sponsored">Bright Data Web Unlocker</a></td><td>Fetch any URL bypassing Cloudflare/CAPTCHA</td><td>touches target</td><td class="needs"><code>BRIGHTDATA_API_KEY</code>; <code>BRIGHTDATA_UNLOCKER_ZONE</code>; <code>--allow-active</code></td></tr>
-<tr><td><a href="#search_footprint"><code>search_footprint</code></a></td><td><a href="https://get.brightdata.com/jx2wfi?sid1=docs&amp;sid2=docs&amp;sid3=search_footprint&amp;utm_source=openosint&amp;utm_medium=docs&amp;utm_campaign=docs&amp;utm_content=search_footprint" target="_blank" rel="noopener sponsored">Bright Data SERP API</a></td><td>Entity-type-aware SERP footprint + correlation graph</td><td>passive</td><td class="needs"><code>BRIGHTDATA_API_KEY</code>; <code>BRIGHTDATA_SERP_ZONE</code></td></tr>
+<tr data-key="none"><td><a href="#search_email"><code>search_email</code></a></td><td>holehe</td><td>Accounts linked to an email (noisy, off by default)</td><td><span class="pill pill-opt">noisy</span></td><td class="needs"><code>holehe</code> on PATH; <code>--allow-active</code></td></tr>
+<tr data-key="none"><td><a href="#search_username"><code>search_username</code></a></td><td>sherlock</td><td>Accounts across 300+ platforms (noisy, off by default)</td><td><span class="pill pill-opt">noisy</span></td><td class="needs"><code>sherlock</code> on PATH; <code>--allow-active</code></td></tr>
+<tr data-key="required"><td><a href="#search_breach"><code>search_breach</code></a></td><td>HaveIBeenPwned API</td><td>Data breach exposure</td><td><span class="pill">passive</span></td><td class="needs"><code>HIBP_API_KEY</code></td></tr>
+<tr data-key="none"><td><a href="#search_whois"><code>search_whois</code></a></td><td>python-whois</td><td>Domain registration data</td><td><span class="pill">passive</span></td><td class="needs">&mdash;</td></tr>
+<tr data-key="optional"><td><a href="#search_ip"><code>search_ip</code></a></td><td>ipinfo.io</td><td>Geolocation, ASN, hostname</td><td><span class="pill">passive</span></td><td class="needs"><code>IPINFO_TOKEN</code> (optional)</td></tr>
+<tr data-key="none"><td><a href="#search_domain"><code>search_domain</code></a></td><td>sublist3r</td><td>Subdomain enumeration</td><td><span class="pill pill-opt">noisy</span></td><td class="needs"><code>sublist3r</code> on PATH; <code>--allow-active</code></td></tr>
+<tr data-key="none"><td><a href="#generate_dorks"><code>generate_dorks</code></a></td><td>built-in</td><td>12 targeted Google dork URLs</td><td><span class="pill">passive</span></td><td class="needs">&mdash;</td></tr>
+<tr data-key="none"><td><a href="#search_paste"><code>search_paste</code></a></td><td>psbdmp.ws</td><td>Pastebin dump mentions</td><td><span class="pill">passive</span></td><td class="needs">&mdash;</td></tr>
+<tr data-key="none"><td><a href="#search_phone"><code>search_phone</code></a></td><td>phoneinfoga</td><td>Carrier, country, line type</td><td><span class="pill pill-opt">unverified</span></td><td class="needs"><code>phoneinfoga</code> on PATH; <code>--allow-active</code></td></tr>
+<tr data-key="required"><td><a href="#search_shodan"><code>search_shodan</code></a></td><td>Shodan API</td><td>Host banners, open ports</td><td><span class="pill">passive</span></td><td class="needs"><code>SHODAN_API_KEY</code></td></tr>
+<tr data-key="required"><td><a href="#search_virustotal"><code>search_virustotal</code></a></td><td>VirusTotal API</td><td>URL / hash / IP analysis</td><td><span class="pill">passive</span></td><td class="needs"><code>VIRUSTOTAL_API_KEY</code></td></tr>
+<tr data-key="required"><td><a href="#search_censys"><code>search_censys</code></a></td><td>Censys API</td><td>Open ports, services, certs</td><td><span class="pill">passive</span></td><td class="needs"><code>CENSYS_API_ID</code>; <code>CENSYS_SECRET</code></td></tr>
+<tr data-key="required"><td><a href="#search_ip2location"><code>search_ip2location</code></a></td><td>IP2Location API</td><td>Geo, ISP, VPN/Proxy/Tor detection</td><td><span class="pill">passive</span></td><td class="needs"><code>IP2LOCATION_API_KEY</code></td></tr>
+<tr data-key="required"><td><a href="#search_abuseipdb"><code>search_abuseipdb</code></a></td><td>AbuseIPDB v2 API</td><td>Abuse score, reports, ISP</td><td><span class="pill">passive</span></td><td class="needs"><code>ABUSEIPDB_API_KEY</code></td></tr>
+<tr data-key="optional"><td><a href="#search_github"><code>search_github</code></a></td><td>GitHub REST API</td><td>Profile, repos, commit-discovered emails</td><td><span class="pill">passive</span></td><td class="needs"><code>GITHUB_TOKEN</code> (optional)</td></tr>
+<tr data-key="none"><td><a href="#search_rdap"><code>search_rdap</code></a></td><td>RDAP (IANA bootstrap)</td><td>Registrar, dates, name servers, status</td><td><span class="pill">passive</span></td><td class="needs">&mdash;</td></tr>
+<tr data-key="none"><td><a href="#search_dns"><code>search_dns</code></a></td><td>dnspython (built-in)</td><td>A/AAAA/MX/NS/TXT/CNAME/SOA, SPF/DMARC/DKIM</td><td><span class="pill">passive</span></td><td class="needs">&mdash;</td></tr>
+<tr data-key="none"><td><a href="#search_gdelt_geo"><code>search_gdelt_geo</code></a></td><td>GDELT 15-minute GKG feed</td><td>Recent worldwide news on a map (GeoJSON)</td><td><span class="pill">passive</span></td><td class="needs">&mdash;</td></tr>
+<tr data-key="required"><td><a href="#search_dorks_live"><code>search_dorks_live</code></a></td><td><a href="https://get.brightdata.com/jx2wfi?sid1=docs&amp;sid2=docs&amp;sid3=search_dorks_live&amp;utm_source=openosint&amp;utm_medium=docs&amp;utm_campaign=docs&amp;utm_content=search_dorks_live" target="_blank" rel="noopener sponsored">Bright Data SERP API</a></td><td>Live Google dork results (title, URL, snippet)</td><td><span class="pill">passive</span></td><td class="needs"><code>BRIGHTDATA_API_KEY</code>; <code>BRIGHTDATA_SERP_ZONE</code></td></tr>
+<tr data-key="required"><td><a href="#scrape_url"><code>scrape_url</code></a></td><td><a href="https://get.brightdata.com/openosint-unlocker?sid1=docs&amp;sid2=docs&amp;sid3=scrape_url&amp;utm_source=openosint&amp;utm_medium=docs&amp;utm_campaign=docs&amp;utm_content=scrape_url" target="_blank" rel="noopener sponsored">Bright Data Web Unlocker</a></td><td>Fetch any URL bypassing Cloudflare/CAPTCHA</td><td><span class="pill pill-opt">touches target</span></td><td class="needs"><code>BRIGHTDATA_API_KEY</code>; <code>BRIGHTDATA_UNLOCKER_ZONE</code>; <code>--allow-active</code></td></tr>
+<tr data-key="required"><td><a href="#search_footprint"><code>search_footprint</code></a></td><td><a href="https://get.brightdata.com/jx2wfi?sid1=docs&amp;sid2=docs&amp;sid3=search_footprint&amp;utm_source=openosint&amp;utm_medium=docs&amp;utm_campaign=docs&amp;utm_content=search_footprint" target="_blank" rel="noopener sponsored">Bright Data SERP API</a></td><td>Entity-type-aware SERP footprint + correlation graph</td><td><span class="pill">passive</span></td><td class="needs"><code>BRIGHTDATA_API_KEY</code>; <code>BRIGHTDATA_SERP_ZONE</code></td></tr>
 </table></div>
 <hr>
 <h2 id="search_email"><code>search_email</code></h2>
@@ -446,8 +391,7 @@ This domain is for use in illustrative examples in documents.</pre>
 <tr><td><a href="https://www.google.com" target="_blank" rel="noopener">Google Search</a></td><td><code>generate_dorks</code></td><td>Community</td><td>None</td></tr>
 </table></div>
 
-      <p class="edit"><a href="https://github.com/OpenOSINT/OpenOSINT/edit/main/site/content/tools.html" rel="noopener">Edit this page on GitHub</a></p>
-    </article>
+    <p class="edit"><a href="https://github.com/OpenOSINT/OpenOSINT/edit/main/site/content/tools.html" rel="noopener">Edit this page on GitHub</a></p>
   </div>
 </div>
 
@@ -455,23 +399,51 @@ This domain is for use in illustrative examples in documents.</pre>
 
 <footer class="site-footer">
   <div class="wrap">
-    <ul class="footer-links">
-      <li><a href="/blog/">Blog</a></li>
-      <li><a href="/tools/">Tools</a></li>
-      <li><a href="/commercial/">Commercial</a></li>
-      <li><a href="/sponsors.html">Sponsors</a></li>
-      <li><a href="/terms/">Terms</a></li>
-      <li><a href="/privacy/">Privacy</a></li>
-      <li><a href="/acceptable-use/">Acceptable Use</a></li>
-      <li><a href="/subprocessors/">Subprocessors</a></li>
-      <li><a href="mailto:commercial@openosint.tech">Contact</a></li>
-    </ul>
-    <span>&copy; 2026 Tommaso Bertocchi, Trieste, Italy</span>
+    <div class="foot-top">
+      <div class="foot-brand">
+        <p class="name">OpenOSINT</p>
+        <p>For authorised research and investigation only. Passive does not mean anonymous.</p>
+        <p>Part of Microsoft for Startups. Sponsored by IP2Location and TestMu AI.</p>
+      </div>
+      <div class="foot-cols">
+        <nav aria-label="Product">
+          <h2>Product</h2>
+          <ul>
+            <li><a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">Open source</a></li>
+            <li><a href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener">Investigator Board</a></li>
+            <li><a href="/law-enforcement/">Law enforcement</a></li>
+            <li><a href="/tools/">Tools</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Trust">
+          <h2>Trust</h2>
+          <ul>
+            <li><a href="https://app.openosint.tech/methodology" rel="noopener">Methodology</a></li>
+            <li><a href="/acceptable-use/">Acceptable use</a></li>
+            <li><a href="/terms/">Terms</a></li>
+            <li><a href="/privacy/">Privacy</a></li>
+            <li><a href="/subprocessors/">Sub-processors</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Project">
+          <h2>Project</h2>
+          <ul>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/blog/">Blog</a></li>
+            <li><a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">GitHub</a></li>
+            <li><a href="/sponsors.html">Sponsors</a></li>
+            <li><a href="/commercial/">Commercial</a></li>
+            <li><a href="mailto:commercial@openosint.tech">Contact</a></li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+    <p class="foot-legal">MIT licence &middot; &copy; 2026 Tommaso Bertocchi, Trieste, Italy</p>
   </div>
 </footer>
 <script>
 document.querySelectorAll("pre").forEach(function (pre) {
-  if (!navigator.clipboard) return;
+  if (!navigator.clipboard || pre.hasAttribute("data-nocopy")) return;
   var b = document.createElement("button");
   b.type = "button"; b.className = "copy"; b.textContent = "Copy"; b.setAttribute("aria-label", "Copy code");
   b.addEventListener("click", function () {
@@ -483,6 +455,7 @@ document.querySelectorAll("pre").forEach(function (pre) {
   pre.appendChild(b);
 });
 </script>
+<script src="/assets/tools-filter.js" defer></script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}'></script>
 </body>
 </html>

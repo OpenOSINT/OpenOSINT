@@ -212,11 +212,22 @@ def check_pages(pages: dict[Path, PageInfo]) -> list[str]:
     return problems
 
 
+def is_third_party(url: str) -> bool:
+    """True for a loaded resource (not a link) on a host other than this site or the one allowed beacon host.
+
+    The site loads nothing from third parties except the Cloudflare Web Analytics beacon: fonts, logos, badges and
+    scripts are self-hosted (the audience includes police and public agencies).
+    """
+    host = urlparse(url).hostname or ""
+    return bool(host) and host != BEACON_HOST and host != SITE_HOST and not host.endswith("." + SITE_HOST)
+
+
 def check_links(pages: dict[Path, PageInfo]) -> list[str]:
     problems: list[str] = []
     for path, info in pages.items():
         name = path.relative_to(DOCS).as_posix()
         problems += [f"{name}: http:// resource {r}" for r in info.links + info.resources if r.startswith("http://")]
+        problems += [f"{name}: third-party resource {r}" for r in info.resources if is_third_party(r)]
         for href in info.links:
             problems += link_problems(name, href, path, pages)
         for href in info.resources:
@@ -228,6 +239,8 @@ def check_links(pages: dict[Path, PageInfo]) -> list[str]:
             target = resolve(url, css)
             if url.startswith("http://"):
                 problems.append(f"{css.name}: http:// resource {url}")
+            elif is_third_party(url):
+                problems.append(f"{css.name}: third-party resource {url}")
             elif target is not None and target[0] is None:
                 problems.append(f"{css.name}: missing asset {url}")
     return problems

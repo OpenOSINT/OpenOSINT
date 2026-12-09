@@ -6,12 +6,12 @@
 <title>How AI agents are changing OSINT</title>
 <meta name="description" content="How an agentic loop picks tools and chains them on findings, why tool results must come from real execution, and where today&#39;s agents still fall short.">
 <link rel="canonical" href="https://openosint.tech/blog/osint-ai-agents.html">
-<meta name="theme-color" content="#16181b">
+<meta name="theme-color" content="#0b2340">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="preload" href="/assets/fonts/HankenGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/Barlow-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <meta property="og:site_name" content="OpenOSINT">
 <meta property="og:type" content="article">
@@ -52,22 +52,26 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap bar">
-    <a class="logo" href="/"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="2" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3"/><path d="M11 6v10M6 11h10" stroke="currentColor" stroke-width="1.5"/></svg>OpenOSINT</a>
+    <a class="logo" href="/"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true"><rect x="1" y="1" width="24" height="24" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="13" r="5" stroke="#1a5dab" stroke-width="2"/><path d="M13 1v6M13 19v6M1 13h6M19 13h6" stroke="currentColor" stroke-width="2"/></svg>OpenOSINT</a>
     <nav class="nav" aria-label="Main">
-      <a href="/docs/">Docs</a>
+      <a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">Open source</a>
+      <a href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener">Investigator Board</a>
+      <a href="/law-enforcement/">Law enforcement</a>
       <a href="/tools/">Tools</a>
       <a href="/blog/" aria-current="page">Blog</a>
-      <a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">GitHub</a>
+      <a href="/docs/">Docs</a>
     </nav>
     <div class="bar-right">
-      <a class="btn btn-small" href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav">Investigator Board</a>
+      <a class="btn btn-small" href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener">Open the board <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 7h11M7 2l5 5-5 5"/></svg></a>
       <details class="menu">
         <summary>Menu</summary>
         <div class="menu-panel">
-          <a href="/docs/">Docs</a>
+          <a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">Open source</a>
+          <a href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener">Investigator Board</a>
+          <a href="/law-enforcement/">Law enforcement</a>
           <a href="/tools/">Tools</a>
-          <a href="/blog/">Blog</a>
-          <a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">GitHub</a>
+          <a href="/blog/" aria-current="page">Blog</a>
+          <a href="/docs/">Docs</a>
         </div>
       </details>
     </div>
@@ -162,23 +166,51 @@
 
 <footer class="site-footer">
   <div class="wrap">
-    <ul class="footer-links">
-      <li><a href="/blog/">Blog</a></li>
-      <li><a href="/tools/">Tools</a></li>
-      <li><a href="/commercial/">Commercial</a></li>
-      <li><a href="/sponsors.html">Sponsors</a></li>
-      <li><a href="/terms/">Terms</a></li>
-      <li><a href="/privacy/">Privacy</a></li>
-      <li><a href="/acceptable-use/">Acceptable Use</a></li>
-      <li><a href="/subprocessors/">Subprocessors</a></li>
-      <li><a href="mailto:commercial@openosint.tech">Contact</a></li>
-    </ul>
-    <span>&copy; 2026 Tommaso Bertocchi, Trieste, Italy</span>
+    <div class="foot-top">
+      <div class="foot-brand">
+        <p class="name">OpenOSINT</p>
+        <p>For authorised research and investigation only. Passive does not mean anonymous.</p>
+        <p>Part of Microsoft for Startups. Sponsored by IP2Location and TestMu AI.</p>
+      </div>
+      <div class="foot-cols">
+        <nav aria-label="Product">
+          <h2>Product</h2>
+          <ul>
+            <li><a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">Open source</a></li>
+            <li><a href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener">Investigator Board</a></li>
+            <li><a href="/law-enforcement/">Law enforcement</a></li>
+            <li><a href="/tools/">Tools</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Trust">
+          <h2>Trust</h2>
+          <ul>
+            <li><a href="https://app.openosint.tech/methodology" rel="noopener">Methodology</a></li>
+            <li><a href="/acceptable-use/">Acceptable use</a></li>
+            <li><a href="/terms/">Terms</a></li>
+            <li><a href="/privacy/">Privacy</a></li>
+            <li><a href="/subprocessors/">Sub-processors</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Project">
+          <h2>Project</h2>
+          <ul>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/blog/">Blog</a></li>
+            <li><a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">GitHub</a></li>
+            <li><a href="/sponsors.html">Sponsors</a></li>
+            <li><a href="/commercial/">Commercial</a></li>
+            <li><a href="mailto:commercial@openosint.tech">Contact</a></li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+    <p class="foot-legal">MIT licence &middot; &copy; 2026 Tommaso Bertocchi, Trieste, Italy</p>
   </div>
 </footer>
 <script>
 document.querySelectorAll("pre").forEach(function (pre) {
-  if (!navigator.clipboard) return;
+  if (!navigator.clipboard || pre.hasAttribute("data-nocopy")) return;
   var b = document.createElement("button");
   b.type = "button"; b.className = "copy"; b.textContent = "Copy"; b.setAttribute("aria-label", "Copy code");
   b.addEventListener("click", function () {
