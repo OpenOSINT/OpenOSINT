@@ -137,6 +137,26 @@ def test_checker_accepts_a_clean_page(tmp_path, monkeypatch):
     assert problems + check_site.check_sitemap(pages) == []
 
 
+def test_checker_rejects_third_party_resources_but_allows_the_beacon(tmp_path, monkeypatch):
+    monkeypatch.setattr(check_site, "DOCS", tmp_path)
+    _write(tmp_path, "style.css", '@font-face { src: url("https://fonts.gstatic.com/x.woff2"); } a { background: url("/img.png"); }')
+    _write(tmp_path, "img.png", "x")
+    _write(
+        tmp_path,
+        "index.html",
+        GOOD_HEAD + '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow">'
+        '</head><body><h1>A</h1><img src="https://img.shields.io/badge/x.svg"><img src="https://app.openosint.tech/a.png">'
+        '<a href="https://github.com/OpenOSINT/OpenOSINT">fine: a link, not a load</a>' + BEACON + "</body></html>",
+    )
+    text = "\n".join(check_site.check_links(check_site.load_pages()))
+    assert "third-party resource https://fonts.googleapis.com/css2?family=Barlow" in text
+    assert "third-party resource https://img.shields.io/badge/x.svg" in text
+    assert "style.css: third-party resource https://fonts.gstatic.com/x.woff2" in text
+    assert "static.cloudflareinsights.com" not in text
+    assert "app.openosint.tech" not in text
+    assert "github.com" not in text
+
+
 def test_no_unexpanded_tokens_in_output():
     leaked = [str(p.relative_to(ROOT)) for p in (ROOT / "docs").rglob("*.html") if "%%" in p.read_text(encoding="utf-8")]
     assert leaked == []

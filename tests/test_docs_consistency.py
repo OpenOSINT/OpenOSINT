@@ -77,9 +77,9 @@ def test_readme_tools_table_row_count_matches_registered_tools():
 
 def test_docs_tools_page_row_count_matches_registered_tools():
     html = (ROOT / "docs" / "tools" / "index.html").read_text(encoding="utf-8")
-    table_match = re.search(r"<table>\s*<tr><th>Tool</th>.*?</table>", html, re.DOTALL)
+    table_match = re.search(r"<table[^>]*>\s*<tr><th>Tool</th>.*?</table>", html, re.DOTALL)
     assert table_match, "docs/tools/index.html tool reference table not found"
-    row_count = len(re.findall(r"<tr>", table_match.group(0))) - 1  # minus header row
+    row_count = len(re.findall(r"<tr[\s>]", table_match.group(0))) - 1  # minus header row
     assert row_count == len(_mcp_server_tool_names())
 
 
