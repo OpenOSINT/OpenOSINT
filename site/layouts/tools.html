@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block main %}
+<section class="tools-head" aria-label="Tools reference">
+  <div class="wrap">
+    <p class="label">Tools</p>
+    <h1>{{ site.tool_count }} public-source tools</h1>
+    <p class="lead">Only passive tools are on by default. Tools that touch the target or send many requests from your IP stay off until you opt in with <code>--allow-active</code>.</p>
+  </div>
+</section>
+<div class="wrap page">
+  <div class="prose wide">
+    {{ page.body|safe }}
+    <p class="edit"><a href="{{ page.edit_url }}" rel="noopener">Edit this page on GitHub</a></p>
+  </div>
+</div>
+{% endblock %}

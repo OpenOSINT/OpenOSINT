@@ -35,23 +35,39 @@ WORDS_PER_MINUTE = 220
 # MCP-only helpers that are not part of the "N investigation tools" catalog (same set as tests/test_docs_consistency.py).
 NON_CATALOG_TOOLS = {"investigate_multi", "graph_export", "graph_neighbors", "graph_review_candidates"}
 
+METHODOLOGY_URL = "https://app.openosint.tech/methodology"  # live page on the hosted app (200 when checked 2026-12-09)
 NAV = [
-    {"label": "Docs", "href": "/docs/", "section": "docs", "external": False},
+    {"label": "Open source", "href": REPO_URL, "section": "", "external": True},
+    {"label": "Investigator Board", "href": HOSTED_URL, "section": "", "external": True},
+    {"label": "Law enforcement", "href": "/law-enforcement/", "section": "law-enforcement", "external": False},
     {"label": "Tools", "href": "/tools/", "section": "tools", "external": False},
     {"label": "Blog", "href": "/blog/", "section": "blog", "external": False},
-    {"label": "GitHub", "href": REPO_URL, "section": "", "external": True},
+    {"label": "Docs", "href": "/docs/", "section": "docs", "external": False},
 ]
-FOOTER = [
-    {"label": "Blog", "href": "/blog/"},
-    {"label": "Tools", "href": "/tools/"},
-    {"label": "Commercial", "href": "/commercial/"},
-    {"label": "Sponsors", "href": "/sponsors.html"},
-    {"label": "Terms", "href": "/terms/"},
-    {"label": "Privacy", "href": "/privacy/"},
-    {"label": "Acceptable Use", "href": "/acceptable-use/"},
-    {"label": "Subprocessors", "href": "/subprocessors/"},
-    {"label": "Contact", "href": CONTACT},
+FOOTER_GROUPS = [
+    {"title": "Product", "links": [
+        {"label": "Open source", "href": REPO_URL},
+        {"label": "Investigator Board", "href": HOSTED_URL},
+        {"label": "Law enforcement", "href": "/law-enforcement/"},
+        {"label": "Tools", "href": "/tools/"},
+    ]},
+    {"title": "Trust", "links": [
+        {"label": "Methodology", "href": METHODOLOGY_URL},
+        {"label": "Acceptable use", "href": "/acceptable-use/"},
+        {"label": "Terms", "href": "/terms/"},
+        {"label": "Privacy", "href": "/privacy/"},
+        {"label": "Sub-processors", "href": "/subprocessors/"},
+    ]},
+    {"title": "Project", "links": [
+        {"label": "Docs", "href": "/docs/"},
+        {"label": "Blog", "href": "/blog/"},
+        {"label": "GitHub", "href": REPO_URL},
+        {"label": "Sponsors", "href": "/sponsors.html"},
+        {"label": "Commercial", "href": "/commercial/"},
+        {"label": "Contact", "href": CONTACT},
+    ]},
 ]
+FEATURED_POSTS = ["/blog/ollama-osint.html", "/blog/ai-hallucination-osint.html", "/blog/mcp-protocol-explained.html"]
 
 
 class BuildError(Exception):
@@ -88,7 +104,7 @@ def project_version() -> str:
 
 def stars_display(stars: int) -> str:
     if stars >= 1000:
-        return f"{stars // 100 / 10:g}k+"  # rounded down: 1975 -> 1.9k+
+        return f"{stars // 100 / 10:.1f}k+"  # rounded down: 2075 -> 2.0k+
     return f"{stars // 10 * 10}+"
 
 
@@ -171,13 +187,25 @@ def tools_table_html() -> str:
         if info["method"].startswith("Bright Data"):
             link = html.escape(static_link("docs", "docs", content=name))
             method = f'<a href="{link}" target="_blank" rel="noopener sponsored">{method}</a>'
+        used = [s for s in SETTINGS if name in s.used_by and s.group == "tools"]
+        key = "required" if any(not s.optional for s in used) else "optional" if used else "none"
+        pill = "pill" if policy.is_passive else "pill pill-opt"
         rows.append(
-            f'<tr><td><a href="#{name}"><code>{name}</code></a></td><td>{method}</td>'
-            f'<td>{html.escape(info["finds"])}</td><td>{policy.noise.value}</td>'
+            f'<tr data-key="{key}"><td><a href="#{name}"><code>{name}</code></a></td><td>{method}</td>'
+            f'<td>{html.escape(info["finds"])}</td><td><span class="{pill}">{policy.noise.value}</span></td>'
             f'<td class="needs">{"; ".join(needs) or "&mdash;"}</td></tr>'
         )
     head = "<tr><th>Tool</th><th>Source</th><th>What it finds</th><th>Noise</th><th>Needs</th></tr>"
-    return "<table>\n" + head + "\n" + "\n".join(rows) + "\n</table>"
+    # Chips and count stay hidden until assets/tools-filter.js runs, so without JS every row is visible.
+    chips = (
+        '<div class="chips" role="group" aria-label="Filter by API key" data-chips hidden>'
+        f'<button type="button" class="chip" data-filter="all" aria-pressed="true">All {len(rows)}</button>'
+        '<button type="button" class="chip" data-filter="none" aria-pressed="false">No key</button>'
+        '<button type="button" class="chip" data-filter="optional" aria-pressed="false">Optional key</button>'
+        '<button type="button" class="chip" data-filter="required" aria-pressed="false">Key required</button></div>\n'
+        '<p class="muted" role="status" data-count hidden></p>\n'
+    )
+    return chips + '<table class="tools-table" id="tools-table">\n' + head + "\n" + "\n".join(rows) + "\n</table>"
 
 
 def keyless_markdown() -> str:
@@ -210,7 +238,7 @@ def render_markdown(text: str) -> str:
 
 def wrap_tables(body: str) -> str:
     return re.sub(
-        r"<table>.*?</table>",
+        r"<table[ >].*?</table>",
         lambda m: f'<div class="table-wrap" tabindex="0" role="region" aria-label="Table">{m.group(0)}</div>',
         body,
         flags=re.S,
@@ -369,9 +397,15 @@ def static_pages() -> list[dict]:
 
 
 def special_pages(posts: list[dict]) -> list[dict]:
+    by_url = {p["url"]: p for p in posts}
+    featured = [
+        {"url": u, "title": by_url[u]["title"], "date": by_url[u]["date"],
+         "label": datetime.date.fromisoformat(by_url[u]["date"]).strftime("%b %-d, %Y")}
+        for u in FEATURED_POSTS
+    ]
     home = make_page(
         "/", "home.html", expand_meta(load_yaml("home.yaml")), jsonld=[ld(org_ld()), ld(software_ld())],
-        source="site/layouts/home.html",
+        source="site/layouts/home.html", featured=featured,
     )
     tools_meta, tools_intro = split_front_matter(SITE / "content" / "tools.html")
     tools_meta, tools_intro = expand_meta(tools_meta), expand_tokens(tools_intro)
@@ -380,10 +414,11 @@ def special_pages(posts: list[dict]) -> list[dict]:
         {"name": "Home", "url": "/"}, {"name": "Docs", "url": "/docs/"}, {"name": "Tools reference", "url": "/tools/"}
     ]
     tools = make_page(
-        "/tools/", "doc.html", tools_meta,
+        "/tools/", "tools.html", tools_meta,
         wrap_tables(tools_intro + "\n" + tools_table_html() + "\n<hr>\n" + detail),
         section="tools", source="site/content/tools.html", jsonld=[ld(breadcrumb_ld(tools_crumbs))],
-        breadcrumbs=tools_crumbs, edit_url=f"{REPO_URL}/edit/main/site/content/tools.html", prev=None, next=None,
+        breadcrumbs=tools_crumbs, edit_url=f"{REPO_URL}/edit/main/site/content/tools.html",
+        scripts=["/assets/tools-filter.js"],
     )
     blog_meta = load_yaml("blog.yaml")
     blog = make_page(
@@ -435,7 +470,9 @@ def build() -> dict[str, str]:
         "cf_analytics_token": cfg["cf_analytics_token"],
         "docs_groups": groups,
         "nav": NAV,
-        "footer": FOOTER,
+        "footer_groups": FOOTER_GROUPS,
+        "repo_url": REPO_URL,
+        "methodology_url": METHODOLOGY_URL,
         "hosted_url": HOSTED_URL,
         "og_image": BASE_URL + "/assets/social-card.png",
     }
