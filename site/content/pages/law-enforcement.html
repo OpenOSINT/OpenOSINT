@@ -1,0 +1,124 @@
+---
+url: /law-enforcement/
+title: For law enforcement
+seo_title: Free for law enforcement and public agencies | OpenOSINT
+description: Free for police and public agencies. Self-host the MIT-licensed OpenOSINT agent with a local model, or ask for free access to the Investigator Board.
+section: law-enforcement
+template: bare.html
+scripts:
+  - /assets/video.js
+---
+<header class="hero">
+  <div class="media hero-media">
+    <video id="hero-video" class="poster" data-video="le-hero" data-eager autoplay muted loop playsinline preload="metadata" poster="/assets/video/le-hero-poster.jpg" role="img" aria-label="Investigators standing in front of a wall of screens. Stock footage."></video>
+    <div class="shade"></div>
+    <div class="hero-copy">
+      <p class="eyebrow">Law enforcement and public agencies</p>
+      <h1>Free for the people who investigate.</h1>
+    </div>
+    <button type="button" class="pause" data-pause="#hero-video" aria-label="Pause video"><svg class="i-pause" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><rect x="2" y="1" width="3" height="12"/><rect x="9" y="1" width="3" height="12"/></svg><svg class="i-play" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M3 1l9 6-9 6z"/></svg></button>
+  </div>
+</header>
+
+<section class="wrap band" style="padding-bottom: 40px" aria-label="Summary">
+  <div class="statement">
+    <p class="big">Police, prosecutors, financial intelligence units and other public bodies can run OpenOSINT on their own infrastructure, or use the hosted Investigator Board at no cost.</p>
+    <p class="side">No licence fee, no payment details. If you want to, tell us afterwards what worked and what did not.</p>
+  </div>
+</section>
+
+<section class="wrap" style="padding-top: 16px" aria-label="Stock footage">
+  <div class="strip">
+    <div class="media big">
+      <video class="poster" data-video="le-patrol" autoplay muted loop playsinline preload="metadata" poster="/assets/video/le-patrol-poster.jpg" role="img" aria-label="Two officers in a patrol car at night, one speaking into a radio. Stock footage."></video>
+    </div>
+    <div class="small-col">
+      <div class="media">
+        <video class="poster" data-video="le-notes" autoplay muted loop playsinline preload="metadata" poster="/assets/video/le-notes-poster.jpg" role="img" aria-label="An officer taking notes on paper. Stock footage."></video>
+      </div>
+      <div class="media">
+        <video class="poster" data-video="le-control" autoplay muted loop playsinline preload="metadata" poster="/assets/video/le-control-poster.jpg" role="img" aria-label="An officer in the dark holding up an evidence bag in torchlight. Stock footage."></video>
+      </div>
+    </div>
+  </div>
+  <p class="credit">Stock footage from Pexels. The people shown are not affiliated with OpenOSINT and do not endorse it. <a href="/assets/video/CREDITS.md">Footage credits</a>.</p>
+</section>
+
+<section class="wrap band" aria-label="Two ways to start">
+  <div class="cols">
+    <div class="option">
+      <p class="kicker">Option A &middot; Self-hosted</p>
+      <h2>Run it on your own machines</h2>
+      <p>The open-source agent, MIT licensed. Pair it with a local model through Ollama or any OpenAI-compatible server, so prompts and case notes stay on your hardware.</p>
+      <pre data-nocopy><code>$ uvx openosint web
+<span class="cm"># or, from a clone of the repository</span>
+$ docker compose up --build</code></pre>
+      <ul>
+        <li>No account and no licence key</li>
+        <li>Passive tools only, unless you opt in</li>
+        <li>Source code you can audit before deployment</li>
+      </ul>
+      <a class="btn" href="/docs/install/">Self-hosting guide <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 7h11M7 2l5 5-5 5"/></svg></a>
+    </div>
+    <div class="option option-dark">
+      <p class="kicker">Option B &middot; Hosted</p>
+      <h2>Free access to the Investigator Board</h2>
+      <p>The hosted case board: company lookups with sources, confirmed connections and a signed PDF report. Free for verified public agencies.</p>
+      <ol class="steps">
+        <li><b>1</b><span>Email <a href="mailto:commercial@openosint.tech?subject=Law%20enforcement%20access">commercial@openosint.tech</a> from your official address</span></li>
+        <li><b>2</b><span>Use the subject &ldquo;Law enforcement access&rdquo;</span></li>
+        <li><b>3</b><span>We check the address by hand and open your account</span></li>
+      </ol>
+      <a class="btn btn-secondary" href="mailto:commercial@openosint.tech?subject=Law%20enforcement%20access">Request access by email <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 7h11M7 2l5 5-5 5"/></svg></a>
+    </div>
+  </div>
+</section>
+
+<section class="band band-blue" aria-labelledby="leaves">
+  <div class="wrap cols">
+    <div>
+      <p class="label">Data</p>
+      <h2 class="h-light" id="leaves">What leaves your network</h2>
+      <p style="margin:0;font-size:18px;line-height:1.6;color:var(--body)">Self-hosted with a local model, OpenOSINT sends nothing to us: the code has no telemetry, analytics, update checks or error reporting. Traffic leaves your network only to the public sources your investigators choose to query; to the target itself, for active checks you opt in to; to an AI provider, only if you configure a remote one; and to EOX for satellite map tiles when someone opens the Globe view. This is based on a review of our own code. Review the optional third-party binaries (sherlock, holehe, sublist3r, phoneinfoga) under your own policy.</p>
+    </div>
+    <div class="card">
+      <h3>Passive is not anonymous</h3>
+      <p>Passive tools query public third-party sources such as DNS, RDAP or news archives, and those services see the queries they receive. Plan operational security as you would for any online research.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap band" aria-labelledby="accountability">
+  <p class="label">Accountability</p>
+  <h2 class="h-light" id="accountability" style="max-width:760px;margin-bottom:56px">Built so the work can be checked later.</h2>
+  <div class="four">
+    <div><h3>Sourced facts</h3><p>Each fact keeps its source URL and the time it was observed.</p></div>
+    <div><h3>A person decides</h3><p>The investigator confirms or discards each item before it reaches a report.</p></div>
+    <div><h3>AI use log</h3><p>Board reports list every lookup the assistant ran and every item confirmed.</p></div>
+    <div><h3>Published method</h3><p>How reports are built is documented on the <a href="https://app.openosint.tech/methodology" rel="noopener">methodology page</a>.</p></div>
+  </div>
+</section>
+
+<section class="band band-grey" aria-labelledby="faq">
+  <div class="wrap cols">
+    <div style="flex-basis:320px"><h2 class="h-light" id="faq">Before you try it</h2></div>
+    <div class="faq" style="flex:2 1 600px">
+      <details open>
+        <summary>Is it really free?</summary>
+        <p>Yes. The agent is MIT licensed, and hosted access is free for verified public agencies.</p>
+      </details>
+      <details open>
+        <summary>Who is responsible for the data?</summary>
+        <p>Your agency remains the controller of its own cases and decides how to use OpenOSINT under the law that applies to it.</p>
+      </details>
+      <details>
+        <summary>Which AI models can we use?</summary>
+        <p>Anthropic&rsquo;s Claude is the default. You can instead use a local model through Ollama, or any OpenAI-compatible server, so prompts and case notes stay on your hardware.</p>
+      </details>
+      <details>
+        <summary>What is it for, and what not?</summary>
+        <p>It is for authorised research and investigation using public sources. It is not a tool for stalking, harassment or any use your law forbids. Tools that touch a target stay off until you opt in. See the <a href="/acceptable-use/">acceptable use policy</a> and the <a href="/docs/safety/">safety guide</a>.</p>
+      </details>
+    </div>
+  </div>
+</section>
