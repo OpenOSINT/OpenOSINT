@@ -12,7 +12,7 @@ Each clip is exported as `<slot>-1080.mp4`, `<slot>-720.mp4` (H.264, no audio), 
 | `le-hero` | /law-enforcement/ hero | https://www.pexels.com/video/officers-investigating-7253660/ | TREEDEO.ST | whole clip, 17.1 s |
 | `le-patrol` | /law-enforcement/ media strip, large tile | https://www.pexels.com/video/police-officers-using-radio-in-car-10466299/ | cottonbro studio | 8 s to 23 s of a 50.6 s source, cropped to the officer with the radio so that no insignia or patch text is visible |
 | `le-notes` | /law-enforcement/ media strip, small tile 1 | https://www.pexels.com/video/a-policeman-writing-on-the-paper-7714354/ | Kindel Media | whole clip, 13.3 s |
-| `le-control` | /law-enforcement/ media strip, small tile 2 | https://www.pexels.com/video/police-officer-and-technician-inspecting-evidence-at-night-10482310/ | cottonbro studio | 26 s to 41 s of a 44.2 s source |
+| `le-control` | /law-enforcement/ media strip, small tile 2 | https://www.pexels.com/video/police-officer-and-technician-inspecting-evidence-at-night-10482310/ | cottonbro studio | 9.5 s to 19.5 s of a 44.2 s source, cropped to the left 62% of the frame (the forensic technician and the evidence bag); no insignia or patch text is visible in any frame (the "CITY COP" patches appear later in the source and at the right edge) |
 
 | `home-hero` | Home page hero | https://www.pexels.com/video/drone-footage-of-a-city-at-dusk-3263404/ | K (https://www.pexels.com/@kelly/) | 2 s to 17 s of an 18.5 s source |
 
