@@ -37,12 +37,7 @@
       </div>
       <figure class="terminal">
         <div class="bar-t"><span>~ openosint exposure example.com</span><span>real output, trimmed</span></div>
-        <pre data-nocopy><code>$ uvx openosint exposure example.com
-Grade: <span class="warn">B</span>  Score: <span class="warn">88/100</span>
-Checks: email OK, registration OK (passive)
-        tls OK, http_headers OK (these touch the target)
-<span class="warn">[LOW]</span> DMARC has no aggregate report address
-<span class="warn">[LOW]</span> Strict-Transport-Security header missing</code></pre>
+        <pre data-nocopy><code><span class="ln">$ uvx openosint exposure example.com</span><span class="ln">Grade: <span class="warn">B</span>  Score: <span class="warn">88/100</span></span><span class="ln">Checks: email OK, registration OK (passive)</span><span class="ln cont">tls OK, http_headers OK (these touch the target)</span><span class="ln"><span class="warn">[LOW]</span> DMARC has no aggregate report address</span><span class="ln"><span class="warn">[LOW]</span> Strict-Transport-Security header missing</span></code></pre>
         <figcaption>External exposure report (beta): email authentication, TLS, registration and security headers, graded A to F.</figcaption>
       </figure>
     </div>
@@ -115,15 +110,15 @@ Checks: email OK, registration OK (passive)
     <div class="cols">
       <div>
         <h2 style="font-size:22px;font-weight:500;margin:0 0 8px">Claude Code plugin</h2>
-        <pre><code>/plugin marketplace add OpenOSINT/OpenOSINT
+        <pre class="wrap-code"><code>/plugin marketplace add OpenOSINT/OpenOSINT
 /plugin install openosint@openosint
 /openosint:osint example.com</code></pre>
       </div>
       <div>
         <h2 style="font-size:22px;font-weight:500;margin:0 0 8px">Any agent</h2>
-        <pre><code>npx skills add OpenOSINT/OpenOSINT</code></pre>
+        <pre class="wrap-code"><code>npx skills add OpenOSINT/OpenOSINT</code></pre>
         <h2 style="font-size:22px;font-weight:500;margin:16px 0 8px">MCP server and pip</h2>
-        <pre><code>claude mcp add openosint -- uvx --from openosint openosint-mcp
+        <pre class="wrap-code"><code>claude mcp add openosint -- uvx --from openosint openosint-mcp
 pip install openosint &amp;&amp; openosint exposure example.com</code></pre>
       </div>
     </div>
