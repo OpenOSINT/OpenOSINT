@@ -8,13 +8,9 @@
 </div>
 {% endblock %}
 {% block main %}
-{#- Home-page media slots are plain #c9d6e3 blocks of the final size until clips are chosen.
-    TODO(footage): replace each .slot with the markup used on /law-enforcement/ (a .media wrapper around
-    <video data-video="<slot>" autoplay muted loop playsinline preload="metadata" poster="..."> plus /assets/video.js),
-    and add the pause button to the hero as there. Record each clip in docs/assets/video/CREDITS.md. -#}
   <header class="hero home-hero">
-    <div class="media hero-media slot">
-      {#- TODO(footage): hero video, aerial city at dusk, blue hour, slow drift (home hero slot "home-hero") -#}
+    <div class="media hero-media">
+      <video id="hero-video" class="poster" data-video="home-hero" data-eager autoplay muted loop playsinline preload="metadata" poster="/assets/video/home-hero-poster.jpg" role="img" aria-label="Drone view of a city and a river at dusk, with the lights coming on. Stock footage."></video>
       <div class="shade"></div>
       <div class="hero-copy">
         <h1>Open-source intelligence, on the record.</h1>
@@ -24,6 +20,7 @@
           <a class="btn btn-secondary" href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">View on GitHub &middot; {{ site.stars_display }} stars</a>
         </div>
       </div>
+      <button type="button" class="pause" data-pause="#hero-video" aria-label="Pause video"><svg class="i-pause" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><rect x="2" y="1" width="3" height="12"/><rect x="9" y="1" width="3" height="12"/></svg><svg class="i-play" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M3 1l9 6-9 6z"/></svg></button>
     </div>
   </header>
 
@@ -51,12 +48,17 @@
       </div>
       <p class="lead">Public sources, grouped by what you are looking at.</p>
       <div class="cats">
-        {#- TODO(footage): each .cat is a #c9d6e3 slot; stock photo/video goes behind .shade: server room, network cables, office towers from below, phone in a dark room, Earth at night -#}
-        <a class="cat" href="/tools/"><div class="shade"></div><span><b>Domains</b><small>dns &middot; rdap &middot; whois</small></span></a>
-        <a class="cat" href="/tools/"><div class="shade"></div><span><b>Infrastructure</b><small>ip &middot; shodan &middot; censys</small></span></a>
-        <a class="cat" href="{{ site.hosted_url }}" rel="noopener"><div class="shade"></div><span><b>Companies</b><small>registries &middot; officers &middot; sanctions</small></span></a>
-        <a class="cat" href="/tools/"><div class="shade"></div><span><b>Accounts</b><small>email &middot; username &middot; breach</small></span></a>
-        <a class="cat" href="/tools/"><div class="shade"></div><span><b>News &amp; places</b><small>gdelt_geo &middot; paste &middot; dorks</small></span></a>
+        {%- macro tile(href, image, alt, title, tools, external=False) %}
+        <a class="cat" href="{{ href }}"{% if external %} rel="noopener"{% endif %}>
+          <picture><source type="image/webp" srcset="/assets/img/home/{{ image }}-480.webp 1x, /assets/img/home/{{ image }}-960.webp 2x"><img src="/assets/img/home/{{ image }}-480.jpg" srcset="/assets/img/home/{{ image }}-480.jpg 1x, /assets/img/home/{{ image }}-960.jpg 2x" alt="{{ alt }}" width="480" height="360" loading="lazy" decoding="async"></picture>
+          <div class="shade"></div><span><b>{{ title }}</b><small>{{ tools }}</small></span>
+        </a>
+        {%- endmacro %}
+        {{ tile("/tools/", "tile-domains", "Rack-mounted servers with glowing blue lights and green status LEDs.", "Domains", "dns · rdap · whois") }}
+        {{ tile("/tools/", "tile-infrastructure", "Bundles of fibre-optic patch cables plugged into a network patch panel.", "Infrastructure", "ip · shodan · censys") }}
+        {{ tile(site.hosted_url, "tile-companies", "Three glass skyscrapers seen from below against a blue sky with clouds.", "Companies", "registries · officers · sanctions", True) }}
+        {{ tile("/tools/", "tile-accounts", "A smartphone glowing in a dark room, showing a social media post.", "Accounts", "email · username · breach") }}
+        {{ tile("/tools/", "tile-news", "The Earth at night seen from space, with only faint city lights visible.", "News & places", "gdelt_geo · paste · dorks") }}
       </div>
     </div>
   </section>
@@ -93,8 +95,7 @@
       <div class="posts">
         {%- for post in page.featured %}
         <a href="{{ post.url }}">
-          {#- TODO(footage): post image slot (laptop offline, magnifier over printout, terminal window) -#}
-          <div class="slot"></div>
+          <picture><source type="image/webp" srcset="/assets/img/home/{{ post.image }}-480.webp 1x, /assets/img/home/{{ post.image }}-960.webp 2x"><img src="/assets/img/home/{{ post.image }}-480.jpg" srcset="/assets/img/home/{{ post.image }}-480.jpg 1x, /assets/img/home/{{ post.image }}-960.jpg 2x" alt="{{ post.alt }}" width="480" height="270" loading="lazy" decoding="async"></picture>
           <time datetime="{{ post.date }}">{{ post.label }}</time>
           <strong>{{ post.title }}</strong>
           <span class="more">READ MORE</span>

@@ -225,6 +225,7 @@ td.needs code { white-space: nowrap; }
 }
 .cat { position: relative; display: block; min-height: 240px; overflow: hidden; color: var(--white); text-decoration: none; background: var(--slot); }
 .cat .shade { height: 80%; }
+.cat picture, .cat img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
 .cat span { position: absolute; left: 18px; right: 18px; bottom: 18px; }
 .cat b { display: block; font-size: 22px; font-weight: 600; }
 .cat small { display: block; margin-top: 2px; font-family: var(--mono); font-size: 13px; color: var(--band-blue); }
@@ -259,7 +260,8 @@ pre.wrap-code { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visi
 .fake-btns span:first-child { background: var(--accent); border-color: var(--accent); color: var(--white); }
 .posts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
 .posts a { display: flex; flex-direction: column; gap: 10px; color: var(--ink); text-decoration: none; }
-.posts .slot { aspect-ratio: 16 / 9; }
+.posts picture, .posts img { display: block; width: 100%; }
+.posts img { aspect-ratio: 16 / 9; height: auto; object-fit: cover; }
 .posts time { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .posts strong { font-size: 21px; font-weight: 500; line-height: 1.25; }
 .posts a:hover strong { color: var(--accent); }

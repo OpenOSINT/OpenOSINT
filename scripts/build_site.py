@@ -67,7 +67,12 @@ FOOTER_GROUPS = [
         {"label": "Contact", "href": CONTACT},
     ]},
 ]
-FEATURED_POSTS = ["/blog/ollama-osint.html", "/blog/ai-hallucination-osint.html", "/blog/mcp-protocol-explained.html"]
+# (post url, image name in docs/assets/img/home/, alt text describing the photo)
+FEATURED_POSTS = [
+    ("/blog/ollama-osint.html", "blog-ollama", "A laptop glowing on a desk in a dark room, lit by a desk lamp."),
+    ("/blog/ai-hallucination-osint.html", "blog-hallucination", "A magnifying glass held over a printed US W-4 tax form on a wooden table."),
+    ("/blog/mcp-protocol-explained.html", "blog-mcp", "Lines of colourful program code on a computer monitor."),
+]
 
 
 class BuildError(Exception):
@@ -399,13 +404,13 @@ def static_pages() -> list[dict]:
 def special_pages(posts: list[dict]) -> list[dict]:
     by_url = {p["url"]: p for p in posts}
     featured = [
-        {"url": u, "title": by_url[u]["title"], "date": by_url[u]["date"],
+        {"url": u, "title": by_url[u]["title"], "date": by_url[u]["date"], "image": image, "alt": alt,
          "label": datetime.date.fromisoformat(by_url[u]["date"]).strftime("%b %-d, %Y")}
-        for u in FEATURED_POSTS
+        for u, image, alt in FEATURED_POSTS
     ]
     home = make_page(
         "/", "home.html", expand_meta(load_yaml("home.yaml")), jsonld=[ld(org_ld()), ld(software_ld())],
-        source="site/layouts/home.html", featured=featured,
+        source="site/layouts/home.html", featured=featured, scripts=["/assets/video.js"],
     )
     tools_meta, tools_intro = split_front_matter(SITE / "content" / "tools.html")
     tools_meta, tools_intro = expand_meta(tools_meta), expand_tokens(tools_intro)

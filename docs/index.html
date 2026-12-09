@@ -91,8 +91,11 @@
   </div>
 </header>
 
-<main id="main"><header class="hero home-hero">
-    <div class="media hero-media slot"><div class="shade"></div>
+<main id="main">
+  <header class="hero home-hero">
+    <div class="media hero-media">
+      <video id="hero-video" class="poster" data-video="home-hero" data-eager autoplay muted loop playsinline preload="metadata" poster="/assets/video/home-hero-poster.jpg" role="img" aria-label="Drone view of a city and a river at dusk, with the lights coming on. Stock footage."></video>
+      <div class="shade"></div>
       <div class="hero-copy">
         <h1>Open-source intelligence, on the record.</h1>
         <p>21 public-source tools. Passive by default. Every finding cites the call that produced it.</p>
@@ -101,6 +104,7 @@
           <a class="btn btn-secondary" href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">View on GitHub &middot; 2.0k+ stars</a>
         </div>
       </div>
+      <button type="button" class="pause" data-pause="#hero-video" aria-label="Pause video"><svg class="i-pause" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><rect x="2" y="1" width="3" height="12"/><rect x="9" y="1" width="3" height="12"/></svg><svg class="i-play" width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><path d="M3 1l9 6-9 6z"/></svg></button>
     </div>
   </header>
 
@@ -127,11 +131,32 @@
         <a href="/tools/">All 21 tools</a>
       </div>
       <p class="lead">Public sources, grouped by what you are looking at.</p>
-      <div class="cats"><a class="cat" href="/tools/"><div class="shade"></div><span><b>Domains</b><small>dns &middot; rdap &middot; whois</small></span></a>
-        <a class="cat" href="/tools/"><div class="shade"></div><span><b>Infrastructure</b><small>ip &middot; shodan &middot; censys</small></span></a>
-        <a class="cat" href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener"><div class="shade"></div><span><b>Companies</b><small>registries &middot; officers &middot; sanctions</small></span></a>
-        <a class="cat" href="/tools/"><div class="shade"></div><span><b>Accounts</b><small>email &middot; username &middot; breach</small></span></a>
-        <a class="cat" href="/tools/"><div class="shade"></div><span><b>News &amp; places</b><small>gdelt_geo &middot; paste &middot; dorks</small></span></a>
+      <div class="cats">
+        
+        <a class="cat" href="/tools/">
+          <picture><source type="image/webp" srcset="/assets/img/home/tile-domains-480.webp 1x, /assets/img/home/tile-domains-960.webp 2x"><img src="/assets/img/home/tile-domains-480.jpg" srcset="/assets/img/home/tile-domains-480.jpg 1x, /assets/img/home/tile-domains-960.jpg 2x" alt="Rack-mounted servers with glowing blue lights and green status LEDs." width="480" height="360" loading="lazy" decoding="async"></picture>
+          <div class="shade"></div><span><b>Domains</b><small>dns · rdap · whois</small></span>
+        </a>
+        
+        <a class="cat" href="/tools/">
+          <picture><source type="image/webp" srcset="/assets/img/home/tile-infrastructure-480.webp 1x, /assets/img/home/tile-infrastructure-960.webp 2x"><img src="/assets/img/home/tile-infrastructure-480.jpg" srcset="/assets/img/home/tile-infrastructure-480.jpg 1x, /assets/img/home/tile-infrastructure-960.jpg 2x" alt="Bundles of fibre-optic patch cables plugged into a network patch panel." width="480" height="360" loading="lazy" decoding="async"></picture>
+          <div class="shade"></div><span><b>Infrastructure</b><small>ip · shodan · censys</small></span>
+        </a>
+        
+        <a class="cat" href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener">
+          <picture><source type="image/webp" srcset="/assets/img/home/tile-companies-480.webp 1x, /assets/img/home/tile-companies-960.webp 2x"><img src="/assets/img/home/tile-companies-480.jpg" srcset="/assets/img/home/tile-companies-480.jpg 1x, /assets/img/home/tile-companies-960.jpg 2x" alt="Three glass skyscrapers seen from below against a blue sky with clouds." width="480" height="360" loading="lazy" decoding="async"></picture>
+          <div class="shade"></div><span><b>Companies</b><small>registries · officers · sanctions</small></span>
+        </a>
+        
+        <a class="cat" href="/tools/">
+          <picture><source type="image/webp" srcset="/assets/img/home/tile-accounts-480.webp 1x, /assets/img/home/tile-accounts-960.webp 2x"><img src="/assets/img/home/tile-accounts-480.jpg" srcset="/assets/img/home/tile-accounts-480.jpg 1x, /assets/img/home/tile-accounts-960.jpg 2x" alt="A smartphone glowing in a dark room, showing a social media post." width="480" height="360" loading="lazy" decoding="async"></picture>
+          <div class="shade"></div><span><b>Accounts</b><small>email · username · breach</small></span>
+        </a>
+        
+        <a class="cat" href="/tools/">
+          <picture><source type="image/webp" srcset="/assets/img/home/tile-news-480.webp 1x, /assets/img/home/tile-news-960.webp 2x"><img src="/assets/img/home/tile-news-480.jpg" srcset="/assets/img/home/tile-news-480.jpg 1x, /assets/img/home/tile-news-960.jpg 2x" alt="The Earth at night seen from space, with only faint city lights visible." width="480" height="360" loading="lazy" decoding="async"></picture>
+          <div class="shade"></div><span><b>News &amp; places</b><small>gdelt_geo · paste · dorks</small></span>
+        </a>
       </div>
     </div>
   </section>
@@ -166,17 +191,20 @@
         <a href="/blog/">View all</a>
       </div>
       <div class="posts">
-        <a href="/blog/ollama-osint.html"><div class="slot"></div>
+        <a href="/blog/ollama-osint.html">
+          <picture><source type="image/webp" srcset="/assets/img/home/blog-ollama-480.webp 1x, /assets/img/home/blog-ollama-960.webp 2x"><img src="/assets/img/home/blog-ollama-480.jpg" srcset="/assets/img/home/blog-ollama-480.jpg 1x, /assets/img/home/blog-ollama-960.jpg 2x" alt="A laptop glowing on a desk in a dark room, lit by a desk lamp." width="480" height="270" loading="lazy" decoding="async"></picture>
           <time datetime="2026-05-24">May 24, 2026</time>
           <strong>Running OSINT Locally with Ollama: No API Key Required</strong>
           <span class="more">READ MORE</span>
         </a>
-        <a href="/blog/ai-hallucination-osint.html"><div class="slot"></div>
+        <a href="/blog/ai-hallucination-osint.html">
+          <picture><source type="image/webp" srcset="/assets/img/home/blog-hallucination-480.webp 1x, /assets/img/home/blog-hallucination-960.webp 2x"><img src="/assets/img/home/blog-hallucination-480.jpg" srcset="/assets/img/home/blog-hallucination-480.jpg 1x, /assets/img/home/blog-hallucination-960.jpg 2x" alt="A magnifying glass held over a printed US W-4 tax form on a wooden table." width="480" height="270" loading="lazy" decoding="async"></picture>
           <time datetime="2026-05-24">May 24, 2026</time>
           <strong>Why AI Hallucination Is Dangerous for OSINT — and What Tool Execution Does and Doesn&#39;t Fix</strong>
           <span class="more">READ MORE</span>
         </a>
-        <a href="/blog/mcp-protocol-explained.html"><div class="slot"></div>
+        <a href="/blog/mcp-protocol-explained.html">
+          <picture><source type="image/webp" srcset="/assets/img/home/blog-mcp-480.webp 1x, /assets/img/home/blog-mcp-960.webp 2x"><img src="/assets/img/home/blog-mcp-480.jpg" srcset="/assets/img/home/blog-mcp-480.jpg 1x, /assets/img/home/blog-mcp-960.jpg 2x" alt="Lines of colourful program code on a computer monitor." width="480" height="270" loading="lazy" decoding="async"></picture>
           <time datetime="2026-05-24">May 24, 2026</time>
           <strong>Model Context Protocol Explained: MCP for OSINT</strong>
           <span class="more">READ MORE</span>
@@ -286,6 +314,7 @@ document.querySelectorAll("pre").forEach(function (pre) {
   pre.appendChild(b);
 });
 </script>
+<script src="/assets/video.js" defer></script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}'></script>
 </body>
 </html>
