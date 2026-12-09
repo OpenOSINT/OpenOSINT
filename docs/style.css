@@ -280,6 +280,8 @@ pre.wrap-code { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visi
 .pill-opt { background: #fff1e0; color: #8a4300; }
 .tools-table td:first-child a { text-decoration: none; }
 .tools-table td:first-child code, .tools-head code, .prose.wide > p code { white-space: nowrap; overflow-wrap: normal; }
+.tools-head { padding-bottom: 0; }
+.tools-head + .page { padding-top: 12px; }
 .prose.wide { max-width: none; }
 .prose.wide > p, .prose.wide > h2, .prose.wide > h3 { max-width: var(--prose); }
 tr[hidden] { display: none; }

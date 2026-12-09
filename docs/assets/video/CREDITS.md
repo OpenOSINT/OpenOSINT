@@ -10,7 +10,7 @@ Each clip is exported as `<slot>-1080.mp4`, `<slot>-720.mp4` (H.264, no audio), 
 | Slot (file prefix) | Used on | Pexels clip | Author | Cut used |
 |---|---|---|---|---|
 | `le-hero` | /law-enforcement/ hero | https://www.pexels.com/video/officers-investigating-7253660/ | TREEDEO.ST | whole clip, 17.1 s |
-| `le-patrol` | /law-enforcement/ media strip, large tile | https://www.pexels.com/video/police-officers-using-radio-in-car-10466299/ | cottonbro studio | 8 s to 23 s of a 50.6 s source |
+| `le-patrol` | /law-enforcement/ media strip, large tile | https://www.pexels.com/video/police-officers-using-radio-in-car-10466299/ | cottonbro studio | 8 s to 23 s of a 50.6 s source, cropped to the officer with the radio so that no insignia or patch text is visible |
 | `le-notes` | /law-enforcement/ media strip, small tile 1 | https://www.pexels.com/video/a-policeman-writing-on-the-paper-7714354/ | Kindel Media | whole clip, 13.3 s |
 | `le-control` | /law-enforcement/ media strip, small tile 2 | https://www.pexels.com/video/police-officer-and-technician-inspecting-evidence-at-night-10482310/ | cottonbro studio | 26 s to 41 s of a 44.2 s source |
 
@@ -24,7 +24,8 @@ The home hero was planned as Pexels 36872872, which was not available; it uses t
 
 Pexels photos, same licence. Files live in `docs/assets/img/home/` as `<name>-480` and `<name>-960` in WebP and JPG
 (cropped to the slot: 4:3 for the investigation tiles, 16:9 for the blog cards). The Accounts tile uses 6943446;
-the backup 4006531 was not used.
+the backup 4006531 was not used. The News & places tile first used 30596211 (Earth at night, Zelch Csaba), which
+was too dark and was replaced by 30792663.
 
 | Name | Used on | Pexels photo | Author |
 |---|---|---|---|
@@ -32,7 +33,7 @@ the backup 4006531 was not used.
 | `tile-infrastructure` | Home, Infrastructure tile | https://www.pexels.com/photo/numerous-wires-mounted-into-patch-panel-5087172/ | Brett Sayles |
 | `tile-companies` | Home, Companies tile | https://www.pexels.com/photo/skyward-view-of-modern-skyscrapers-against-blue-sky-29662103/ | sam Zheng |
 | `tile-accounts` | Home, Accounts tile | https://www.pexels.com/photo/a-person-using-a-smartphone-in-a-dark-room-6943446/ | cottonbro studio |
-| `tile-news` | Home, News & places tile | https://www.pexels.com/photo/stunning-view-of-earth-from-space-at-night-30596211/ | Zelch Csaba |
+| `tile-news` | Home, News & places tile | https://www.pexels.com/photo/vintage-globe-showing-asia-and-europe-continents-30792663/ | Amar Preciado |
 | `blog-ollama` | Home, blog card "Running OSINT Locally with Ollama" | https://www.pexels.com/photo/moody-workspace-with-laptop-and-lamp-30231780/ | Olaseni Omoare |
 | `blog-hallucination` | Home, blog card "Why AI Hallucination Is Dangerous for OSINT" | https://www.pexels.com/photo/close-up-shot-of-a-document-through-a-magnifying-glass-7821670/ | RDNE Stock project |
 | `blog-mcp` | Home, blog card "Model Context Protocol Explained" | https://www.pexels.com/photo/a-black-flat-screen-monitor-4955393/ | Godfrey Atima |
