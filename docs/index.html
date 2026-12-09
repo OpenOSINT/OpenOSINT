@@ -6,12 +6,12 @@
 <title>OpenOSINT: the OSINT toolkit for AI agents</title>
 <meta name="description" content="The OSINT toolkit for AI agents: Agent Skill, MCP server and CLI. Passive by default, no API keys to start, every finding cites its tool call.">
 <link rel="canonical" href="https://openosint.tech/">
-<meta name="theme-color" content="#16181b">
+<meta name="theme-color" content="#0b2340">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="preload" href="/assets/fonts/HankenGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/fonts/Barlow-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css">
 <meta property="og:site_name" content="OpenOSINT">
 <meta property="og:type" content="website">
@@ -56,72 +56,159 @@
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
+<div class="announce">
+  <div class="wrap">
+    <span>Open source under the MIT licence &middot; 2.0k+ stars on GitHub</span>
+    <a href="/law-enforcement/">Free for law enforcement &rarr;</a>
+  </div>
+</div>
+
 <header class="site-header">
   <div class="wrap bar">
-    <a class="logo" href="/"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="2" y="2" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3"/><path d="M11 6v10M6 11h10" stroke="currentColor" stroke-width="1.5"/></svg>OpenOSINT</a>
+    <a class="logo" href="/"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true"><rect x="1" y="1" width="24" height="24" stroke="currentColor" stroke-width="2"/><circle cx="13" cy="13" r="5" stroke="#1a5dab" stroke-width="2"/><path d="M13 1v6M13 19v6M1 13h6M19 13h6" stroke="currentColor" stroke-width="2"/></svg>OpenOSINT</a>
     <nav class="nav" aria-label="Main">
-      <a href="/docs/">Docs</a>
+      <a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">Open source</a>
+      <a href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener">Investigator Board</a>
+      <a href="/law-enforcement/">Law enforcement</a>
       <a href="/tools/">Tools</a>
       <a href="/blog/">Blog</a>
-      <a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">GitHub</a>
+      <a href="/docs/">Docs</a>
     </nav>
     <div class="bar-right">
-      <a class="btn btn-small" href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav">Investigator Board</a>
+      <a class="btn btn-small" href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener">Open the board <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 7h11M7 2l5 5-5 5"/></svg></a>
       <details class="menu">
         <summary>Menu</summary>
         <div class="menu-panel">
-          <a href="/docs/">Docs</a>
+          <a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">Open source</a>
+          <a href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener">Investigator Board</a>
+          <a href="/law-enforcement/">Law enforcement</a>
           <a href="/tools/">Tools</a>
           <a href="/blog/">Blog</a>
-          <a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">GitHub</a>
+          <a href="/docs/">Docs</a>
         </div>
       </details>
     </div>
   </div>
 </header>
 
-<main id="main">
-  <section class="intro" aria-label="Introduction">
-    <div class="wrap">
-      <h1>OpenOSINT</h1>
-      <p class="lead">The OSINT toolkit for AI agents: Agent Skill, MCP server and CLI. Passive by default, no API keys needed to start, and every finding cites the tool call that produced it.</p>
-      <div class="hero-actions">
-        <a class="btn" href="/docs/agent-skill/">Add the Agent Skill</a>
-        <a class="btn btn-secondary" href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">View on GitHub &middot; 1.9k+ stars</a>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="quickstart">
-    <div class="wrap">
-      <h2 id="quickstart">Quickstart</h2>
-      <p class="muted">Needs <a href="https://docs.astral.sh/uv/getting-started/installation/" rel="noopener">uv</a>. No API keys for the default flow.</p>
-      <h3>Claude Code plugin</h3>
-      <pre><code>/plugin marketplace add OpenOSINT/OpenOSINT
-/plugin install openosint@openosint
-/openosint:osint example.com</code></pre>
-      <h3>Any agent</h3>
-      <pre><code>npx skills add OpenOSINT/OpenOSINT</code></pre>
-      <h3>MCP server and pip</h3>
-      <pre><code>claude mcp add openosint -- uvx --from openosint openosint-mcp
-pip install openosint &amp;&amp; openosint exposure example.com</code></pre>
-      <p>Details: <a href="/docs/agent-skill/">Agent Skill and plugin</a> &middot; <a href="/docs/mcp/">MCP clients</a> &middot; <a href="/docs/cli/">CLI reference</a> &middot; <a href="/docs/web-ui/">Web UI</a> &middot; <a href="/docs/install/">Install</a></p>
-    </div>
-  </section>
-
-  <section class="section" aria-labelledby="hosted">
-    <div class="wrap">
-      <h2 id="hosted">Hosted version</h2>
-      <div class="plans">
-        <div class="plan">
-          <div>
-            <h3>OpenOSINT Investigator Board</h3>
-            <p>The same engine powers the OpenOSINT Investigator Board, a hosted case board for investigators: company lookups with sources, confirmed connections and a signed PDF report. See a sample case rebuilt from public records.</p>
-          </div>
-          <a class="btn" href="https://app.openosint.tech/cases/azerbaijani-laundromat?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=home">See a sample case</a>
+<main id="main"><header class="hero home-hero">
+    <div class="media hero-media slot"><div class="shade"></div>
+      <div class="hero-copy">
+        <h1>Open-source intelligence, on the record.</h1>
+        <p>21 public-source tools. Passive by default. Every finding cites the call that produced it.</p>
+        <div class="hero-actions" style="margin-top:24px">
+          <a class="btn" href="/docs/agent-skill/">Add the Agent Skill <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 7h11M7 2l5 5-5 5"/></svg></a>
+          <a class="btn btn-secondary" href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">View on GitHub &middot; 2.0k+ stars</a>
         </div>
       </div>
     </div>
+  </header>
+
+  <section class="wrap band" aria-labelledby="what">
+    <p class="label" id="what">What it does</p>
+    <div class="cols">
+      <div>
+        <p class="h-light">An OSINT agent that shows its work. Run it from your terminal, your AI assistant or the browser.</p>
+        <p style="font-size:18px;color:var(--body)">Ask about a domain, company, email or handle. The agent calls real tools, keeps the output and tells you which call produced each finding.</p>
+        <a class="btn" href="/docs/install/">Install in one command <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 7h11M7 2l5 5-5 5"/></svg></a>
+      </div>
+      <figure class="terminal">
+        <div class="bar-t"><span>~ openosint exposure example.com</span><span>real output, trimmed</span></div>
+        <pre data-nocopy><code>$ uvx openosint exposure example.com
+Grade: <span class="warn">B</span>  Score: <span class="warn">88/100</span>
+Checks: email OK, registration OK (passive)
+        tls OK, http_headers OK (these touch the target)
+<span class="warn">[LOW]</span> DMARC has no aggregate report address
+<span class="warn">[LOW]</span> Strict-Transport-Security header missing</code></pre>
+        <figcaption>External exposure report (beta): email authentication, TLS, registration and security headers, graded A to F.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="band band-grey" aria-labelledby="investigate">
+    <div class="wrap">
+      <div class="head-row">
+        <p class="label" id="investigate">What you can investigate</p>
+        <a href="/tools/">All 21 tools</a>
+      </div>
+      <p class="lead">Public sources, grouped by what you are looking at.</p>
+      <div class="cats"><a class="cat" href="/tools/"><div class="shade"></div><span><b>Domains</b><small>dns &middot; rdap &middot; whois</small></span></a>
+        <a class="cat" href="/tools/"><div class="shade"></div><span><b>Infrastructure</b><small>ip &middot; shodan &middot; censys</small></span></a>
+        <a class="cat" href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener"><div class="shade"></div><span><b>Companies</b><small>registries &middot; officers &middot; sanctions</small></span></a>
+        <a class="cat" href="/tools/"><div class="shade"></div><span><b>Accounts</b><small>email &middot; username &middot; breach</small></span></a>
+        <a class="cat" href="/tools/"><div class="shade"></div><span><b>News &amp; places</b><small>gdelt_geo &middot; paste &middot; dorks</small></span></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap band" aria-labelledby="ways">
+    <p class="label" id="ways">Three ways in</p>
+    <div class="ways">
+      <a href="/docs/"><h3>Open-source agent</h3><p>Web app with chat, entity graph and news globe; CLI, MCP server, Claude Code plugin. Runs on your machine, with Anthropic, OpenAI or a local model.</p></a>
+      <a href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener"><h3>Investigator Board</h3><p>A hosted case board: company lookups with sources, confirmed connections and a signed PDF report with an AI use log.</p></a>
+      <a href="/law-enforcement/"><h3>For law enforcement</h3><p>Free for police and public agencies. Self-host it, or ask for free access to the board.</p></a>
+    </div>
+    <figure class="finding" style="margin:40px 0 0">
+      <figcaption class="muted">How a finding looks on the board (illustration)</figcaption>
+      <h3>Finding &middot; example.com</h3>
+      <p style="margin:0">Registrar: RESERVED-Internet Assigned Numbers Authority</p>
+      <dl>
+        <dt>Tool call</dt><dd>search_rdap("example.com")</dd>
+        <dt>Source</dt><dd>rdap.verisign.com/com/v1/domain/example.com</dd>
+        <dt>Observed</dt><dd>2026-12-09 18:40 UTC</dd>
+      </dl>
+      <div class="fake-btns" aria-hidden="true"><span>Confirm</span><span>Discard</span></div>
+    </figure>
+    <div class="actions">
+      <a class="btn btn-secondary" href="https://app.openosint.tech/cases/azerbaijani-laundromat?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=home" rel="noopener">See a sample case</a>
+    </div>
+  </section>
+
+  <section class="band band-grey" aria-labelledby="blog">
+    <div class="wrap">
+      <div class="head-row">
+        <p class="label" id="blog">From the blog</p>
+        <a href="/blog/">View all</a>
+      </div>
+      <div class="posts">
+        <a href="/blog/ollama-osint.html"><div class="slot"></div>
+          <time datetime="2026-05-24">May 24, 2026</time>
+          <strong>Running OSINT Locally with Ollama: No API Key Required</strong>
+          <span class="more">READ MORE</span>
+        </a>
+        <a href="/blog/ai-hallucination-osint.html"><div class="slot"></div>
+          <time datetime="2026-05-24">May 24, 2026</time>
+          <strong>Why AI Hallucination Is Dangerous for OSINT — and What Tool Execution Does and Doesn&#39;t Fix</strong>
+          <span class="more">READ MORE</span>
+        </a>
+        <a href="/blog/mcp-protocol-explained.html"><div class="slot"></div>
+          <time datetime="2026-05-24">May 24, 2026</time>
+          <strong>Model Context Protocol Explained: MCP for OSINT</strong>
+          <span class="more">READ MORE</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap band" aria-labelledby="quickstart">
+    <p class="label" id="quickstart">Quickstart</p>
+    <p class="muted">Needs <a href="https://docs.astral.sh/uv/getting-started/installation/" rel="noopener">uv</a>. No API keys for the default flow.</p>
+    <div class="cols">
+      <div>
+        <h2 style="font-size:22px;font-weight:500;margin:0 0 8px">Claude Code plugin</h2>
+        <pre><code>/plugin marketplace add OpenOSINT/OpenOSINT
+/plugin install openosint@openosint
+/openosint:osint example.com</code></pre>
+      </div>
+      <div>
+        <h2 style="font-size:22px;font-weight:500;margin:0 0 8px">Any agent</h2>
+        <pre><code>npx skills add OpenOSINT/OpenOSINT</code></pre>
+        <h2 style="font-size:22px;font-weight:500;margin:16px 0 8px">MCP server and pip</h2>
+        <pre><code>claude mcp add openosint -- uvx --from openosint openosint-mcp
+pip install openosint &amp;&amp; openosint exposure example.com</code></pre>
+      </div>
+    </div>
+    <p>Details: <a href="/docs/agent-skill/">Agent Skill and plugin</a> &middot; <a href="/docs/mcp/">MCP clients</a> &middot; <a href="/docs/cli/">CLI reference</a> &middot; <a href="/docs/web-ui/">Web UI</a> &middot; <a href="/docs/install/">Install</a></p>
   </section>
 
   <section class="band-light" id="sponsors" aria-label="Sponsors and integrations">
@@ -129,13 +216,13 @@ pip install openosint &amp;&amp; openosint exposure example.com</code></pre>
       <h2>Sponsors &amp; integrations</h2>
       <p>OpenOSINT is proudly sponsored by <b><a href="https://www.ip2location.com" target="_blank" rel="noopener sponsored">IP2Location</a></b> (IP Geolocation &amp; Threat Intelligence category).</p>
       <div class="sponsor">
-        <a href="https://www.ip2location.io/?utm_source=openosint&amp;utm_medium=readme&amp;utm_campaign=ip2location" target="_blank" rel="noopener sponsored"><img src="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/assets/sponsors/ip2location-logo.png" alt="IP2Location.io logo" height="40"></a>
+        <a href="https://www.ip2location.io/?utm_source=openosint&amp;utm_medium=readme&amp;utm_campaign=ip2location" target="_blank" rel="noopener sponsored"><img src="/assets/sponsors/ip2location-logo.png" alt="IP2Location.io logo" height="40"></a>
         <h3><code>search_ip2location</code></h3>
         <p>Queries the <a href="https://www.ip2location.io" target="_blank" rel="noopener sponsored">IP2Location.io</a> API for enhanced IP intelligence: geolocation, ISP, domain and ASN, plus VPN, proxy, Tor and datacenter detection on the Security Plan. Sponsored integration. <a href="/tools/#search_ip2location">Details and example output</a> &middot; <a href="https://github.com/OpenOSINT/OpenOSINT/blob/main/docs/integrations/ip2location.md" rel="noopener">Integration guide</a></p>
         <p><b>Note:</b> The IP2Location integration is sponsored — a Security Plan API key is provided free of charge by <a href="https://www.ip2location.com" target="_blank" rel="noopener">IP2Location</a>.</p>
       </div>
       <div class="sponsor">
-        <a href="https://www.testmuai.com/?utm_source=openosint&amp;utm_medium=opensourcecollab" rel="noopener sponsored"><img src="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/assets/sponsors/testmu-ai.svg" alt="TestMu AI logo"></a>
+        <a href="https://www.testmuai.com/?utm_source=openosint&amp;utm_medium=opensourcecollab" rel="noopener sponsored"><img src="/assets/sponsors/testmu-ai.svg" alt="TestMu AI logo"></a>
         <p>TestMu AI (formerly LambdaTest) is an AI-native testing cloud platform built for modern engineering teams. It covers everything from autonomous test creation and fast execution to testing AI agents, chatbots and voice assistants.</p>
       </div>
       <p><a href="/sponsors.html">Become a sponsor &rarr;</a></p>
@@ -146,23 +233,51 @@ pip install openosint &amp;&amp; openosint exposure example.com</code></pre>
 
 <footer class="site-footer">
   <div class="wrap">
-    <ul class="footer-links">
-      <li><a href="/blog/">Blog</a></li>
-      <li><a href="/tools/">Tools</a></li>
-      <li><a href="/commercial/">Commercial</a></li>
-      <li><a href="/sponsors.html">Sponsors</a></li>
-      <li><a href="/terms/">Terms</a></li>
-      <li><a href="/privacy/">Privacy</a></li>
-      <li><a href="/acceptable-use/">Acceptable Use</a></li>
-      <li><a href="/subprocessors/">Subprocessors</a></li>
-      <li><a href="mailto:commercial@openosint.tech">Contact</a></li>
-    </ul>
-    <span>&copy; 2026 Tommaso Bertocchi, Trieste, Italy</span>
+    <div class="foot-top">
+      <div class="foot-brand">
+        <p class="name">OpenOSINT</p>
+        <p>For authorised research and investigation only. Passive does not mean anonymous.</p>
+        <p>Part of Microsoft for Startups. Sponsored by IP2Location and TestMu AI.</p>
+      </div>
+      <div class="foot-cols">
+        <nav aria-label="Product">
+          <h2>Product</h2>
+          <ul>
+            <li><a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">Open source</a></li>
+            <li><a href="https://app.openosint.tech/?utm_source=openosint_tech&amp;utm_medium=referral&amp;utm_campaign=nav" rel="noopener">Investigator Board</a></li>
+            <li><a href="/law-enforcement/">Law enforcement</a></li>
+            <li><a href="/tools/">Tools</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Trust">
+          <h2>Trust</h2>
+          <ul>
+            <li><a href="https://app.openosint.tech/methodology" rel="noopener">Methodology</a></li>
+            <li><a href="/acceptable-use/">Acceptable use</a></li>
+            <li><a href="/terms/">Terms</a></li>
+            <li><a href="/privacy/">Privacy</a></li>
+            <li><a href="/subprocessors/">Sub-processors</a></li>
+          </ul>
+        </nav>
+        <nav aria-label="Project">
+          <h2>Project</h2>
+          <ul>
+            <li><a href="/docs/">Docs</a></li>
+            <li><a href="/blog/">Blog</a></li>
+            <li><a href="https://github.com/OpenOSINT/OpenOSINT" rel="noopener">GitHub</a></li>
+            <li><a href="/sponsors.html">Sponsors</a></li>
+            <li><a href="/commercial/">Commercial</a></li>
+            <li><a href="mailto:commercial@openosint.tech">Contact</a></li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+    <p class="foot-legal">MIT licence &middot; &copy; 2026 Tommaso Bertocchi, Trieste, Italy</p>
   </div>
 </footer>
 <script>
 document.querySelectorAll("pre").forEach(function (pre) {
-  if (!navigator.clipboard) return;
+  if (!navigator.clipboard || pre.hasAttribute("data-nocopy")) return;
   var b = document.createElement("button");
   b.type = "button"; b.className = "copy"; b.textContent = "Copy"; b.setAttribute("aria-label", "Copy code");
   b.addEventListener("click", function () {
