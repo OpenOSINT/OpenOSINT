@@ -10,7 +10,7 @@
  *   { type: 'tool_start',     tool, input }
  *   { type: 'tool_result',    tool, output, elapsed, isDemo }
  *   { type: 'tool_demo_badge',tool }
- *   { type: 'key_required',   tool, missing_keys, how_to_get }
+ *   { type: 'key_required',   tool, missing_keys, how_to_get, links }
  *   { type: 'max_rounds' }
  *   { type: 'max_tool_calls', limit, message }   — per-request tool-call cap reached
  *   { type: 'error',          message }
@@ -161,7 +161,7 @@ async function _callTypeA(tool, inputValue, toolKeys, outerSignal) {
   }
 
   if (data.key_required) {
-    return { keyRequired: true, missingKeys: data.missing_keys || [], howToGet: data.how_to_get || {}, elapsed };
+    return { keyRequired: true, missingKeys: data.missing_keys || [], howToGet: data.how_to_get || {}, links: data.links || [], elapsed };
   }
 
   if (data.status === 'error') {
@@ -280,6 +280,7 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
             tool: call.name,
             missing_keys: result.missingKeys,
             how_to_get: result.howToGet,
+            links: result.links,
           });
           return;
         }

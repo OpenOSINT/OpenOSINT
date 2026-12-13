@@ -29,8 +29,10 @@ from rich import box
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
+from rich.text import Text
 
 from openosint import __version__
+from openosint.settings_catalog import KEY_REQUIRED_TAG
 from openosint.tool_policy import active_enabled, max_tool_calls
 from openosint.agent import OllamaAgent, OpenAICompatibleAgent, OpenOSINTAgent
 
@@ -209,6 +211,13 @@ def _print_result(content: str) -> None:
     console.print()
 
 
+def _print_key_required(result: str) -> None:
+    """Show a missing-key result to the person: the model alone would otherwise see the link."""
+    body = "\n".join(line for line in result.splitlines() if not line.startswith(KEY_REQUIRED_TAG))
+    console.print()
+    console.print(Panel(Text(body), title="Key required", border_style="yellow", padding=(0, 2)))
+
+
 def _print_error(message: str) -> None:
     console.print()
     console.print(
@@ -320,6 +329,7 @@ class OpenOSINTRepl:
         self._session_start: datetime = datetime.now()
         self._session_prompts: list[str] = []
         self._session_tools: list[str] = []
+        self._key_prompted: set[str] = set()  # tools whose missing-key prompt was shown
         self._session_targets: list[str] = []
         self._session_report_path: str = ""
         self._session: PromptSession = PromptSession(
@@ -332,6 +342,14 @@ class OpenOSINTRepl:
 
     async def _handle_tool_call(self, name: str, args: dict[str, Any]) -> None:
         _print_tool_call(name, args)
+
+    def _show_key_prompts(self, tool_calls: list) -> None:
+        """Print each missing-key result once per tool per session, link and disclosure included."""
+        for tc in tool_calls:
+            if tc.name in self._key_prompted or KEY_REQUIRED_TAG not in (tc.result or ""):
+                continue
+            self._key_prompted.add(tc.name)
+            _print_key_required(tc.result)
 
     async def _run_investigation(self, user_input: str) -> None:
         self._session_prompts.append(user_input)
@@ -355,6 +373,8 @@ class OpenOSINTRepl:
             for v in tc.input.values():
                 if isinstance(v, str) and v not in self._session_targets:
                     self._session_targets.append(v)
+
+        self._show_key_prompts(response.tool_calls)
 
         if response.content:
             self._last_response = response.content

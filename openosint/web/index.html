@@ -663,6 +663,21 @@
                     <span x-show="part.streaming" class="text-accent ml-0.5 inline-block c-blink">|</span>
                   </div>
 
+                  <!-- key prompt: a tool needs a key; shown once per tool per session -->
+                  <div x-show="part.type === 'key_prompt'" data-testid="key-prompt"
+                       class="border border-app rounded-md p-3 text-xs space-y-1">
+                    <p class="text-primary"><span class="font-mono" x-text="part.tool"></span> needs
+                      <span class="font-mono" x-text="part.keys"></span>.</p>
+                    <template x-for="(l, li) in (part.links || [])" :key="li">
+                      <p class="text-secondary">
+                        <a :href="safeLink(l.url)" target="_blank" :rel="linkRel(l.url)"
+                           class="text-accent-blue hover:underline break-all">Get one ↗</a>
+                        <span x-show="l.note" x-text="'— ' + l.note"></span>
+                      </p>
+                    </template>
+                    <p class="text-muted">Add it in <button @click="showSettings = true" class="text-accent-blue hover:underline">Settings → Tool API Keys</button>, then ask again.</p>
+                  </div>
+
                   <!-- tool card -->
                   <div x-show="part.type === 'tool'"
                        class="bg-surface border border-app rounded-md mb-2 overflow-hidden">
@@ -710,8 +725,7 @@
                          class="border-t border-app bg-app px-3 py-2 max-h-64 overflow-y-auto">
                       <template x-for="(line, li) in (part.output || '').split('\n')" :key="li">
                         <div class="font-mono text-xs leading-relaxed whitespace-pre-wrap break-all"
-                             :class="lineClass(line)"
-                             x-text="line || ' '"></div>
+                             :class="lineClass(line)"><template x-for="(seg, si) in linkSegments(line)" :key="si"><span><a x-show="seg.url" :href="seg.url" target="_blank" :rel="linkRel(seg.url)" class="text-accent-blue hover:underline" x-text="seg.text"></a><span x-show="!seg.url" x-text="seg.text"></span></span></template></div>
                       </template>
                     </div>
                   </div>
@@ -972,6 +986,7 @@ document.addEventListener('alpine:init', () => {
     setupBusy: false,
     healthLoaded: false,
     firstRunDismissed: false,
+    keyPrompted: {},
     firstRunKey: '',
 
     suggestions: [
@@ -1297,10 +1312,7 @@ document.addEventListener('alpine:init', () => {
           }
 
         } else if (evt.type === 'key_required') {
-          const keys = (evt.missing_keys || []).join(', ');
-          this.messages[msgIdx].parts.push({ type: 'text', content: `**Key required:** ${keys} — add it in Settings → Tool API Keys, then retry.`, streaming: false });
-          this.showSettings = true;
-          this.scrollToBottom();
+          this._onKeyRequired(evt, msgIdx);
 
         } else if (evt.type === 'max_rounds') {
           // Amendment 3: surface cap clearly, never die silently.
@@ -1458,6 +1470,9 @@ document.addEventListener('alpine:init', () => {
                 }
               }
 
+            } else if (evt.type === 'key_required') {
+              this._onKeyRequired(evt, msgIdx);
+
             } else if (evt.type === 'done') {
               flushText(); break outer;
 
@@ -1570,6 +1585,45 @@ document.addEventListener('alpine:init', () => {
           text.startsWith('[Shodan]') || text.startsWith('[VirusTotal]') ||
           text.startsWith('[IP2Location]'))                                return 'text-secondary';
       return 'text-muted';
+    },
+
+    // A tool lacks a key: show where to get it, once per tool per page session. Each link
+    // keeps its note, which carries the referral disclosure (the server leaves it out on opt-out).
+    _onKeyRequired(evt, msgIdx) {
+      if (!evt.tool || this.keyPrompted[evt.tool]) return;
+      this.keyPrompted[evt.tool] = true;
+      const links = (evt.links || []).filter(l => this.safeLink(l.url));
+      this.messages[msgIdx].parts.push({ type: 'key_prompt', tool: evt.tool, keys: (evt.missing_keys || []).join(', '), links });
+      this.scrollToBottom();
+    },
+
+    // An absolute https URL, or '' (never a javascript: or relative link).
+    safeLink(raw) {
+      try { const u = new URL(raw); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; }
+    },
+
+    linkRel(url) {
+      let host = '';
+      try { host = new URL(url).hostname; } catch {}
+      return host.endsWith('brightdata.com') || host.endsWith('ip2location.io')
+        ? 'noopener noreferrer sponsored' : 'noopener noreferrer';
+    },
+
+    // A tool-output line split into text and https-link segments, rendered with bound attributes.
+    linkSegments(line) {
+      if (!line) return [{ text: ' ', url: '' }];
+      const segs = [];
+      let last = 0;
+      for (const m of line.matchAll(/https:\/\/[^\s<>"'`]+/g)) {
+        const raw = m[0].replace(/[.,;:!?)\]]+$/, '');
+        const url = this.safeLink(raw);
+        if (!url) continue;
+        if (m.index > last) segs.push({ text: line.slice(last, m.index), url: '' });
+        segs.push({ text: raw, url });
+        last = m.index + raw.length;
+      }
+      if (last < line.length) segs.push({ text: line.slice(last), url: '' });
+      return segs;
     },
 
     renderMarkdown(text) {

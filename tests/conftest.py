@@ -18,6 +18,14 @@ def _isolated_openosint_home(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENOSINT_HOME", str(tmp_path / "openosint-home"))
 
 @pytest.fixture(autouse=True)
+def _fresh_key_prompt_session(monkeypatch):
+    """The MCP "show the user the link" line is sent once per tool per process; each test is a new session."""
+    from openosint import settings_catalog
+
+    monkeypatch.setattr(settings_catalog, "_shown_to_user", set())
+
+
+@pytest.fixture(autouse=True)
 def _active_tools_for_legacy_tests(request, monkeypatch):
     """Passive mode is the product default. Tests written before it exist exercise the
     tools themselves, so they run with active tools on; test_passive_*.py runs on the
