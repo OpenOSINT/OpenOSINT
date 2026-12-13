@@ -115,6 +115,17 @@ def test_every_tool_count_claim_matches_registered_tools():
 # Legal pages are excluded: they still describe the live Apify Actors.
 _RETIRED_PROMO_RE = re.compile(r"gumroad\.com|apify\.com|free-prompts|substack\.com", re.IGNORECASE)
 _LEGAL_PAGES = {"privacy", "terms", "subprocessors"}
+# The Guides links (README, home page, footer) are the only Gumroad links allowed.
+_GUIDE_URLS = (
+    "https://tommasodev.gumroad.com/l/ai-osint-complete-kit",
+    "https://tommasodev.gumroad.com/l/free-osint-prompts",
+)
+
+
+def _without_guide_links(text: str) -> str:
+    for url in _GUIDE_URLS:
+        text = text.replace(url, "")
+    return text
 
 
 def test_no_retired_product_promotion():
@@ -126,7 +137,7 @@ def test_no_retired_product_promotion():
     hits = [
         f"{p.relative_to(ROOT)}: {m.group(0)!r}"
         for p in paths
-        for m in _RETIRED_PROMO_RE.finditer(p.read_text(encoding="utf-8"))
+        for m in _RETIRED_PROMO_RE.finditer(_without_guide_links(p.read_text(encoding="utf-8")))
     ]
     assert not hits, "retired product promotion found:\n" + "\n".join(hits)
 

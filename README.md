@@ -51,6 +51,10 @@ Real output, trimmed and re-wrapped. More commands: [CLI reference](https://open
 
 The same engine powers the OpenOSINT Investigator Board, a hosted case board for investigators: company lookups with sources, confirmed connections and a signed PDF report. See a sample case rebuilt from public records: [Azerbaijani Laundromat](https://app.openosint.tech/cases/azerbaijani-laundromat?utm_source=github&utm_medium=readme). For a one-off check on a company, website or email sender, use [Quick check](https://app.openosint.tech/check?utm_source=github&utm_medium=readme) in the browser; the first check is free, no account needed.
 
+## Guides
+
+By the maintainer: [AI OSINT Complete Kit (v2)](https://tommasodev.gumroad.com/l/ai-osint-complete-kit) (paid): the 42-page Operator's Playbook, a 31-prompt pack and one real case walkthrough · [Free starter prompts](https://tommasodev.gumroad.com/l/free-osint-prompts)
+
 ## What you can do
 
 Moved to [Quickstart](#quickstart) above and the [CLI reference](https://openosint.tech/docs/cli/).

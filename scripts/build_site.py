@@ -37,6 +37,14 @@ WORDS_PER_MINUTE = 220
 # MCP-only helpers that are not part of the "N investigation tools" catalog (same set as tests/test_docs_consistency.py).
 NON_CATALOG_TOOLS = {"investigate_multi", "graph_export", "graph_neighbors", "graph_review_candidates"}
 
+GUIDES = [
+    {
+        "label": "AI OSINT Complete Kit (v2)",
+        "href": "https://tommasodev.gumroad.com/l/ai-osint-complete-kit",
+        "note": "the 42-page Operator's Playbook, a 31-prompt pack and one real case walkthrough",
+    },
+    {"label": "Free starter prompts", "href": "https://tommasodev.gumroad.com/l/free-osint-prompts"},
+]
 METHODOLOGY_URL = "https://app.openosint.tech/methodology"  # live page on the hosted app (200 when checked 2026-12-09)
 NAV = [
     {"label": "Open source", "href": REPO_URL, "section": "", "external": True},
@@ -68,6 +76,7 @@ FOOTER_GROUPS = [
         {"label": "Commercial", "href": "/commercial/"},
         {"label": "Contact", "href": CONTACT},
     ]},
+    {"title": "Guides", "links": GUIDES, "skip_section": "law-enforcement"},
 ]
 # (post url, image name in docs/assets/img/home/, alt text describing the photo)
 FEATURED_POSTS = [
@@ -501,6 +510,7 @@ def build() -> dict[str, str]:
         "repo_url": REPO_URL,
         "methodology_url": METHODOLOGY_URL,
         "hosted_url": HOSTED_URL,
+        "guides": GUIDES,
         "og_image": BASE_URL + "/assets/social-card.png",
     }
     env = Environment(
