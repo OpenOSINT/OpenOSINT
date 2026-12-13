@@ -31,6 +31,8 @@ import logging  # noqa: E402
 import os  # noqa: E402
 import sys  # noqa: E402
 
+from openosint import board_invite  # noqa: E402
+from openosint.board_invite import is_finding  # noqa: E402
 from openosint.json_output import format_tool_result  # noqa: E402
 from openosint.proxy import (  # noqa: E402
     ProxyConfigError,
@@ -735,7 +737,20 @@ _COMMAND_TOOLS = {
 }
 
 
+# One entry per human-readable result printed by this command (one command per process).
+_result_findings: list[bool] = []
+
+
+def _print_board_invite(provider: str | None, base_url: str | None = None) -> None:
+    """One line after the output: only on a terminal, and only when every result found something."""
+    if not _result_findings or not all(_result_findings) or not sys.stdout.isatty():
+        return
+    if board_invite.take("cli", provider, base_url):
+        print(f"\n[*] {board_invite.one_line('cli')}")
+
+
 def _print_result(result: str) -> None:
+    _result_findings.append(is_finding(result))
     result = humanize(result)
     print(_DIVIDER)
     print(" SCAN RESULTS ".center(60, "="))
@@ -745,6 +760,7 @@ def _print_result(result: str) -> None:
 
 
 def _print_result_labeled(label: str, result: str) -> None:
+    _result_findings.append(is_finding(result))
     result = humanize(result)
     print(_DIVIDER)
     print(f" {label} ".center(60, "="))
@@ -995,6 +1011,7 @@ async def _handle_exposure(
         _emit_json(report.to_dict())
     else:
         print(render(report))
+        _result_findings.append(not report_path)  # a report written to a file gets no invite
     if report_path:
         from openosint.exposure.report import render_html
 
@@ -1441,6 +1458,9 @@ async def _async_main() -> None:
     else:
         parser.print_help()
         sys.exit(1)
+
+    if not json_output:
+        _print_board_invite(getattr(args, "provider", None), getattr(args, "openai_base_url", None))
 
 
 def main() -> None:

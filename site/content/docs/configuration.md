@@ -53,6 +53,7 @@ These tools need no key: <!-- gen:keyless -->. Tools that are noisy or touch the
 | `OPENOSINT_GDELT_WINDOW_HOURS` | 6 (max 24) | Hours of news the globe keeps in memory. |
 | `OPENOSINT_GDELT_MAX_ARTICLES` | 30000 | Hard cap on stored news articles; oldest are dropped first. |
 | `OPENOSINT_GDELT_USE_PROXY` | off | Route GDELT downloads through the proxy. |
+| `OPENOSINT_NO_BOARD_INVITE` | off | `1` hides the one-time note about the hosted Investigator Board shown after a successful investigation, in every interface. Set it in the environment or in `config.env`. It is already off with Ollama, and with an OpenAI-compatible endpoint whose address is localhost, a loopback or private address, a `.local` or `.internal` name, or any host that is not a well-known hosted API (the list is `HOSTED_MODEL_HOSTS` in `openosint/board_invite.py`; api.openai.com is on it). The same rule applies in the web UI. |
 
 A real environment variable always wins over a saved value, and the web UI says so when that happens.
 

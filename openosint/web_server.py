@@ -49,6 +49,7 @@ from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from openosint.agent import default_anthropic_model
+from openosint import board_invite
 from openosint.brightdata import LINK_PLACEHOLDER, resolve, set_surface
 from openosint.env import load_env_or_exit
 from openosint.tools.generate_dorks import run_dork_osint
@@ -1804,6 +1805,8 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             "ai_backend": ai_backend,
             "ollama_host": ollama_host,
             "ollama_reachable": ollama_reachable,
+            # The Board invite card (null when OPENOSINT_NO_BOARD_INVITE is set); the page shows it.
+            "board_invite": board_invite.web_config(),
         }
 
     # ------------------------------------------------------------------

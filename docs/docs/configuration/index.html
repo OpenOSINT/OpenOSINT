@@ -111,7 +111,7 @@
     <li><a href="/docs/entity-graph/">Entity graph</a></li>
     <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
   </ul>
-  <p class="docs-version">Version 2.39.0</p>
+  <p class="docs-version">Version 2.40.0</p>
 </div>
 </nav>
     <article class="prose">
@@ -142,7 +142,7 @@
     <li><a href="/docs/entity-graph/">Entity graph</a></li>
     <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
   </ul>
-  <p class="docs-version">Version 2.39.0</p>
+  <p class="docs-version">Version 2.40.0</p>
 </div>
 
       </details>
@@ -362,6 +362,11 @@
 <td><code>OPENOSINT_GDELT_USE_PROXY</code></td>
 <td>off</td>
 <td>Route GDELT downloads through the proxy.</td>
+</tr>
+<tr>
+<td><code>OPENOSINT_NO_BOARD_INVITE</code></td>
+<td>off</td>
+<td><code>1</code> hides the one-time note about the hosted Investigator Board shown after a successful investigation, in every interface. Set it in the environment or in <code>config.env</code>. It is already off with Ollama, and with an OpenAI-compatible endpoint whose address is localhost, a loopback or private address, a <code>.local</code> or <code>.internal</code> name, or any host that is not a well-known hosted API (the list is <code>HOSTED_MODEL_HOSTS</code> in <code>openosint/board_invite.py</code>; api.openai.com is on it). The same rule applies in the web UI.</td>
 </tr>
 </tbody>
 </table></div>
