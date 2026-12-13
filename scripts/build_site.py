@@ -166,10 +166,6 @@ def token_values() -> dict[str, str]:
     return {
         "VERSION": project_version(),
         "BRIGHTDATA_LINK_DOCS": static_link("docs", "docs"),
-        **{
-            f"BRIGHTDATA_LINK_{tool.upper()}": static_link("docs", "docs", content=tool)
-            for tool in ("search_dorks_live", "scrape_url", "search_footprint")
-        },
         "MAX_CALLS": str(DEFAULT_MAX_CALLS),
         "MAX_CALLS_MULTI": str(DEFAULT_MAX_CALLS_MULTI),
         "DEFAULT_MODEL": DEFAULT_ANTHROPIC_MODEL,
@@ -197,8 +193,8 @@ def tools_table_html() -> str:
             needs.append("<code>--allow-active</code>")
         method = html.escape(info["method"])
         if info["method"].startswith("Bright Data"):
-            link = html.escape(static_link("docs", "docs", content=name))
-            method = f'<a href="{link}" target="_blank" rel="noopener sponsored">{method}</a>'
+            # The setup page, not a product page: it explains cost and steps, then links to signup.
+            method = f'<a href="/docs/bright-data/">{method}</a>'
         used = [s for s in SETTINGS if name in s.used_by and s.group == "tools"]
         key = "required" if any(not s.optional for s in used) else "optional" if used else "none"
         pill = "pill" if policy.is_passive else "pill pill-opt"

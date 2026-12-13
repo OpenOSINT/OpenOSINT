@@ -26,23 +26,16 @@ import os
 from urllib.parse import urlencode
 
 _SIGNUP = "https://get.brightdata.com/openosint-signup"
-_SERP = "https://get.brightdata.com/jx2wfi"
-_UNLOCKER = "https://get.brightdata.com/openosint-unlocker"
 
 # One base URL per placement: (surface, tool). (surface, None) is that surface's link for any tool
 # without an entry of its own. The SubIDs and UTMs are added to whatever URL is set here.
 PLACEMENTS: dict[tuple[str, str | None], str] = {
-    # README.md: the Quickstart's optional live-search step.
+    # README.md: the Quickstart's optional live-search step. The tool table links to the docs page.
     ("readme", None): _SIGNUP,
-    # README.md: the tool table.
-    ("readme", "search_dorks_live"): _SERP,
-    ("readme", "search_footprint"): _SERP,
-    ("readme", "scrape_url"): _UNLOCKER,
-    # openosint.tech: /tools/ (table and details) and llms.txt.
-    ("docs", "search_dorks_live"): _SERP,
-    ("docs", "search_footprint"): _SERP,
-    ("docs", "scrape_url"): _UNLOCKER,
-    # openosint.tech docs pages: Bright Data, CLI, Configuration, Troubleshooting.
+    # llms.txt: its own sid1, so crawler and agent fetches are not counted as docs clicks.
+    ("llms", None): _SIGNUP,
+    # openosint.tech docs pages: Bright Data, CLI, Configuration, Troubleshooting. /tools/ links to
+    # the Bright Data docs page instead.
     ("docs", None): _SIGNUP,
     # .env.example.
     ("env-example", None): _SIGNUP,
@@ -65,7 +58,7 @@ SETUP_COMMAND = "uvx openosint setup brightdata"
 OPT_OUT_ENV = "OPENOSINT_NO_REFERRAL_LINKS"
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
 
-SURFACES = ("readme", "docs", "cli", "mcp", "webui", "webui-remote", "env-example")
+SURFACES = ("readme", "docs", "llms", "cli", "mcp", "webui", "webui-remote", "env-example")
 CAMPAIGNS = ("setup", "quota", "blocked", "docs")
 
 REFERRAL_DISCLOSURE = "OpenOSINT earns a referral commission if you sign up through this link."
