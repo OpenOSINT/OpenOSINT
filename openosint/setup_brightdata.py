@@ -30,11 +30,12 @@ from openosint import config_store
 from openosint.brightdata import (
     SETUP_COMMAND,
     TOKEN_URL,
+    ZONES_URL,
     disclosure,
     referral_link,
     setup_steps,
 )
-from openosint.brightdata_response import classify
+from openosint.brightdata_response import body_preview, classify
 from openosint.config_cli import handle_exposed_directory
 from openosint.env import value_source
 
@@ -136,6 +137,19 @@ def forbidden_message(action: str) -> str:
     )
 
 
+def zone_refused_message(kind: "ZoneKind", status: int, body: str) -> str:
+    """Bright Data refused to add a zone with a token it accepted moments before: never blame the
+    token. The likely causes are the account (verification) or the token's role."""
+    detail = f", body={body!r}" if body else ""
+    return (
+        f"Bright Data did not add the {kind.label} zone (HTTP {status}{detail}). Your token is fine: "
+        "Bright Data accepted it a moment ago. New accounts may need to finish verification in the "
+        "Bright Data dashboard before zones can be added through the API; a token without the Admin "
+        f"or Ops role or the 'Zone Management' permission cannot add them either. Create the zone in "
+        f"the dashboard instead: {ZONES_URL} (steps below), then run `{SETUP_COMMAND}` again."
+    )
+
+
 def _headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
@@ -180,7 +194,7 @@ def list_zones(token: str) -> Listing:
 
 
 def create_zone(token: str, kind: ZoneKind, name: str) -> tuple[bool, str, bool]:
-    """(created or already existed, explanation when it was not, token is forbidden to create)."""
+    """(created or already existed, explanation when it was not, zones cannot be added here)."""
     try:
         response = requests.post(
             ZONE_URL, headers=_headers(token), json=kind.payload(name), timeout=REQUEST_TIMEOUT
@@ -190,8 +204,10 @@ def create_zone(token: str, kind: ZoneKind, name: str) -> tuple[bool, str, bool]
     status, body = response.status_code, (response.text or "").lower()
     if status in (200, 201, 409) or "duplicate" in body or "already exists" in body:
         return True, "", False
-    if status == 403:
-        return False, forbidden_message("creating zones"), True
+    if 400 <= status < 500 and status != 429:
+        # The token was just accepted by the zone listing, so a 4xx here is a refusal to add zones
+        # (account not verified yet, or the token's role), not a bad token. Asking again won't help.
+        return False, zone_refused_message(kind, status, body_preview(response, token)), True
     error = classify(response, api_key=token, zone=name, zone_env=kind.setting, product=kind.label)
     return (
         False,
@@ -214,7 +230,7 @@ class _Session:
             sleep,
         )
         self.creation_forbidden = (
-            False  # set by the first 403 on POST /zone; never offer creation again
+            False  # set by the first refusal of POST /zone; never offer creation again
         )
 
     def yes(self, prompt: str) -> bool:

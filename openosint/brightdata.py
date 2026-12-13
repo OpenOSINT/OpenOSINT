@@ -50,6 +50,8 @@ _PLAIN = "https://brightdata.com"
 # Dashboard pages for people who already have an account (no referral link on these).
 TOKEN_URL = "https://brightdata.com/cp/setting/users"
 BILLING_URL = "https://brightdata.com/cp/billing"
+# Where zones are listed and added in the control panel (UNVERIFIED against a new account).
+ZONES_URL = "https://brightdata.com/cp/zones"
 
 # The guided setup as most people can run it: the README installs with uv, so `openosint` alone
 # is often not on PATH.
@@ -151,9 +153,12 @@ def resolve(text: str) -> str:
 
 
 _ZONE_STEPS = {
-    "BRIGHTDATA_SERP_ZONE": "Create a SERP API zone in your dashboard; its name goes in BRIGHTDATA_SERP_ZONE.",
+    "BRIGHTDATA_SERP_ZONE": (
+        f"Create a SERP API zone in your dashboard ({ZONES_URL}); its name goes in BRIGHTDATA_SERP_ZONE."
+    ),
     "BRIGHTDATA_UNLOCKER_ZONE": (
-        "Create a Web Unlocker zone in your dashboard; its name goes in BRIGHTDATA_UNLOCKER_ZONE."
+        f"Create a Web Unlocker zone in your dashboard ({ZONES_URL}); its name goes in "
+        "BRIGHTDATA_UNLOCKER_ZONE."
     ),
 }
 
