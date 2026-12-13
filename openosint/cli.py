@@ -741,11 +741,11 @@ _COMMAND_TOOLS = {
 _result_findings: list[bool] = []
 
 
-def _print_board_invite(provider: str | None) -> None:
+def _print_board_invite(provider: str | None, base_url: str | None = None) -> None:
     """One line after the output: only on a terminal, and only when every result found something."""
     if not _result_findings or not all(_result_findings) or not sys.stdout.isatty():
         return
-    if board_invite.take("cli", provider):
+    if board_invite.take("cli", provider, base_url):
         print(f"\n[*] {board_invite.one_line('cli')}")
 
 
@@ -1460,7 +1460,7 @@ async def _async_main() -> None:
         sys.exit(1)
 
     if not json_output:
-        _print_board_invite(getattr(args, "provider", None))
+        _print_board_invite(getattr(args, "provider", None), getattr(args, "openai_base_url", None))
 
 
 def main() -> None:

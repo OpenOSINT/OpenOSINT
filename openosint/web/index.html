@@ -1257,7 +1257,8 @@ document.addEventListener('alpine:init', () => {
       } else {
         await this._sendMessageServerSide(text, msgIdx);
       }
-      this._maybeBoardInvite(msgIdx, useClient ? this.byok.provider : this._serverBackend());
+      this._maybeBoardInvite(msgIdx, useClient ? this.byok.provider : this._serverBackend(),
+                             useClient ? this.byok.baseUrl : this.settings.openaiBaseUrl);
 
       this.isStreaming = false;
       this.scrollToBottom();
@@ -1699,10 +1700,11 @@ document.addEventListener('alpine:init', () => {
 
     // The hosted Board invite: once per page session, under an answer built on at least one lookup
     // that found something; never after an error, never with a local model, gone once dismissed.
-    _maybeBoardInvite(msgIdx, backend) {
+    _maybeBoardInvite(msgIdx, backend, baseUrl) {
       const cfg = this.boardInvite;
       if (!cfg || this.boardInviteShown || this.boardInviteDismissed) return;
       if ((cfg.local_providers || []).includes(backend)) return;
+      if (backend === 'openai' && !this._hostedEndpoint(cfg, baseUrl)) return;
       const parts = this.messages[msgIdx].parts;
       const answered = parts.some(p => p.type === 'text' && !p.failed && p.content.trim());
       const found = parts.some(p => p.type === 'tool' && p.status === 'done' && this._isFinding(p.output));
@@ -1710,6 +1712,15 @@ document.addEventListener('alpine:init', () => {
       this.boardInviteShown = true;
       parts.push({ type: 'board_invite' });
       this.scrollToBottom();
+    },
+
+    // Mirrors openosint/board_invite.is_hosted_endpoint: only a listed hosted API counts; local,
+    // private and unknown hosts do not. No base URL means the server's own endpoint.
+    _hostedEndpoint(cfg, baseUrl) {
+      const url = (baseUrl || '').trim();
+      if (!url) return !!cfg.server_openai_hosted;
+      try { return (cfg.hosted_hosts || []).includes(new URL(url).hostname.replace(/\.$/, '')); }
+      catch { return false; }
     },
 
     // Mirrors openosint/board_invite.is_finding: not empty, not an error, not "No … found".

@@ -60,9 +60,43 @@ class TestGate:
         assert board_invite.take("cli") is False
         assert board_invite.web_config() is None
 
-    @pytest.mark.parametrize("provider", ["ollama", "openai"])
-    def test_off_with_a_local_model(self, provider):
-        assert board_invite.take("repl", provider) is False
+    def test_off_with_ollama(self):
+        assert board_invite.take("repl", "ollama") is False
+
+    @pytest.mark.parametrize(
+        "base_url",
+        [
+            "http://localhost:4000/v1",
+            "http://127.0.0.1:8000/v1",
+            "http://[::1]:8000/v1",
+            "http://10.0.0.5:8000/v1",
+            "http://192.168.1.20/v1",
+            "http://llm.local/v1",
+            "https://llm.corp.internal/v1",
+        ],
+    )
+    def test_openai_compatible_off_on_a_local_address(self, base_url):
+        assert board_invite.take("repl", "openai", base_url) is False
+
+    @pytest.mark.parametrize(
+        "base_url",
+        [
+            "https://llm.example-agency.gov/v1",
+            "https://api.openai.com.evil.example/v1",
+            "https://openai.azure.com/v1",
+            "",
+            None,
+            "not a url",
+        ],
+    )
+    def test_openai_compatible_off_on_an_unknown_host(self, base_url):
+        assert board_invite.take("repl", "openai", base_url) is False
+
+    @pytest.mark.parametrize(
+        "base_url", ["https://api.openai.com/v1", "https://openrouter.ai/api/v1", "https://API.GROQ.COM/openai/v1"]
+    )
+    def test_openai_compatible_on_with_a_hosted_api(self, base_url):
+        assert board_invite.take("repl", "openai", base_url) is True
 
     def test_config_env_key_turns_it_off(self, monkeypatch):
         from openosint import config_store, env
@@ -74,7 +108,7 @@ class TestGate:
 
 
 class TestRepl:
-    def _run(self, monkeypatch, response, provider="anthropic"):
+    def _run(self, monkeypatch, response, provider="anthropic", base_url="http://localhost:4000/v1"):
         shown: list[bool] = []
         monkeypatch.setattr(repl, "_print_board_invite", lambda: shown.append(True))
         monkeypatch.setattr(repl, "_print_result", lambda content: None)
@@ -83,6 +117,7 @@ class TestRepl:
         session.__dict__.update(
             _agent=SimpleNamespace(run=AsyncMock(return_value=response)),
             _provider=provider,
+            _openai_base_url=base_url,
             _session_prompts=[],
             _session_tools=[],
             _session_targets=[],
@@ -116,6 +151,11 @@ class TestRepl:
 
     def test_not_shown_with_a_local_model(self, monkeypatch):
         assert self._run(monkeypatch, self._ok(), provider="ollama") == []
+        assert self._run(monkeypatch, self._ok(), provider="openai") == []  # default localhost:4000
+
+    def test_shown_with_a_hosted_openai_compatible_api(self, monkeypatch):
+        ok = self._run(monkeypatch, self._ok(), provider="openai", base_url="https://api.openai.com/v1")
+        assert ok == [True]
 
     def test_panel_carries_label_text_and_link(self, monkeypatch):
         printed = []
@@ -157,6 +197,12 @@ class TestCli:
 
     def test_not_shown_with_a_local_model(self, capsys):
         assert "app.openosint.tech" not in self._run(capsys, ["--provider", "ollama", "whois", "example.com"])
+        local = ["--provider", "openai", "--openai-base-url", "http://192.168.1.20/v1", "whois", "example.com"]
+        assert "app.openosint.tech" not in self._run(capsys, local)
+
+    def test_shown_with_a_hosted_openai_compatible_api(self, capsys):
+        hosted = ["--provider", "openai", "--openai-base-url", "https://api.openai.com/v1", "whois", "example.com"]
+        assert "ref=oss-cli" in self._run(capsys, hosted)
 
 
 class TestMcp:
@@ -196,7 +242,13 @@ class TestWebUi:
         card = client.get("/api/health").json()["board_invite"]
         assert card["url"] == "https://app.openosint.tech/?ref=oss-webui"
         assert card["label"] == board_invite.LABEL
-        assert set(card["local_providers"]) == {"ollama", "openai"}
+        assert card["local_providers"] == ["ollama"]
+        assert "api.openai.com" in card["hosted_hosts"]
+
+        monkeypatch.setenv("OPENAI_BASE_URL", "http://localhost:4000/v1")
+        assert client.get("/api/health").json()["board_invite"]["server_openai_hosted"] is False
+        monkeypatch.setenv("OPENAI_BASE_URL", "https://api.openai.com/v1")
+        assert client.get("/api/health").json()["board_invite"]["server_openai_hosted"] is True
 
         monkeypatch.setenv(board_invite.OPT_OUT_ENV, "1")
         assert client.get("/api/health").json()["board_invite"] is None
@@ -207,4 +259,5 @@ class TestWebUi:
         assert "if (!cfg || this.boardInviteShown || this.boardInviteDismissed) return;" in html
         assert "localStorage.setItem('openosint-board-invite-dismissed', '1')" in html
         assert "(cfg.local_providers || []).includes(backend)" in html
+        assert "if (backend === 'openai' && !this._hostedEndpoint(cfg, baseUrl)) return;" in html
         assert "if (parts.some(p => p.failed) || !answered || !found) return;" in html

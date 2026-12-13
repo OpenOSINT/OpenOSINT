@@ -401,7 +401,9 @@ class OpenOSINTRepl:
 
         # Once per session, after an answer built on at least one lookup that found something.
         has_finding = any(board_invite.is_finding(tc.result) for tc in response.tool_calls)
-        if response.content and has_finding and board_invite.take("repl", self._provider):
+        if response.content and has_finding and board_invite.take(
+            "repl", self._provider, self._openai_base_url
+        ):
             _print_board_invite()
 
     async def _generate_pdf(self, md_path: Path) -> None:

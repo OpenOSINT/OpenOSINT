@@ -7,13 +7,15 @@ network call: the link is the only thing that leaves, and only if the person cli
 
 * :data:`PLACEMENTS`: the ``ref`` value per interface, so signups can be told apart.
 * ``OPENOSINT_NO_BOARD_INVITE=1``, in the environment or in ``config.env``, turns it off everywhere.
-* A local model (Ollama or an OpenAI-compatible server, the self-hosted setup on the
-  law-enforcement page) turns it off too.
+* A local model turns it off too: Ollama always, and an OpenAI-compatible endpoint unless its
+  host is in :data:`HOSTED_MODEL_HOSTS`. Localhost, private addresses, ``.local``/``.internal``
+  names and any host not on that list (the self-hosted setup on the law-enforcement page) are off.
 """
 
 from __future__ import annotations
 
 import os
+from urllib.parse import urlsplit
 
 from openosint.settings_catalog import KEY_REQUIRED_TAG, SHOW_USER_TAG
 
@@ -27,11 +29,27 @@ PLACEMENTS: dict[str, str] = {
     "mcp": "oss-mcp",
 }
 
+# Well-known hosted model APIs. An OpenAI-compatible endpoint gets the invite only when its host is
+# exactly one of these; everything else (local, private, unknown) is treated as self-hosted.
+HOSTED_MODEL_HOSTS = frozenset({
+    "api.openai.com",
+    "openrouter.ai",
+    "api.groq.com",
+    "api.together.xyz",
+    "api.mistral.ai",
+    "api.deepseek.com",
+    "api.fireworks.ai",
+    "api.x.ai",
+    "generativelanguage.googleapis.com",
+})
+
 OPT_OUT_ENV = "OPENOSINT_NO_BOARD_INVITE"
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
 
-# Providers that run the model on the person's own hardware (REPL --provider, web UI backend).
-LOCAL_PROVIDERS = frozenset({"ollama", "openai"})
+# Providers that always run the model on the person's own hardware.
+LOCAL_PROVIDERS = frozenset({"ollama"})
+# The OpenAI-compatible provider: judged by its endpoint address, not by its type.
+OPENAI_COMPATIBLE = "openai"
 
 LABEL = "From the maker of OpenOSINT"
 PITCH = (
@@ -59,10 +77,22 @@ def one_line(placement: str) -> str:
     return f"{LABEL}: {PITCH} First case free: {link(placement)}"
 
 
-def is_enabled(provider: str | None = None) -> bool:
+def is_hosted_endpoint(base_url: str | None) -> bool:
+    """True only when *base_url* points at one of :data:`HOSTED_MODEL_HOSTS`."""
+    try:
+        host = urlsplit((base_url or "").strip()).hostname or ""
+    except ValueError:
+        return False
+    return host.rstrip(".") in HOSTED_MODEL_HOSTS
+
+
+def is_enabled(provider: str | None = None, base_url: str | None = None) -> bool:
     if os.environ.get(OPT_OUT_ENV, "").strip().lower() in _TRUTHY:
         return False
-    return (provider or "").lower() not in LOCAL_PROVIDERS
+    provider = (provider or "").lower()
+    if provider == OPENAI_COMPATIBLE:
+        return is_hosted_endpoint(base_url)
+    return provider not in LOCAL_PROVIDERS
 
 
 def is_finding(result: str | None) -> bool:
@@ -71,11 +101,11 @@ def is_finding(result: str | None) -> bool:
     return bool(text) and not text.startswith(_NOT_A_FINDING) and KEY_REQUIRED_TAG not in text
 
 
-def take(placement: str, provider: str | None = None) -> bool:
+def take(placement: str, provider: str | None = None, base_url: str | None = None) -> bool:
     """True the first time this process may show the invite for *placement*; False after that."""
     if placement not in PLACEMENTS:
         raise ValueError(f"unknown placement {placement!r}; expected one of {tuple(PLACEMENTS)}")
-    if placement in _shown or not is_enabled(provider):
+    if placement in _shown or not is_enabled(provider, base_url):
         return False
     _shown.add(placement)
     return True
@@ -98,4 +128,9 @@ def web_config() -> dict | None:
         "pitch": PITCH,
         "url": link("webui"),
         "local_providers": sorted(LOCAL_PROVIDERS),
+        "hosted_hosts": sorted(HOSTED_MODEL_HOSTS),
+        # The server's own OpenAI-compatible endpoint, used when the page sends no base URL.
+        "server_openai_hosted": is_hosted_endpoint(
+            os.environ.get("OPENAI_BASE_URL", "http://localhost:4000/v1")
+        ),
     }
