@@ -9,11 +9,11 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [2.39.0] — not yet released
+## [2.39.0] — 2026-12-13
 
 ### Changed
 
-- A tool that lacks a key now shows where to get one to the person, not only to the model. Web UI: a card with a clickable link and its note, once per tool per session, and https links in tool output are clickable. REPL: the missing-key result is printed once per tool per session. MCP: the result asks the model to show the "Get one" line as written, once per tool per session. The Agent Skill does the same. The referral disclosure always stays with the link; `OPENOSINT_NO_REFERRAL_LINKS=1` still gives a plain link with no commission wording.
+- A tool that lacks a key now shows where to get one to the person, not only to the model. Web UI: a card with a clickable link and its note, once per tool per session, and https links in tool output are clickable. REPL: the missing-key result is printed once per tool per session. MCP: the result asks the model to show the "Get one" line as written, once per tool per session. The Agent Skill does the same. The referral disclosure always stays with the link; `OPENOSINT_NO_REFERRAL_LINKS=1` still gives a plain link with no commission wording. The message also says "This tool is enabled; it only needs …", so an agent no longer reports a tool as disabled when only its key is missing.
 - `openosint dorks` ends with one line on stderr saying how to get these results live: with Bright Data set up, `uvx openosint search-dorks-live <target>`; otherwise the guided setup command and the signup link with its disclosure. `--json` output is unchanged.
 - Hints and docs name `uvx openosint setup brightdata`; a uvx install has no `openosint` on PATH.
 - README and tools-page Bright Data rows link to the setup page (/docs/bright-data/) instead of Bright Data product pages; llms.txt links carry their own `sid1=llms`. The README Quickstart has an optional live-search step. The first link on the Bright Data docs page is the tracked signup link.
