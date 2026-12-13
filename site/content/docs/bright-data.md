@@ -6,9 +6,9 @@ description: "Set up the Bright Data tools in OpenOSINT: guided setup, manual st
 group: Use
 order: 7.5
 ---
-**Referral link.** The Bright Data signup link on this page is a referral link: OpenOSINT earns a commission if you sign up through it, at no extra cost to you. The tools work the same either way, and every other tool in OpenOSINT needs no Bright Data account.
+**Referral links.** The Bright Data links on this page are referral links: OpenOSINT earns a commission if you sign up through them, at no extra cost to you. The tools work the same either way, and every other tool in OpenOSINT needs no Bright Data account.
 
-Three OpenOSINT tools run through [Bright Data](https://brightdata.com):
+Three OpenOSINT tools run through [Bright Data](%%BRIGHTDATA_LINK_DOCS%%){: target="_blank" rel="sponsored noopener" } (referral link):
 
 - `search_dorks_live` and `search_footprint` fetch Google results through the Bright Data **SERP API**.
 - `scrape_url` fetches pages that block direct access through **Web Unlocker**. It is an active tool and also needs `--allow-active`.

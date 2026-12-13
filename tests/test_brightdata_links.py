@@ -12,11 +12,8 @@ from openosint import brightdata
 from openosint.settings_catalog import missing_keys_message, public_catalog
 
 ROOT = Path(__file__).resolve().parent.parent
-REFERRAL_IDS = {
-    "signup": "openosint-signup",
-    "serp": "jx2wfi",
-    "unlocker": "openosint-unlocker",
-}
+REFERRAL_IDS = {"signup": "openosint-signup"}
+PRODUCT_PAGE_IDS = ("jx2wfi", "openosint-unlocker")  # retired: tool rows link to /docs/bright-data/
 REFERRAL_ID = REFERRAL_IDS["signup"]
 REFERRAL_URL_RE = re.compile(r"https://get\.brightdata\.com/[A-Za-z0-9_-]+[^\s)\"'<>`]*")
 
@@ -52,12 +49,9 @@ class TestReferralLink:
     @pytest.mark.parametrize(
         ("medium", "content", "dest"),
         [
-            ("readme", "search_dorks_live", "serp"),
-            ("readme", "search_footprint", "serp"),
-            ("readme", "scrape_url", "unlocker"),
-            ("docs", "search_dorks_live", "serp"),
-            ("docs", "search_footprint", "serp"),
-            ("docs", "scrape_url", "unlocker"),
+            ("readme", None, "signup"),
+            ("llms", "search_dorks_live", "signup"),
+            ("docs", "search_dorks_live", "signup"),
             ("docs", None, "signup"),
             ("env-example", None, "signup"),
             ("cli", None, "signup"),
@@ -264,15 +258,13 @@ class TestHandWrittenFilesFollowTheTable:
 
     def test_a_new_placement_url_is_written_into_the_readme(self, monkeypatch):
         build_site = self._build_site()
-        monkeypatch.setitem(
-            brightdata.PLACEMENTS, ("readme", "scrape_url"), "https://get.brightdata.com/new-unlocker"
-        )
+        monkeypatch.setitem(brightdata.PLACEMENTS, ("readme", None), "https://get.brightdata.com/new-signup")
 
-        readme = build_site.root_files()["README.md"]
+        files = build_site.root_files()
 
-        assert "https://get.brightdata.com/new-unlocker?sid1=readme&sid2=setup&sid3=scrape_url" in readme
-        assert "openosint-unlocker?sid1=readme" not in readme
-        assert readme.count("https://get.brightdata.com/jx2wfi?sid1=readme") == 2
+        assert "https://get.brightdata.com/new-signup?sid1=readme&sid2=setup" in files["README.md"]
+        assert "openosint-signup?sid1=readme" not in files["README.md"]
+        assert "openosint-signup?sid1=llms" in files["llms.txt"]  # other placements unchanged
 
 
 class TestRepositoryFiles:
@@ -287,7 +279,7 @@ class TestRepositoryFiles:
     def test_the_known_placements_are_found(self):
         names = {p.relative_to(ROOT).as_posix() for p in self._files()}
 
-        assert {"README.md", ".env.example", "llms.txt", "docs/tools/index.html"} <= names
+        assert {"README.md", ".env.example", "llms.txt", "docs/docs/bright-data/index.html"} <= names
 
     def test_every_link_uses_the_scheme(self):
         for path in self._files():
@@ -308,9 +300,33 @@ class TestRepositoryFiles:
                 f"{path.relative_to(ROOT)} has no disclosure"
             )
 
-    def test_the_tools_page_and_llms_txt_disclose_next_to_the_links(self):
-        for rel in ("docs/tools/index.html", "llms.txt"):
-            assert "commission" in (ROOT / rel).read_text(encoding="utf-8").lower(), rel
+    def test_llms_txt_discloses_next_to_its_link(self):
+        line = next(
+            line for line in (ROOT / "llms.txt").read_text(encoding="utf-8").splitlines()
+            if "get.brightdata.com" in line
+        )
+        assert "sid1=llms" in line and "commission" in line
+
+    def test_no_shipped_file_links_to_a_product_page(self):
+        for path in self._files():
+            text = path.read_text(encoding="utf-8")
+            for retired in PRODUCT_PAGE_IDS:
+                assert f"get.brightdata.com/{retired}" not in text, path.relative_to(ROOT)
+
+    def test_tool_rows_link_to_the_setup_page(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        tools_page = (ROOT / "docs" / "tools" / "index.html").read_text(encoding="utf-8")
+        for tool in ("search_dorks_live", "search_footprint", "scrape_url"):
+            row = next(line for line in readme.splitlines() if line.startswith(f"| [`{tool}`]"))
+            assert "(https://openosint.tech/docs/bright-data/)" in row and "¹" not in row
+        assert "get.brightdata.com" not in tools_page
+        assert tools_page.count('href="/docs/bright-data/"') >= 6  # three rows, three detail sections
+
+    def test_the_bright_data_page_opens_with_the_tracked_signup_link(self):
+        page = (ROOT / "site" / "content" / "docs" / "bright-data.md").read_text(encoding="utf-8")
+        intro = next(line for line in page.splitlines() if line.startswith("Three OpenOSINT tools"))
+        assert "%%BRIGHTDATA_LINK_DOCS%%" in intro and "https://brightdata.com)" not in intro
+        assert "The Bright Data links on this page are referral links" in page
 
     def test_the_stale_web_unlocker_sample_is_gone(self):
         page = (ROOT / "site" / "content" / "partials" / "tools-detail.html").read_text(
