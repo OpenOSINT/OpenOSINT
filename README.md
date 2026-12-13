@@ -53,7 +53,7 @@ The same engine powers the OpenOSINT Investigator Board, a hosted case board for
 
 ## Guides
 
-By the maintainer: [AI OSINT Complete Kit](https://tommasodev.gumroad.com/l/ai-osint-complete-kit) (paid) · [Free starter prompts](https://tommasodev.gumroad.com/l/free-osint-prompts)
+By the maintainer: [AI OSINT Complete Kit (v2)](https://tommasodev.gumroad.com/l/ai-osint-complete-kit) (paid): the 42-page Operator's Playbook, a 31-prompt pack and one real case walkthrough · [Free starter prompts](https://tommasodev.gumroad.com/l/free-osint-prompts)
 
 ## What you can do
 

@@ -128,7 +128,7 @@ pip install openosint &amp;&amp; openosint exposure example.com</code></pre>
 
   <section class="wrap band" aria-labelledby="guides">
     <p class="label" id="guides">Guides</p>
-    <p>{% for g in site.guides %}<a href="{{ g.href }}" rel="noopener">{{ g.label }}</a>{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
+    <p>{% for g in site.guides %}<a href="{{ g.href }}" rel="noopener">{{ g.label }}</a>{% if g.get('note') %}: {{ g.note }}{% endif %}{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
   </section>
 
 {% include "partials/sponsors.html" %}

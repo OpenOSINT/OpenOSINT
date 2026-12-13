@@ -38,7 +38,11 @@ WORDS_PER_MINUTE = 220
 NON_CATALOG_TOOLS = {"investigate_multi", "graph_export", "graph_neighbors", "graph_review_candidates"}
 
 GUIDES = [
-    {"label": "AI OSINT Complete Kit", "href": "https://tommasodev.gumroad.com/l/ai-osint-complete-kit"},
+    {
+        "label": "AI OSINT Complete Kit (v2)",
+        "href": "https://tommasodev.gumroad.com/l/ai-osint-complete-kit",
+        "note": "the 42-page Operator's Playbook, a 31-prompt pack and one real case walkthrough",
+    },
     {"label": "Free starter prompts", "href": "https://tommasodev.gumroad.com/l/free-osint-prompts"},
 ]
 METHODOLOGY_URL = "https://app.openosint.tech/methodology"  # live page on the hosted app (200 when checked 2026-12-09)
