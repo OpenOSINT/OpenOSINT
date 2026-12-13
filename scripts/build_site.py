@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 """Build openosint.tech: Jinja2 layouts + Markdown/HTML content in site/ -> generated HTML in docs/.
 
-    python scripts/build_site.py           # write generated files into docs/
+    python scripts/build_site.py           # write generated files into docs/ (and Bright Data links into
+                                           # README.md, llms.txt, .env.example)
     python scripts/build_site.py --check   # exit 1 if docs/ differs from a fresh build
 
 Needs the dev extra (jinja2, markdown). Docs facts (env vars, noise levels, tool list, version) are
@@ -19,6 +20,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import markdown
 import yaml
@@ -73,6 +75,11 @@ FEATURED_POSTS = [
     ("/blog/ai-hallucination-osint.html", "blog-hallucination", "A magnifying glass held over a printed US W-4 tax form on a wooden table."),
     ("/blog/mcp-protocol-explained.html", "blog-mcp", "Lines of colourful program code on a computer monitor."),
 ]
+
+
+# Hand-written files whose Bright Data links are rewritten from openosint.brightdata.PLACEMENTS.
+LINKED_ROOT_FILES = ("README.md", "llms.txt", ".env.example")
+BRIGHTDATA_URL_RE = re.compile(r"https://get\.brightdata\.com/[A-Za-z0-9_-]+\?[^\s)\"'<>`]*")
 
 
 class BuildError(Exception):
@@ -158,7 +165,7 @@ def token_values() -> dict[str, str]:
 
     return {
         "VERSION": project_version(),
-        "BRIGHTDATA_LINK_DOCS": static_link("docs", "docs", dest="signup"),
+        "BRIGHTDATA_LINK_DOCS": static_link("docs", "docs"),
         **{
             f"BRIGHTDATA_LINK_{tool.upper()}": static_link("docs", "docs", content=tool)
             for tool in ("search_dorks_live", "scrape_url", "search_footprint")
@@ -218,6 +225,25 @@ def keyless_markdown() -> str:
 
     needing_key = {tool for s in SETTINGS if not s.optional and s.group == "tools" for tool in s.used_by}
     return ", ".join(f"`{name}`" for name in tool_names() if name not in needing_key)
+
+
+def with_current_brightdata_links(text: str) -> str:
+    """Rebuild each Bright Data link from its own sid1/sid2/sid3, so it follows PLACEMENTS."""
+    from openosint.brightdata import static_link
+
+    def current(match: re.Match) -> str:
+        query = {k: v[0] for k, v in parse_qs(urlsplit(match.group(0)).query).items()}
+        try:
+            return static_link(query["sid1"], query["sid2"], query.get("sid3"))
+        except (KeyError, ValueError) as exc:
+            raise BuildError(f"Bright Data link without a valid sid1/sid2: {match.group(0)} ({exc})") from exc
+
+    return BRIGHTDATA_URL_RE.sub(current, text)
+
+
+def root_files() -> dict[str, str]:
+    """{path relative to the repo root: text with current Bright Data links} for LINKED_ROOT_FILES."""
+    return {name: with_current_brightdata_links((ROOT / name).read_text(encoding="utf-8")) for name in LINKED_ROOT_FILES}
 
 
 GENERATORS = {"config-keys": config_keys_markdown, "noise": noise_markdown, "keyless": keyless_markdown}
@@ -489,7 +515,7 @@ def build() -> dict[str, str]:
     }
     outputs["sitemap.xml"] = sitemap_xml(pages)
     outputs["robots.txt"] = f"User-agent: *\nAllow: /\n\nSitemap: {BASE_URL}/sitemap.xml\n"
-    outputs["llms.txt"] = (ROOT / "llms.txt").read_text(encoding="utf-8")
+    outputs["llms.txt"] = root_files()["llms.txt"]
     return outputs
 
 
@@ -536,11 +562,13 @@ def main(argv: list[str] | None = None) -> int:
     sys.path.insert(0, str(ROOT))
     try:
         outputs = build()
+        roots = root_files()
     except BuildError as exc:
         print(f"build_site: {exc}", file=sys.stderr)
         return 2
     if args.check:
         problems = differences(outputs)
+        problems += [f"out of date: {name}" for name, text in roots.items() if (ROOT / name).read_text(encoding="utf-8") != text]
         for line in problems:
             print(line, file=sys.stderr)
         if problems:
@@ -551,6 +579,9 @@ def main(argv: list[str] | None = None) -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
         if not path.exists() or path.read_text(encoding="utf-8") != text:
             path.write_text(text, encoding="utf-8")
+    for name, text in roots.items():
+        if (ROOT / name).read_text(encoding="utf-8") != text:
+            (ROOT / name).write_text(text, encoding="utf-8")
     print(f"wrote {len(outputs)} files")
     return 0
 
