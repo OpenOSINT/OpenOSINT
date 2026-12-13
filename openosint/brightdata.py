@@ -5,8 +5,9 @@ Scheme: ``?sid1=<surface>&sid2=<moment>[&sid3=<tool>]`` plus the same values as
 ``utm_source=openosint&utm_medium&utm_campaign[&utm_content]``. PartnerStack reports the SubIDs
 (``sid1..3``); the UTMs are kept for Bright Data's side.
 
-Destination: signup flows use the Signup link, ``search_dorks_live`` / ``search_footprint`` the SERP API
-link, ``scrape_url`` the Web Unlocker link, everything else the base link.
+Destination: :data:`PLACEMENTS` below, one base URL per placement. It is the only place to edit when a
+link changes; then run ``python scripts/build_site.py``, which rebuilds the site and rewrites the links in
+``README.md``, ``llms.txt`` and ``.env.example``.
 
 * surface (``utm_medium``): where the link is shown. In-product surfaces are set once at
   startup by the entry point: ``cli`` (default), ``mcp``, ``webui`` (loopback web UI),
@@ -24,13 +25,31 @@ from __future__ import annotations
 import os
 from urllib.parse import urlencode
 
-_LINKS = {
-    "main": "https://get.brightdata.com/984ni58s2oad",
-    "signup": "https://get.brightdata.com/openosint-signup",
-    "serp": "https://get.brightdata.com/jx2wfi",
-    "unlocker": "https://get.brightdata.com/openosint-unlocker",
+_SIGNUP = "https://get.brightdata.com/openosint-signup"
+_SERP = "https://get.brightdata.com/jx2wfi"
+_UNLOCKER = "https://get.brightdata.com/openosint-unlocker"
+
+# One base URL per placement: (surface, tool). (surface, None) is that surface's link for any tool
+# without an entry of its own. The SubIDs and UTMs are added to whatever URL is set here.
+PLACEMENTS: dict[tuple[str, str | None], str] = {
+    # README.md: the tool table.
+    ("readme", "search_dorks_live"): _SERP,
+    ("readme", "search_footprint"): _SERP,
+    ("readme", "scrape_url"): _UNLOCKER,
+    # openosint.tech: /tools/ (table and details) and llms.txt.
+    ("docs", "search_dorks_live"): _SERP,
+    ("docs", "search_footprint"): _SERP,
+    ("docs", "scrape_url"): _UNLOCKER,
+    # openosint.tech docs pages: Bright Data, CLI, Configuration, Troubleshooting.
+    ("docs", None): _SIGNUP,
+    # .env.example.
+    ("env-example", None): _SIGNUP,
+    # Tool output: missing-key messages, `openosint setup brightdata`, web UI Settings.
+    ("cli", None): _SIGNUP,
+    ("mcp", None): _SIGNUP,
+    ("webui", None): _SIGNUP,
+    ("webui-remote", None): _SIGNUP,
 }
-_TOOL_DEST = {"search_dorks_live": "serp", "search_footprint": "serp", "scrape_url": "unlocker"}
 _PLAIN = "https://brightdata.com"
 
 # Dashboard pages for people who already have an account (no referral link on these).
@@ -70,36 +89,37 @@ def links_enabled() -> bool:
     return os.environ.get(OPT_OUT_ENV, "").strip().lower() not in _TRUTHY
 
 
-def _build(medium: str, campaign: str, content: str | None, dest: str | None = None) -> str:
+def _base(medium: str, content: str | None) -> str:
+    base = PLACEMENTS.get((medium, content)) or PLACEMENTS.get((medium, None))
+    if not base:
+        raise ValueError(f"no Bright Data link in PLACEMENTS for ({medium!r}, {content!r})")
+    return base
+
+
+def _build(medium: str, campaign: str, content: str | None) -> str:
     if medium not in SURFACES:
         raise ValueError(f"unknown surface {medium!r}; expected one of {SURFACES}")
     if campaign not in CAMPAIGNS:
         raise ValueError(f"unknown campaign {campaign!r}; expected one of {CAMPAIGNS}")
-    dest = dest or _TOOL_DEST.get(content or "", "main")
-    if dest not in _LINKS:
-        raise ValueError(f"unknown destination {dest!r}; expected one of {tuple(_LINKS)}")
+    base = _base(medium, content)
     params = {"sid1": medium, "sid2": campaign}
     if content:
         params["sid3"] = content
     params |= {"utm_source": "openosint", "utm_medium": medium, "utm_campaign": campaign}
     if content:
         params["utm_content"] = content
-    return f"{_LINKS[dest]}?{urlencode(params)}"
+    return f"{base}?{urlencode(params)}"
 
 
-def referral_link(
-    campaign: str = "setup", *, content: str | None = None, dest: str | None = None
-) -> str:
+def referral_link(campaign: str = "setup", *, content: str | None = None) -> str:
     """The link for an in-product message; plain brightdata.com when the user opted out."""
-    tracked = _build(_surface, campaign, content, dest)  # also validates the arguments
+    tracked = _build(_surface, campaign, content)  # also validates the arguments
     return tracked if links_enabled() else _PLAIN
 
 
-def static_link(
-    medium: str, campaign: str, content: str | None = None, dest: str | None = None
-) -> str:
+def static_link(medium: str, campaign: str, content: str | None = None) -> str:
     """A link for a published file (site, README). Ignores the runtime surface and opt-out."""
-    return _build(medium, campaign, content, dest)
+    return _build(medium, campaign, content)
 
 
 def disclosure() -> str:
@@ -115,7 +135,7 @@ def disclosure_suffix() -> str:
 
 def resolve_static(text: str, medium: str = "docs", campaign: str = "setup") -> str:
     """Like :func:`resolve` for a published page: always tracked and disclosed, never opted out."""
-    link = static_link(medium, campaign, dest="signup")
+    link = static_link(medium, campaign)
     return (
         text.replace(LINK_PLACEHOLDER, link)
         .replace(DISCLOSURE_PLACEHOLDER, REFERRAL_DISCLOSURE)
@@ -125,7 +145,7 @@ def resolve_static(text: str, medium: str = "docs", campaign: str = "setup") -> 
 
 def resolve(text: str) -> str:
     """Fill the link and disclosure placeholders in catalog text for the running process."""
-    filled = text.replace(LINK_PLACEHOLDER, referral_link(dest="signup")).replace(
+    filled = text.replace(LINK_PLACEHOLDER, referral_link()).replace(
         DISCLOSURE_PLACEHOLDER, disclosure()
     )
     return filled.replace(" ()", "").strip()  # "(…)" around a disclosure that opt-out removed

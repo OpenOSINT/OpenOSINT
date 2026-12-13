@@ -13,12 +13,11 @@ from openosint.settings_catalog import missing_keys_message, public_catalog
 
 ROOT = Path(__file__).resolve().parent.parent
 REFERRAL_IDS = {
-    "main": "984ni58s2oad",
     "signup": "openosint-signup",
     "serp": "jx2wfi",
     "unlocker": "openosint-unlocker",
 }
-REFERRAL_ID = REFERRAL_IDS["main"]
+REFERRAL_ID = REFERRAL_IDS["signup"]
 REFERRAL_URL_RE = re.compile(r"https://get\.brightdata\.com/[A-Za-z0-9_-]+[^\s)\"'<>`]*")
 
 
@@ -51,30 +50,48 @@ class TestReferralLink:
         assert query["utm_content"] == query["sid3"] == "scrape_url"
 
     @pytest.mark.parametrize(
-        ("kwargs", "dest"),
+        ("medium", "content", "dest"),
         [
-            ({"dest": "signup"}, "signup"),
-            ({"content": "search_dorks_live"}, "serp"),
-            ({"content": "search_footprint"}, "serp"),
-            ({"content": "scrape_url"}, "unlocker"),
-            ({"content": "search_ip"}, "main"),
-            ({}, "main"),
+            ("readme", "search_dorks_live", "serp"),
+            ("readme", "search_footprint", "serp"),
+            ("readme", "scrape_url", "unlocker"),
+            ("docs", "search_dorks_live", "serp"),
+            ("docs", "search_footprint", "serp"),
+            ("docs", "scrape_url", "unlocker"),
+            ("docs", None, "signup"),
+            ("env-example", None, "signup"),
+            ("cli", None, "signup"),
+            ("cli", "scrape_url", "signup"),  # no entry of its own: the surface's default
         ],
     )
-    def test_each_placement_routes_to_its_link(self, kwargs, dest):
-        url = brightdata.referral_link("setup", **kwargs)
+    def test_each_placement_routes_to_todays_link(self, medium, content, dest):
+        url = brightdata.static_link(medium, "setup", content)
 
         assert url.startswith(f"https://get.brightdata.com/{REFERRAL_IDS[dest]}?")
 
-    def test_unknown_destination_is_rejected(self):
-        with pytest.raises(ValueError, match="destination"):
-            brightdata.referral_link("setup", dest="blog")
+    @pytest.mark.parametrize("surface", ["cli", "mcp", "webui", "webui-remote"])
+    def test_every_in_product_surface_has_a_link(self, surface):
+        brightdata.set_surface(surface)
+
+        assert brightdata.referral_link().startswith("https://get.brightdata.com/")
+
+    def test_a_placement_missing_from_the_table_is_rejected(self):
+        with pytest.raises(ValueError, match="PLACEMENTS"):
+            brightdata.static_link("readme", "setup")
+
+    def test_changing_one_placement_changes_only_that_link(self, monkeypatch):
+        monkeypatch.setitem(brightdata.PLACEMENTS, ("mcp", None), "https://get.brightdata.com/mcp-page")
+
+        assert brightdata.static_link("mcp", "setup").startswith("https://get.brightdata.com/mcp-page?")
+        assert REFERRAL_IDS["signup"] in brightdata.static_link("cli", "setup")
 
     @pytest.mark.parametrize("surface", brightdata.SURFACES)
     def test_medium_follows_the_surface_set_at_startup(self, surface):
         brightdata.set_surface(surface)
 
-        assert _query(brightdata.referral_link())["utm_medium"] == surface
+        url = brightdata.referral_link(content="scrape_url")  # every surface has a link for it
+
+        assert _query(url)["utm_medium"] == surface
         assert brightdata.current_surface() == surface
 
     def test_unknown_surface_or_campaign_is_rejected(self):
@@ -223,6 +240,38 @@ class TestEntryPointsSetTheSurface:
         web_server.create_app(host=None)
 
         assert brightdata.current_surface() == "webui-remote"
+
+
+class TestHandWrittenFilesFollowTheTable:
+    """README.md, llms.txt and .env.example are rewritten from PLACEMENTS by scripts/build_site.py."""
+
+    def _build_site(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("build_site", ROOT / "scripts" / "build_site.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    def test_the_committed_files_match_the_table(self):
+        build_site = self._build_site()
+
+        for name, text in build_site.root_files().items():
+            assert (ROOT / name).read_text(encoding="utf-8") == text, (
+                f"{name} is out of date: run python scripts/build_site.py"
+            )
+
+    def test_a_new_placement_url_is_written_into_the_readme(self, monkeypatch):
+        build_site = self._build_site()
+        monkeypatch.setitem(
+            brightdata.PLACEMENTS, ("readme", "scrape_url"), "https://get.brightdata.com/new-unlocker"
+        )
+
+        readme = build_site.root_files()["README.md"]
+
+        assert "https://get.brightdata.com/new-unlocker?sid1=readme&sid2=setup&sid3=scrape_url" in readme
+        assert "openosint-unlocker?sid1=readme" not in readme
+        assert readme.count("https://get.brightdata.com/jx2wfi?sid1=readme") == 2
 
 
 class TestRepositoryFiles:

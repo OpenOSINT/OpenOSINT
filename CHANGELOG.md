@@ -9,6 +9,10 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Every Bright Data referral link now takes its base URL from one table, `PLACEMENTS` in `openosint/brightdata.py`: one entry per placement (README tool table, site tools page and `llms.txt`, site docs pages, `.env.example`, and tool output per interface). `python scripts/build_site.py` rewrites the links in `README.md`, `llms.txt` and `.env.example` from it, and `--check` fails when they drift. No URL changes in this release. The unused base link (`984ni58s2oad`) is gone, and `referral_link` / `static_link` no longer take `dest`.
+
 ## [2.38.2] — 2026-11-15
 
 ### Changed
