@@ -11,7 +11,7 @@ import pytest
 
 import openosint.env as env_module
 from openosint import brightdata, config_store, setup_brightdata
-from openosint.brightdata import SETUP_COMMAND, ZONES_URL
+from openosint.brightdata import SETUP_COMMAND, ZONE_CREATE_URL, ZONES_URL
 from openosint.brightdata_response import TOKEN_URL
 from openosint.settings_catalog import SETTINGS
 
@@ -656,7 +656,7 @@ class TestCreationForbidden:
         assert text.count("Bright Data did not add") == 1
         assert "Your token is fine" in text and "verification" in text
         assert "Admin or Ops" in text and "Zone Management" in text
-        assert f"{ZONES_URL} (steps below)" in text and SETUP_COMMAND in text
+        assert f"{ZONE_CREATE_URL} (steps below; your zones: {ZONES_URL})" in text and SETUP_COMMAND in text
         assert "rejected the API token" not in text and "regenerate" not in text
 
     @pytest.mark.parametrize(
@@ -674,7 +674,7 @@ class TestCreationForbidden:
         text = (lambda c: c.out + c.err)(capsys.readouterr())
         assert f"HTTP {status}" in text and "Your token is fine" in text and "verification" in text
         assert "rejected the API token" not in text and "regenerate" not in text
-        assert f"Create a SERP API zone in your dashboard ({ZONES_URL})" in text
+        assert f"Create a SERP API zone in your dashboard ({ZONE_CREATE_URL})" in text
         assert len(api.posts) == 1  # not offered again for the second zone
         assert config_store.read_config()["BRIGHTDATA_API_KEY"] == TOKEN
         if body:

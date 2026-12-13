@@ -23,6 +23,7 @@ equivalent). ``tests/test_brightdata_links.py`` enforces that for the shipped fi
 from __future__ import annotations
 
 import os
+import shlex
 from urllib.parse import urlencode
 
 _SIGNUP = "https://get.brightdata.com/openosint-signup"
@@ -50,7 +51,8 @@ _PLAIN = "https://brightdata.com"
 # Dashboard pages for people who already have an account (no referral link on these).
 TOKEN_URL = "https://brightdata.com/cp/setting/users"
 BILLING_URL = "https://brightdata.com/cp/billing"
-# Where zones are listed and added in the control panel (UNVERIFIED against a new account).
+# Control panel: "Create an API" adds a zone; the zones page lists and manages existing ones.
+ZONE_CREATE_URL = "https://brightdata.com/cp/web_access/new"
 ZONES_URL = "https://brightdata.com/cp/zones"
 
 # The guided setup as most people can run it: the README installs with uv, so `openosint` alone
@@ -154,10 +156,11 @@ def resolve(text: str) -> str:
 
 _ZONE_STEPS = {
     "BRIGHTDATA_SERP_ZONE": (
-        f"Create a SERP API zone in your dashboard ({ZONES_URL}); its name goes in BRIGHTDATA_SERP_ZONE."
+        f"Create a SERP API zone in your dashboard ({ZONE_CREATE_URL}); its name goes in "
+        "BRIGHTDATA_SERP_ZONE."
     ),
     "BRIGHTDATA_UNLOCKER_ZONE": (
-        f"Create a Web Unlocker zone in your dashboard ({ZONES_URL}); its name goes in "
+        f"Create a Web Unlocker zone in your dashboard ({ZONE_CREATE_URL}); its name goes in "
         "BRIGHTDATA_UNLOCKER_ZONE."
     ),
 }
@@ -186,14 +189,17 @@ def setup_steps(missing: list[str], *, guided_hint: bool = True) -> list[str]:
     return lines
 
 
-def dorks_hint(*, configured: bool) -> str:
+def dorks_hint(target: str, *, configured: bool) -> str:
     """One line after the keyless ``dorks`` output: how to get these results live.
 
     With Bright Data already set up it only names the live command; otherwise it carries the
     signup link (``sid3=dorks``) and its disclosure, or a plain link with the opt-out.
     """
     if configured:
-        return "Run these live: openosint search-dorks-live TARGET (sends the target to Bright Data)."
+        return (
+            f"Run these live: uvx openosint search-dorks-live {shlex.quote(target)} "
+            "(sends the target to Bright Data)."
+        )
     return (
         f"Live Google results for these dorks: `{SETUP_COMMAND}` (Bright Data SERP API, free tier; "
         f"sends the target to Bright Data). Sign up: {referral_link('setup', content='dorks')}"

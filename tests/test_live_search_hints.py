@@ -24,7 +24,7 @@ def _clean(monkeypatch):
 
 class TestDorksHint:
     def test_a_new_user_gets_the_setup_command_and_a_disclosed_signup_link(self):
-        hint = dorks_hint(configured=False)
+        hint = dorks_hint("example.com", configured=False)
         assert SETUP_COMMAND in hint
         assert "https://get.brightdata.com/openosint-signup?sid1=cli&sid2=setup&sid3=dorks" in hint
         assert brightdata.REFERRAL_DISCLOSURE in hint
@@ -32,13 +32,17 @@ class TestDorksHint:
 
     def test_opt_out_gives_a_plain_link_without_commission(self, monkeypatch):
         monkeypatch.setenv(brightdata.OPT_OUT_ENV, "1")
-        hint = dorks_hint(configured=False)
+        hint = dorks_hint("example.com", configured=False)
         assert "https://brightdata.com" in hint
         assert "get.brightdata.com" not in hint and "commission" not in hint
 
-    def test_a_configured_user_gets_the_live_command_and_no_link(self):
-        hint = dorks_hint(configured=True)
-        assert "search-dorks-live" in hint and "http" not in hint
+    def test_a_configured_user_gets_the_uvx_live_command_for_the_real_target(self):
+        hint = dorks_hint("example.com", configured=True)
+        assert "uvx openosint search-dorks-live example.com" in hint and "http" not in hint
+
+    def test_the_target_is_shell_quoted(self):
+        hint = dorks_hint("Acme Corp; echo hi", configured=True)
+        assert "search-dorks-live 'Acme Corp; echo hi'" in hint
 
 
 def _run_dorks(capsys, json_output: bool):
@@ -63,7 +67,8 @@ class TestCliDorks:
         monkeypatch.setenv("BRIGHTDATA_API_KEY", "token")
         monkeypatch.setenv("BRIGHTDATA_SERP_ZONE", "serp")
         out = _run_dorks(capsys, json_output=False)
-        assert "search-dorks-live" in out.err and "get.brightdata.com" not in out.err
+        assert "uvx openosint search-dorks-live example.com" in out.err
+        assert "get.brightdata.com" not in out.err
 
 
 def test_the_guided_hint_uses_uvx():
@@ -94,3 +99,10 @@ class TestReadmeQuickstart:
 )
 def test_docs_name_the_uvx_command(path):
     assert SETUP_COMMAND in (ROOT / path).read_text(encoding="utf-8")
+
+
+def test_zone_steps_link_to_create_an_api():
+    from openosint.brightdata import ZONE_CREATE_URL
+
+    [*_, serp_step, _hint] = setup_steps(["BRIGHTDATA_SERP_ZONE"])
+    assert f"({ZONE_CREATE_URL})" in serp_step and ZONE_CREATE_URL.endswith("/cp/web_access/new")

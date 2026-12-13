@@ -30,6 +30,7 @@ from openosint import config_store
 from openosint.brightdata import (
     SETUP_COMMAND,
     TOKEN_URL,
+    ZONE_CREATE_URL,
     ZONES_URL,
     disclosure,
     referral_link,
@@ -146,7 +147,8 @@ def zone_refused_message(kind: "ZoneKind", status: int, body: str) -> str:
         "Bright Data accepted it a moment ago. New accounts may need to finish verification in the "
         "Bright Data dashboard before zones can be added through the API; a token without the Admin "
         f"or Ops role or the 'Zone Management' permission cannot add them either. Create the zone in "
-        f"the dashboard instead: {ZONES_URL} (steps below), then run `{SETUP_COMMAND}` again."
+        f"the dashboard instead: {ZONE_CREATE_URL} (steps below; your zones: {ZONES_URL}), then run "
+        f"`{SETUP_COMMAND}` again."
     )
 
 

@@ -22,7 +22,7 @@ from __future__ import annotations
 import re
 from enum import Enum
 
-from openosint.brightdata import BILLING_URL, TOKEN_URL
+from openosint.brightdata import BILLING_URL, TOKEN_URL, ZONE_CREATE_URL, ZONES_URL
 from openosint.tools.exceptions import ToolExecutionError
 
 # Official Bright Data status page, once one is confirmed (asked via the partner manager).
@@ -160,7 +160,8 @@ def classify(
             name = match.group(1) or zone
             message = (
                 f"Bright Data zone '{name}' not found. Create a {product} zone in your Bright Data "
-                f"dashboard, or set {zone_env} to the name of an existing one."
+                f"dashboard ({ZONE_CREATE_URL}), or set {zone_env} to the name of an existing one "
+                f"({ZONES_URL})."
             )
             return _fail(message, Kind.ZONE_NOT_FOUND, 400, "zone_not_found", stop=True)
         return _fail(
