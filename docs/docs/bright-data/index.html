@@ -164,8 +164,9 @@
 <h2 id="cost">Cost</h2>
 <p>One request is one credit. Bright Data's free tier is 5,000 credits a month, shared across its products, and needs no credit card. <code>search_dorks_live</code> sends one request per dork (5 by default) and <code>search_footprint</code> one per query (3 by default), so <code>--max-dorks</code> and <code>--max-queries</code> set what a run costs.</p>
 <h2 id="fastest-setup">Fastest setup</h2>
-<pre><code class="language-bash">openosint setup brightdata
+<pre><code class="language-bash">uvx openosint setup brightdata
 </code></pre>
+<p>Installed with pip? <code>openosint setup brightdata</code> is the same command.</p>
 <p>It asks before every change:</p>
 <ol>
 <li>Asks whether you already have an account, and opens the signup page only if you say yes.</li>

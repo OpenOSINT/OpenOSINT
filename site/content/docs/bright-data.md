@@ -22,8 +22,10 @@ One request is one credit. Bright Data's free tier is 5,000 credits a month, sha
 ## Fastest setup
 
 ```bash
-openosint setup brightdata
+uvx openosint setup brightdata
 ```
+
+Installed with pip? `openosint setup brightdata` is the same command.
 
 It asks before every change:
 

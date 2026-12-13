@@ -28,6 +28,7 @@ import requests
 
 from openosint import config_store
 from openosint.brightdata import (
+    SETUP_COMMAND,
     TOKEN_URL,
     disclosure,
     referral_link,
@@ -131,7 +132,7 @@ def forbidden_message(action: str) -> str:
         f"Bright Data answered HTTP 403: this token's permission level does not allow {action}. "
         "Nothing is wrong with your setup. Either (a) create the zone in the Bright Data dashboard "
         "(steps below), or (b) use a token with the Admin or Ops role or the 'Zone Management' "
-        f"permission ({TOKEN_URL}) and run `openosint setup brightdata` again."
+        f"permission ({TOKEN_URL}) and run `{SETUP_COMMAND}` again."
     )
 
 
@@ -229,7 +230,7 @@ def _warn(text: str) -> None:
 
 
 def _refuse_non_interactive() -> int:
-    _warn("openosint setup brightdata needs an interactive terminal (it asks before every change).")
+    _warn(f"{SETUP_COMMAND} needs an interactive terminal (it asks before every change).")
     _warn(
         f"Get an account: {referral_link('setup')} {disclosure()}".rstrip()
     )
@@ -447,11 +448,11 @@ def run_setup_brightdata(
         _say("You're ready.")
     elif configured:
         _say(
-            "You're partly set up. Run `openosint setup brightdata` again to finish the other zone."
+            f"You're partly set up. Run `{SETUP_COMMAND}` again to finish the other zone."
         )
     else:
         _say(
-            "Token saved. Create a zone (steps above), then run `openosint setup brightdata` again."
+            f"Token saved. Create a zone (steps above), then run `{SETUP_COMMAND}` again."
         )
     if _example(settings):
         _say(_example(settings))

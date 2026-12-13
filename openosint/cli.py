@@ -925,6 +925,17 @@ async def _handle_keyless(
         _emit_json(format_tool_result(tool, target, result))
     else:
         _print_result(result)
+    if command == "dorks":
+        _print_dorks_hint()
+
+
+def _print_dorks_hint() -> None:
+    """Once per `dorks` run, on stderr so --json output stays clean."""
+    from openosint.brightdata import dorks_hint
+    from openosint.settings_catalog import missing_from
+
+    configured = not missing_from(["BRIGHTDATA_API_KEY", "BRIGHTDATA_SERP_ZONE"], None, os.environ)
+    print(f"[*] {dorks_hint(configured=configured)}", file=sys.stderr)
 
 
 async def _handle_dns(

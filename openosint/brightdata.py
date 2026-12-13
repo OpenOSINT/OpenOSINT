@@ -32,6 +32,8 @@ _UNLOCKER = "https://get.brightdata.com/openosint-unlocker"
 # One base URL per placement: (surface, tool). (surface, None) is that surface's link for any tool
 # without an entry of its own. The SubIDs and UTMs are added to whatever URL is set here.
 PLACEMENTS: dict[tuple[str, str | None], str] = {
+    # README.md: the Quickstart's optional live-search step.
+    ("readme", None): _SIGNUP,
     # README.md: the tool table.
     ("readme", "search_dorks_live"): _SERP,
     ("readme", "search_footprint"): _SERP,
@@ -44,7 +46,7 @@ PLACEMENTS: dict[tuple[str, str | None], str] = {
     ("docs", None): _SIGNUP,
     # .env.example.
     ("env-example", None): _SIGNUP,
-    # Tool output: missing-key messages, `openosint setup brightdata`, web UI Settings.
+    # Tool output: missing-key messages, the `dorks` hint, the setup command, web UI Settings.
     ("cli", None): _SIGNUP,
     ("mcp", None): _SIGNUP,
     ("webui", None): _SIGNUP,
@@ -55,6 +57,10 @@ _PLAIN = "https://brightdata.com"
 # Dashboard pages for people who already have an account (no referral link on these).
 TOKEN_URL = "https://brightdata.com/cp/setting/users"
 BILLING_URL = "https://brightdata.com/cp/billing"
+
+# The guided setup as most people can run it: the README installs with uv, so `openosint` alone
+# is often not on PATH.
+SETUP_COMMAND = "uvx openosint setup brightdata"
 
 OPT_OUT_ENV = "OPENOSINT_NO_REFERRAL_LINKS"
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
@@ -162,7 +168,7 @@ _ZONE_STEPS = {
 def setup_steps(missing: list[str], *, guided_hint: bool = True) -> list[str]:
     """Numbered dashboard steps for exactly the Bright Data settings still missing.
 
-    ``guided_hint`` adds a closing line pointing at ``openosint setup brightdata``.
+    ``guided_hint`` adds a closing line pointing at :data:`SETUP_COMMAND`.
     """
     if not any(name.startswith("BRIGHTDATA") for name in missing):
         return []
@@ -177,6 +183,21 @@ def setup_steps(missing: list[str], *, guided_hint: bool = True) -> list[str]:
     lines = [heading] + [f"  {i}. {step}" for i, step in enumerate(steps, start=1)]
     if guided_hint:
         lines.append(
-            "  Or run `openosint setup brightdata` for a guided setup (it asks before doing anything)."
+            f"  Or run `{SETUP_COMMAND}` for a guided setup (it asks before doing anything)."
         )
     return lines
+
+
+def dorks_hint(*, configured: bool) -> str:
+    """One line after the keyless ``dorks`` output: how to get these results live.
+
+    With Bright Data already set up it only names the live command; otherwise it carries the
+    signup link (``sid3=dorks``) and its disclosure, or a plain link with the opt-out.
+    """
+    if configured:
+        return "Run these live: openosint search-dorks-live TARGET (sends the target to Bright Data)."
+    return (
+        f"Live Google results for these dorks: `{SETUP_COMMAND}` (Bright Data SERP API, free tier; "
+        f"sends the target to Bright Data). Sign up: {referral_link('setup', content='dorks')}"
+        f"{disclosure_suffix()}"
+    )
