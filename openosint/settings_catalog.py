@@ -282,6 +282,8 @@ def missing_keys_message(tool: str, missing: list[str]) -> str:
     header = [
         f"Scan error: {tool} cannot run: {_labels(missing)} not set.",
         f"{KEY_REQUIRED_TAG} {', '.join(missing)}",
+        # Models read a failed call as "disabled"; say plainly that only the setting is missing.
+        f"This tool is enabled; it only needs {_labels(missing)}.",
     ]
     return "\n".join(header + missing_keys_details(missing, tool))
 

@@ -164,3 +164,17 @@ class TestRepl:
         assert "https://get.brightdata.com/openosint-signup?" in text
         assert brightdata.REFERRAL_DISCLOSURE in text
         assert "[key_required]" not in text
+
+
+class TestEnabledLine:
+    def test_the_message_says_the_tool_is_enabled_and_only_needs_the_key(self):
+        message = missing_keys_message("search_dorks_live", ALL_BD)
+        assert (
+            "This tool is enabled; it only needs Bright Data API key and Bright Data SERP zone name."
+            in message.splitlines()
+        )
+
+    def test_a_passive_mode_refusal_does_not_claim_the_tool_is_enabled(self):
+        from openosint.settings_catalog import missing_keys_extra
+
+        assert "is enabled" not in missing_keys_extra("scrape_url", ["BRIGHTDATA_API_KEY"])
