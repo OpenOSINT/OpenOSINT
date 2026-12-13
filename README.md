@@ -45,6 +45,8 @@ Checks: email OK, registration OK (passive)
 
 Real output, trimmed and re-wrapped. More commands: [CLI reference](https://openosint.tech/docs/cli/) · [install guide](https://openosint.tech/docs/install/).
 
+**Optional: live search results.** `uvx openosint setup brightdata` connects [Bright Data](https://get.brightdata.com/openosint-signup?sid1=readme&sid2=setup&utm_source=openosint&utm_medium=readme&utm_campaign=setup)¹ so `search_dorks_live` and `search_footprint` return live Google results (free tier; the target is sent to Bright Data).
+
 ### Not a developer?
 
 The same engine powers the OpenOSINT Investigator Board, a hosted case board for investigators: company lookups with sources, confirmed connections and a signed PDF report. See a sample case rebuilt from public records: [Azerbaijani Laundromat](https://app.openosint.tech/cases/azerbaijani-laundromat?utm_source=github&utm_medium=readme). For a one-off check on a company, website or email sender, use [Quick check](https://app.openosint.tech/check?utm_source=github&utm_medium=readme) in the browser; the first check is free, no account needed.

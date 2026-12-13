@@ -75,9 +75,10 @@ class TestReferralLink:
 
         assert brightdata.referral_link().startswith("https://get.brightdata.com/")
 
-    def test_a_placement_missing_from_the_table_is_rejected(self):
+    def test_a_placement_missing_from_the_table_is_rejected(self, monkeypatch):
+        monkeypatch.delitem(brightdata.PLACEMENTS, ("env-example", None))
         with pytest.raises(ValueError, match="PLACEMENTS"):
-            brightdata.static_link("readme", "setup")
+            brightdata.static_link("env-example", "setup")
 
     def test_changing_one_placement_changes_only_that_link(self, monkeypatch):
         monkeypatch.setitem(brightdata.PLACEMENTS, ("mcp", None), "https://get.brightdata.com/mcp-page")
