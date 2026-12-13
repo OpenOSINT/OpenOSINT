@@ -678,6 +678,19 @@
                     <p class="text-muted">Add it in <button @click="showSettings = true" class="text-accent-blue hover:underline">Settings → Tool API Keys</button>, then ask again.</p>
                   </div>
 
+                  <!-- hosted Board invite: once per session after a successful investigation -->
+                  <div x-show="part.type === 'board_invite' && boardInvite && !boardInviteDismissed" data-testid="board-invite"
+                       class="border border-app rounded-md p-3 text-xs space-y-1 relative">
+                    <button @click="dismissBoardInvite()" aria-label="Dismiss"
+                            class="absolute top-2 right-2 text-muted hover:text-primary">✕</button>
+                    <p class="text-muted pr-6" x-text="boardInvite?.label"></p>
+                    <p class="text-secondary pr-6" x-text="boardInvite?.pitch"></p>
+                    <p class="text-secondary">First case free:
+                      <a :href="safeLink(boardInvite?.url || '')" target="_blank" rel="noopener noreferrer"
+                         class="text-accent-blue hover:underline break-all" x-text="boardInvite?.url"></a>
+                    </p>
+                  </div>
+
                   <!-- tool card -->
                   <div x-show="part.type === 'tool'"
                        class="bg-surface border border-app rounded-md mb-2 overflow-hidden">
@@ -987,6 +1000,9 @@ document.addEventListener('alpine:init', () => {
     healthLoaded: false,
     firstRunDismissed: false,
     keyPrompted: {},
+    boardInvite: null,        // from /api/health; null when the server has it turned off
+    boardInviteShown: false,  // once per page session
+    boardInviteDismissed: false,
     firstRunKey: '',
 
     suggestions: [
@@ -1020,6 +1036,7 @@ document.addEventListener('alpine:init', () => {
       this.loadSettings();
       this.loadByok();
       try { this.firstRunDismissed = !!localStorage.getItem('openosint-firstrun-dismissed'); } catch {}
+      try { this.boardInviteDismissed = !!localStorage.getItem('openosint-board-invite-dismissed'); } catch {}
       const theme = localStorage.getItem('openosint-theme') || 'dark';
       this.isLight = theme === 'light';
       if (this.isLight) document.documentElement.classList.add('light');
@@ -1137,6 +1154,7 @@ document.addEventListener('alpine:init', () => {
         this.version          = d.version    || this.version;
         this.aiBackend        = d.ai_backend || 'none';
         this.serverSideFallback = !d.demo_mode;
+        this.boardInvite        = d.board_invite || null;
         if (d.ollama_host) this.settings.ollamaHost = d.ollama_host;
         if (this.aiBackend === 'ollama') this.settings.chatModel = 'ollama';
         else if (this.aiBackend === 'openai') this.settings.chatModel = 'openai';
@@ -1239,6 +1257,7 @@ document.addEventListener('alpine:init', () => {
       } else {
         await this._sendMessageServerSide(text, msgIdx);
       }
+      this._maybeBoardInvite(msgIdx, useClient ? this.byok.provider : this._serverBackend());
 
       this.isStreaming = false;
       this.scrollToBottom();
@@ -1319,20 +1338,20 @@ document.addEventListener('alpine:init', () => {
           const parts = this.messages[msgIdx].parts;
           const last = parts.at(-1);
           if (last?.streaming) last.streaming = false;
-          parts.push({ type: 'text', content: 'Investigation stopped: too many tool-use rounds. Results above may be partial — refine your query or ask a follow-up.', streaming: false });
+          parts.push({ type: 'text', content: 'Investigation stopped: too many tool-use rounds. Results above may be partial — refine your query or ask a follow-up.', streaming: false, failed: true });
           this.scrollToBottom();
         } else if (evt.type === 'max_tool_calls') {
           const parts = this.messages[msgIdx].parts;
           const last = parts.at(-1);
           if (last?.streaming) last.streaming = false;
-          parts.push({ type: 'text', content: evt.message, streaming: false });
+          parts.push({ type: 'text', content: evt.message, streaming: false, failed: true });
           this.scrollToBottom();
 
         } else if (evt.type === 'error') {
           const parts = this.messages[msgIdx].parts;
           const last = parts.at(-1);
           if (last?.streaming) last.streaming = false;
-          parts.push({ type: 'text', content: `Error: ${evt.message}`, streaming: false });
+          parts.push({ type: 'text', content: `Error: ${evt.message}`, streaming: false, failed: true });
           this.scrollToBottom();
 
         } else if (evt.type === 'done') {
@@ -1385,13 +1404,13 @@ document.addEventListener('alpine:init', () => {
         if (!resp.ok) {
           let errDetail = `HTTP ${resp.status}`;
           try { const e = await resp.json(); errDetail += ': ' + (e.detail || JSON.stringify(e)); } catch {}
-          this.messages[msgIdx].parts.push({ type: 'text', content: `Server error: ${errDetail}`, streaming: false });
+          this.messages[msgIdx].parts.push({ type: 'text', content: `Server error: ${errDetail}`, streaming: false, failed: true });
           this.isStreaming = false;
           return;
         }
 
         if (!resp.body) {
-          this.messages[msgIdx].parts.push({ type: 'text', content: 'Error: response body is null (browser may not support streaming).', streaming: false });
+          this.messages[msgIdx].parts.push({ type: 'text', content: 'Error: response body is null (browser may not support streaming).', streaming: false, failed: true });
           this.isStreaming = false;
           return;
         }
@@ -1478,17 +1497,17 @@ document.addEventListener('alpine:init', () => {
 
             } else if (evt.type === 'max_rounds') {
               flushText();
-              this.messages[msgIdx].parts.push({ type: 'text', content: 'Investigation stopped: too many tool-use rounds. Results above may be partial.', streaming: false });
+              this.messages[msgIdx].parts.push({ type: 'text', content: 'Investigation stopped: too many tool-use rounds. Results above may be partial.', streaming: false, failed: true });
               break outer;
 
             } else if (evt.type === 'max_tool_calls') {
               flushText();
-              this.messages[msgIdx].parts.push({ type: 'text', content: evt.message, streaming: false });
+              this.messages[msgIdx].parts.push({ type: 'text', content: evt.message, streaming: false, failed: true });
               break outer;
 
             } else if (evt.type === 'error') {
               flushText();
-              this.messages[msgIdx].parts.push({ type: 'text', content: `Error: ${evt.message}`, streaming: false });
+              this.messages[msgIdx].parts.push({ type: 'text', content: `Error: ${evt.message}`, streaming: false, failed: true });
               break outer;
             }
           }
@@ -1507,7 +1526,7 @@ document.addEventListener('alpine:init', () => {
         }
 
       } catch (err) {
-        this.messages[msgIdx].parts.push({ type: 'text', content: `Connection error: ${err.message}`, streaming: false });
+        this.messages[msgIdx].parts.push({ type: 'text', content: `Connection error: ${err.message}`, streaming: false, failed: true });
       }
     },
 
@@ -1676,6 +1695,37 @@ document.addEventListener('alpine:init', () => {
     get showFirstRun() {
       return this.serverSideFallback && this.healthLoaded && !this.firstRunDismissed
         && this.aiBackend === 'none' && !this._isByokReady();
+    },
+
+    // The hosted Board invite: once per page session, under an answer built on at least one lookup
+    // that found something; never after an error, never with a local model, gone once dismissed.
+    _maybeBoardInvite(msgIdx, backend) {
+      const cfg = this.boardInvite;
+      if (!cfg || this.boardInviteShown || this.boardInviteDismissed) return;
+      if ((cfg.local_providers || []).includes(backend)) return;
+      const parts = this.messages[msgIdx].parts;
+      const answered = parts.some(p => p.type === 'text' && !p.failed && p.content.trim());
+      const found = parts.some(p => p.type === 'tool' && p.status === 'done' && this._isFinding(p.output));
+      if (parts.some(p => p.failed) || !answered || !found) return;
+      this.boardInviteShown = true;
+      parts.push({ type: 'board_invite' });
+      this.scrollToBottom();
+    },
+
+    // Mirrors openosint/board_invite.is_finding: not empty, not an error, not "No … found".
+    _isFinding(output) {
+      const t = (output || '').trim();
+      return !!t && !/^(Scan error|Error|Internal error|No |\[-\]|\[!\])/.test(t) && !t.includes('[key_required]');
+    },
+
+    // Which backend /api/chat will use: the explicit choice, else what the server detected.
+    _serverBackend() {
+      return ['ollama', 'openai'].includes(this.settings.chatModel) ? this.settings.chatModel : this.aiBackend;
+    },
+
+    dismissBoardInvite() {
+      this.boardInviteDismissed = true;
+      try { localStorage.setItem('openosint-board-invite-dismissed', '1'); } catch {}
     },
 
     dismissFirstRun() {

@@ -26,6 +26,15 @@ def _fresh_key_prompt_session(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _fresh_board_invite_session(monkeypatch):
+    """The Board invite is shown once per process and is on by default; each test is a new session."""
+    from openosint import board_invite
+
+    monkeypatch.setattr(board_invite, "_shown", set())
+    monkeypatch.delenv(board_invite.OPT_OUT_ENV, raising=False)
+
+
+@pytest.fixture(autouse=True)
 def _active_tools_for_legacy_tests(request, monkeypatch):
     """Passive mode is the product default. Tests written before it exist exercise the
     tools themselves, so they run with active tools on; test_passive_*.py runs on the

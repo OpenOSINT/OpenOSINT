@@ -51,6 +51,8 @@ Real output, trimmed and re-wrapped. More commands: [CLI reference](https://open
 
 The same engine powers the OpenOSINT Investigator Board, a hosted case board for investigators: company lookups with sources, confirmed connections and a signed PDF report. See a sample case rebuilt from public records: [Azerbaijani Laundromat](https://app.openosint.tech/cases/azerbaijani-laundromat?utm_source=github&utm_medium=readme). For a one-off check on a company, website or email sender, use [Quick check](https://app.openosint.tech/check?utm_source=github&utm_medium=readme) in the browser; the first check is free, no account needed.
 
+After a successful investigation, OpenOSINT shows one short note about the Investigator Board, once per session (in the web UI until you dismiss it). Nothing is sent anywhere unless you click the link. `OPENOSINT_NO_BOARD_INVITE=1`, in the environment or in `config.env`, turns it off; with a local model (Ollama or an OpenAI-compatible server) it is off already.
+
 ## Guides
 
 By the maintainer: [AI OSINT Complete Kit (v2)](https://tommasodev.gumroad.com/l/ai-osint-complete-kit) (paid): the 42-page Operator's Playbook, a 31-prompt pack and one real case walkthrough · [Free starter prompts](https://tommasodev.gumroad.com/l/free-osint-prompts)

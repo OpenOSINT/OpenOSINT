@@ -31,7 +31,7 @@ from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.text import Text
 
-from openosint import __version__
+from openosint import __version__, board_invite
 from openosint.settings_catalog import KEY_REQUIRED_TAG
 from openosint.tool_policy import active_enabled, max_tool_calls
 from openosint.agent import OllamaAgent, OpenAICompatibleAgent, OpenOSINTAgent
@@ -218,6 +218,13 @@ def _print_key_required(result: str) -> None:
     console.print(Panel(Text(body), title="Key required", border_style="yellow", padding=(0, 2)))
 
 
+def _print_board_invite() -> None:
+    console.print(
+        Panel(Text(board_invite.body("repl")), title=board_invite.LABEL, border_style="dim", padding=(0, 2))
+    )
+    console.print()
+
+
 def _print_error(message: str) -> None:
     console.print()
     console.print(
@@ -391,6 +398,11 @@ class OpenOSINTRepl:
                 console.print()
             except Exception:
                 logger.debug("Report save failed.", exc_info=True)
+
+        # Once per session, after an answer built on at least one lookup that found something.
+        has_finding = any(board_invite.is_finding(tc.result) for tc in response.tool_calls)
+        if response.content and has_finding and board_invite.take("repl", self._provider):
+            _print_board_invite()
 
     async def _generate_pdf(self, md_path: Path) -> None:
         try:

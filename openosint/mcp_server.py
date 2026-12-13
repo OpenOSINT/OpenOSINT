@@ -42,6 +42,7 @@ from mcp.server import Server  # noqa: E402
 from mcp.server.stdio import stdio_server  # noqa: E402
 from mcp.types import CallToolResult, TextContent, Tool  # noqa: E402
 
+from openosint import board_invite  # noqa: E402
 from openosint.json_output import to_json  # noqa: E402
 from openosint.tool_policy import ENV_ALLOW_ACTIVE, TOOL_POLICY, describe, disabled_result, is_tool_enabled  # noqa: E402
 from openosint.tools.generate_dorks import run_dork_osint  # noqa: E402
@@ -647,7 +648,7 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> CallToolResult:
             text = to_json(name, target, result)
         else:
             text = result
-        return CallToolResult(content=[TextContent(type="text", text=text)], isError=False)
+        return _success(text, has_finding=not should_use_json and board_invite.is_finding(result))
     except (KeyError, ValueError) as exc:
         logger.error("Validation error: %s", exc)
         return CallToolResult(content=[TextContent(type="text", text=str(exc))], isError=True)
@@ -657,6 +658,15 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> CallToolResult:
             content=[TextContent(type="text", text=f"Internal error: {exc}")],
             isError=True,
         )
+
+
+def _success(text: str, *, has_finding: bool) -> CallToolResult:
+    """A successful result. The Board invite, once per server process, is a separate content block
+    after it, so the tool's own text (or JSON) is never changed."""
+    content = [TextContent(type="text", text=text)]
+    if has_finding and board_invite.take("mcp"):
+        content.append(TextContent(type="text", text=board_invite.show_user_line()))
+    return CallToolResult(content=content, isError=False)
 
 
 _GRAPH_TOOL_NAMES = frozenset({"graph_export", "graph_neighbors", "graph_review_candidates"})
@@ -735,7 +745,7 @@ async def _call_investigate_multi(arguments: dict[str, Any]) -> CallToolResult:
         )
     try:
         summary = await run_multi_target(targets, is_pdf_disabled=True)
-        return CallToolResult(content=[TextContent(type="text", text=summary)], isError=False)
+        return _success(summary, has_finding=board_invite.is_finding(summary))
     except Exception as exc:
         logger.exception("Error in investigate_multi.")
         return CallToolResult(
