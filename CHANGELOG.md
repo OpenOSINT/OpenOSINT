@@ -9,9 +9,16 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.39.0] — not yet released
+
 ### Changed
 
-- Every Bright Data referral link now takes its base URL from one table, `PLACEMENTS` in `openosint/brightdata.py`: one entry per placement (README tool table, site tools page and `llms.txt`, site docs pages, `.env.example`, and tool output per interface). `python scripts/build_site.py` rewrites the links in `README.md`, `llms.txt` and `.env.example` from it, and `--check` fails when they drift. No URL changes in this release. The unused base link (`984ni58s2oad`) is gone, and `referral_link` / `static_link` no longer take `dest`.
+- A tool that lacks a key now shows where to get one to the person, not only to the model. Web UI: a card with a clickable link and its note, once per tool per session, and https links in tool output are clickable. REPL: the missing-key result is printed once per tool per session. MCP: the result asks the model to show the "Get one" line as written, once per tool per session. The Agent Skill does the same. The referral disclosure always stays with the link; `OPENOSINT_NO_REFERRAL_LINKS=1` still gives a plain link with no commission wording.
+- `openosint dorks` ends with one line on stderr saying how to get these results live: with Bright Data set up, `uvx openosint search-dorks-live <target>`; otherwise the guided setup command and the signup link with its disclosure. `--json` output is unchanged.
+- Hints and docs name `uvx openosint setup brightdata`; a uvx install has no `openosint` on PATH.
+- README and tools-page Bright Data rows link to the setup page (/docs/bright-data/) instead of Bright Data product pages; llms.txt links carry their own `sid1=llms`. The README Quickstart has an optional live-search step. The first link on the Bright Data docs page is the tracked signup link.
+- Every Bright Data referral link takes its base URL from one table, `PLACEMENTS` in `openosint/brightdata.py`, one entry per placement; `scripts/build_site.py` rewrites the links in `README.md`, `llms.txt` and `.env.example` from it, and `--check` fails if they drift.
+- `openosint setup brightdata`: when Bright Data refuses to add a zone, it no longer says the token was rejected (it was accepted moments before). It says the account may need verification or the token's role may not allow it, links "Create an API" (https://brightdata.com/cp/web_access/new), and prints the manual steps. Zone steps and the zone-not-found error link the same page, and https://brightdata.com/cp/zones for existing zones.
 
 ## [2.38.2] — 2026-11-15
 
