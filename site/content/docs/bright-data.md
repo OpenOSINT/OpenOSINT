@@ -32,7 +32,7 @@ It asks before every change:
 1. Asks whether you already have an account, and opens the signup page only if you say yes.
 2. Reads your API token without echoing it, and checks it by listing your zones.
 3. **Reuses zones you already have.** A SERP API zone and a Web Unlocker zone in your account are offered as the default, so you only press Enter.
-4. Creates a missing zone only after an explicit yes. If your token is not allowed to create zones (HTTP 403), it says so once, stops offering, and prints the dashboard steps below instead.
+4. Creates a missing zone only after an explicit yes. If Bright Data refuses to add it (a new account may need to finish verification first, or the token's role does not allow it), it says so once, does not blame the token it has just checked, stops offering, and prints the dashboard steps below with the link to [your zones](https://brightdata.com/cp/zones).
 5. Saves what you confirmed to `config.env`, readable only by you, and never replaces a saved value without asking.
 
 It needs an interactive terminal. If you stop halfway, run it again to finish the other zone.
@@ -41,8 +41,8 @@ It needs an interactive terminal. If you stop halfway, run it again to finish th
 
 1. [Sign up for Bright Data](%%BRIGHTDATA_LINK_DOCS%%){: target="_blank" rel="sponsored noopener" }, or log in. Using this at work? Sign up with your work email so you can invite teammates and send invoices to your company. If you already have an account, skip this.
 2. Copy your API token from [brightdata.com/cp/setting/users](https://brightdata.com/cp/setting/users). It goes in `BRIGHTDATA_API_KEY`.
-3. Create a **SERP API** zone in your dashboard. Its name goes in `BRIGHTDATA_SERP_ZONE`.
-4. Create a **Web Unlocker** zone. Its name goes in `BRIGHTDATA_UNLOCKER_ZONE`.
+3. Create a **SERP API** zone in your dashboard ([brightdata.com/cp/zones](https://brightdata.com/cp/zones)). Its name goes in `BRIGHTDATA_SERP_ZONE`.
+4. Create a **Web Unlocker** zone there too. Its name goes in `BRIGHTDATA_UNLOCKER_ZONE`.
 
 Set the three values where your interface reads them:
 
