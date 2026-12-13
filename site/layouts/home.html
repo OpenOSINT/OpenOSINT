@@ -126,5 +126,10 @@ pip install openosint &amp;&amp; openosint exposure example.com</code></pre>
     <p>Details: <a href="/docs/agent-skill/">Agent Skill and plugin</a> &middot; <a href="/docs/mcp/">MCP clients</a> &middot; <a href="/docs/cli/">CLI reference</a> &middot; <a href="/docs/web-ui/">Web UI</a> &middot; <a href="/docs/install/">Install</a></p>
   </section>
 
+  <section class="wrap band" aria-labelledby="guides">
+    <p class="label" id="guides">Guides</p>
+    <p>{% for g in site.guides %}<a href="{{ g.href }}" rel="noopener">{{ g.label }}</a>{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
+  </section>
+
 {% include "partials/sponsors.html" %}
 {% endblock %}
