@@ -584,6 +584,18 @@ class TestKeyRequired:
         assert body["key_required"] is True
         assert body["missing_keys"] == ["CENSYS_SECRET"]
 
+    async def test_bright_data_key_required_carries_link_with_disclosure(self, http_client, monkeypatch):
+        """The client-side loop shows these links; each keeps its referral disclosure."""
+        for name in ("BRIGHTDATA_API_KEY", "BRIGHTDATA_SERP_ZONE", "OPENOSINT_NO_REFERRAL_LINKS"):
+            monkeypatch.delenv(name, raising=False)
+        resp = await http_client.post("/api/run/search_dorks_live", json={"input": "example.com"})
+
+        body = resp.json()
+        assert body["key_required"] is True
+        [link] = body["links"]
+        assert link["url"].startswith("https://get.brightdata.com/openosint-signup?")
+        assert "referral commission" in link["note"]
+
     async def test_both_keys_in_body_no_key_required(self, http_client):
         """All required keys present in body → no key_required check triggered."""
         backup_id = os.environ.pop("CENSYS_API_ID", None)

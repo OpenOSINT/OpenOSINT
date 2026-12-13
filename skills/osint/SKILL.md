@@ -20,7 +20,7 @@ OpenOSINT runs real tools in Python and returns their real output. You orchestra
 2. **Authorization.** Only investigate targets the user owns or is authorized to assess. If the target looks like a private individual, stop and ask what the legitimate purpose is. OpenOSINT is not designed for people search.
 3. **Every finding cites its tool call.** Write each finding as `claim [tool: args]`, e.g. `SPF is missing [exposure example.com]`. No citation, no finding.
 4. **Summaries are leads, not proof.** Say "indicates" or "suggests", never "confirms". Report what a tool returned, not what you infer from it. Flag tool errors and empty results as such; never fill gaps from memory.
-5. **Missing key: say which one.** If a tool reports a missing key, do not skip it silently and do not retry. Tell the user the variable to set (see [references/keys.md](references/keys.md)).
+5. **Missing key: say which one, and show the link.** If a tool reports a missing key (`[key_required]`), do not skip it silently and do not retry. Tell the user the variable to set and copy the tool's `Get one:` line exactly as written, with the text after the link: for Bright Data that text says OpenOSINT earns a referral commission, and it must stay next to the link. Do this once per tool per conversation. If the line has no such text, the user turned referral links off; show it as it is. See [references/keys.md](references/keys.md).
 
 ## How to call tools
 
@@ -52,7 +52,7 @@ Use the MCP tools (`search_whois`, `search_rdap`, `search_gdelt_geo`, `generate_
 | IP | `ip` → `dns` on the hostname it returns |
 | Organization | Resolve its main domain first, run the Domain chain, then `gdelt` on the org name |
 
-Keyed extras, offer only when they add something: `search_shodan`, `search_censys`, `search_virustotal` (domain/IP/hash), `search_abuseipdb`, `search_breach`. Details and variable names: [references/keys.md](references/keys.md).
+Keyed extras, offer only when they add something: `search_shodan`, `search_censys`, `search_virustotal` (domain/IP/hash), `search_abuseipdb`, `search_breach`, `search_footprint` / `search_dorks_live` (live Google results for what `dorks` only builds; the target is sent to Bright Data). Details and variable names: [references/keys.md](references/keys.md).
 
 Order and interpretation hints: [references/workflows.md](references/workflows.md).
 

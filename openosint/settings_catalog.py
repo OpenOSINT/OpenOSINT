@@ -216,23 +216,60 @@ def _add_it_line(missing: list[str]) -> str:
     return f"Add it: set {names} in the environment or in {cfg} — then run this again."
 
 
-def missing_keys_details(missing: list[str]) -> list[str]:
-    """Everything after the two header lines: where to get it, the setup steps, where to put it."""
-    # Someone who already holds a Bright Data token has an account: no signup link for them.
+KEY_REQUIRED_TAG = "[key_required]"
+SHOW_USER_TAG = "[show_user]"
+
+# Tools whose "show the user the link" line was already sent in this process (one MCP session).
+_shown_to_user: set[str] = set()
+
+
+def key_links(missing: list[str]) -> list[dict[str, str]]:
+    """Where to get each missing setting: ``{"url", "note"}``, one per distinct URL.
+
+    The note carries the referral disclosure for Bright Data (empty with the opt-out), so it must
+    be shown wherever the URL is. Someone who already holds a Bright Data token has an account and
+    gets no signup link.
+    """
     has_account = (
         any(n.startswith("BRIGHTDATA") for n in missing) and "BRIGHTDATA_API_KEY" not in missing
     )
-    lines: list[str] = []
-    seen_urls: list[str] = []
+    links: list[dict[str, str]] = []
     for entry in (setting(name) for name in missing):
-        url = resolve(entry.url) if entry else ""
-        if not entry or url in seen_urls or (has_account and entry.key.startswith("BRIGHTDATA")):
+        if not entry or (has_account and entry.key.startswith("BRIGHTDATA")):
             continue
-        seen_urls.append(url)
-        note = resolve(entry.note)
-        suffix = f" — {note}" if note else ""
-        lines.append(f"Get one: {url}{suffix}")
-    return lines + setup_steps(missing) + [_add_it_line(missing)]
+        url = resolve(entry.url)
+        if url and url not in (link["url"] for link in links):
+            links.append({"url": url, "note": resolve(entry.note)})
+    return links
+
+
+def parse_key_required(text: str) -> list[str]:
+    """The setting names on a result's ``[key_required]`` line, or [] when it has none."""
+    for line in (text or "").splitlines():
+        if line.startswith(KEY_REQUIRED_TAG):
+            return [n.strip() for n in line[len(KEY_REQUIRED_TAG) :].split(",") if n.strip()]
+    return []
+
+
+def _show_user_line(tool: str, links: list[dict[str, str]]) -> list[str]:
+    """For an MCP client, whose host hides tool results from the person: ask the model to relay
+    the link, once per tool per session (one MCP server process)."""
+    if current_surface() != "mcp" or not tool or not links or tool in _shown_to_user:
+        return []
+    _shown_to_user.add(tool)
+    return [
+        f"{SHOW_USER_TAG} The person cannot see this tool result. Show them the 'Get one' link "
+        "above exactly as written, together with the text after it, then continue without this tool."
+    ]
+
+
+def missing_keys_details(missing: list[str], tool: str = "") -> list[str]:
+    """Everything after the two header lines: where to get it, the setup steps, where to put it."""
+    links = key_links(missing)
+    lines = [
+        f"Get one: {link['url']}" + (f" — {link['note']}" if link["note"] else "") for link in links
+    ]
+    return lines + _show_user_line(tool, links) + setup_steps(missing) + [_add_it_line(missing)]
 
 
 def _labels(missing: list[str]) -> str:
@@ -244,14 +281,16 @@ def missing_keys_message(tool: str, missing: list[str]) -> str:
     """The one human-readable result a tool returns when it lacks its credentials."""
     header = [
         f"Scan error: {tool} cannot run: {_labels(missing)} not set.",
-        f"[key_required] {', '.join(missing)}",
+        f"{KEY_REQUIRED_TAG} {', '.join(missing)}",
     ]
-    return "\n".join(header + missing_keys_details(missing))
+    return "\n".join(header + missing_keys_details(missing, tool))
 
 
 def missing_keys_extra(tool: str, missing: list[str]) -> str:
     """The same guidance as a follow-on to another refusal (e.g. passive mode), without the error header."""
-    return "\n".join([f"{tool} also needs {_labels(missing)}."] + missing_keys_details(missing))
+    return "\n".join(
+        [f"{tool} also needs {_labels(missing)}."] + missing_keys_details(missing, tool)
+    )
 
 
 def missing_from(

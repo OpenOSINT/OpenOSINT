@@ -92,7 +92,13 @@ from openosint.env import mark_saved, value_source
 from openosint.paths import home_dir
 from openosint.regexes import EMAIL_FIND_RE
 from openosint.request_guard import RequestGuardMiddleware
-from openosint.settings_catalog import SAVEABLE_NAMES, SETTING_NAMES, public_catalog
+from openosint.settings_catalog import (
+    SAVEABLE_NAMES,
+    SETTING_NAMES,
+    key_links,
+    parse_key_required,
+    public_catalog,
+)
 from openosint.utils import find_binary
 _ROOT = Path(__file__).parent.parent
 
@@ -1203,6 +1209,26 @@ async def _run_tool(
         return f"Error: {exc}"
 
 
+async def _with_key_prompts(events: AsyncIterator[dict]) -> AsyncIterator[dict]:
+    """Pass chat events through; after a tool result that lacks a key, add a ``key_required`` event.
+
+    The tool card shows the result to the model's reader as text; this event lets the UI show the
+    link (and its disclosure note) as a real link. The UI shows it once per tool per page session.
+    """
+    async for event in events:
+        yield event
+        if event.get("type") != "tool_result":
+            continue
+        missing = parse_key_required(event.get("output") or "")
+        if missing:
+            yield {
+                "type": "key_required",
+                "tool": event.get("tool", ""),
+                "missing_keys": missing,
+                "links": key_links(missing),
+            }
+
+
 async def _stream_claude(messages: list[dict]) -> AsyncIterator[dict]:
     """Yield SSE event dicts while running an agentic Claude loop with tool_use."""
     try:
@@ -2051,6 +2077,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
                         "key_required": True,
                         "missing_keys": missing,
                         "how_to_get": how_to_get,
+                        "links": key_links(missing),
                         "tool": tool_name,
                         "error": error_message,
                         "elapsed": 0,
@@ -2293,7 +2320,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             else:
                 gen = _stream_claude(messages)
 
-            async for event in gen:
+            async for event in _with_key_prompts(gen):
                 yield f"data: {json.dumps(event)}\n\n"
 
         return StreamingResponse(
