@@ -169,12 +169,14 @@ def noise_markdown() -> str:
 
 def token_values() -> dict[str, str]:
     from openosint.agent import DEFAULT_ANTHROPIC_MODEL
-    from openosint.brightdata import static_link
+    from openosint.brightdata import promo, promo_how_to, static_link
     from openosint.tool_policy import DEFAULT_MAX_CALLS, DEFAULT_MAX_CALLS_MULTI
 
     return {
         "VERSION": project_version(),
         "BRIGHTDATA_LINK_DOCS": static_link("docs", "docs"),
+        "BRIGHTDATA_PROMO_HOW_TO": promo_how_to(),
+        "BRIGHTDATA_PROMO": promo(),  # "" once expired: --check then fails until the site is rebuilt
         "MAX_CALLS": str(DEFAULT_MAX_CALLS),
         "MAX_CALLS_MULTI": str(DEFAULT_MAX_CALLS_MULTI),
         "DEFAULT_MODEL": DEFAULT_ANTHROPIC_MODEL,
@@ -246,9 +248,20 @@ def with_current_brightdata_links(text: str) -> str:
     return BRIGHTDATA_URL_RE.sub(current, text)
 
 
+def with_current_promo(text: str) -> str:
+    """Rewrite each promo sentence to today's promo, or drop it once expired."""
+    from openosint.brightdata import PROMO_RE, promo
+
+    now = promo()
+    return PROMO_RE.sub(lambda m: (" " if m.group(0).startswith(" ") else "") + now if now else "", text)
+
+
 def root_files() -> dict[str, str]:
     """{path relative to the repo root: text with current Bright Data links} for LINKED_ROOT_FILES."""
-    return {name: with_current_brightdata_links((ROOT / name).read_text(encoding="utf-8")) for name in LINKED_ROOT_FILES}
+    return {
+        name: with_current_promo(with_current_brightdata_links((ROOT / name).read_text(encoding="utf-8")))
+        for name in LINKED_ROOT_FILES
+    }
 
 
 GENERATORS = {"config-keys": config_keys_markdown, "noise": noise_markdown, "keyless": keyless_markdown}

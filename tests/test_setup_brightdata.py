@@ -209,6 +209,34 @@ class TestNewUser:
         assert session.opened == ["https://brightdata.com"]
         assert "commission" not in capsys.readouterr().out
 
+    def test_signup_says_where_to_enter_the_promo_code(self, api, monkeypatch, capsys):
+        monkeypatch.setattr(brightdata, "promo", lambda today=None: brightdata.PROMO_TEXT)
+        Session(answers=["n", "n", "skip", "skip"], secrets=[TOKEN]).run()
+
+        out = capsys.readouterr().out
+        assert brightdata.PROMO_TEXT in out and brightdata.PROMO_HOW_TO in out
+
+    def test_non_interactive_refusal_says_where_to_enter_the_promo_code(self, api, monkeypatch, capsys):
+        monkeypatch.setattr(brightdata, "promo", lambda today=None: brightdata.PROMO_TEXT)
+        Session().run(interactive=False)
+
+        err = capsys.readouterr().err
+        assert brightdata.PROMO_CODE in err and brightdata.PROMO_HOW_TO in err
+
+    @pytest.mark.parametrize("off", ["expired", "no-code", "opt-out"])
+    def test_the_how_to_disappears_with_the_promo(self, api, monkeypatch, capsys, off):
+        if off == "expired":
+            monkeypatch.setattr(brightdata, "promo", lambda today=None: "")
+        elif off == "no-code":
+            monkeypatch.setattr(brightdata, "PROMO_CODE", "")
+        else:
+            monkeypatch.setenv(brightdata.OPT_OUT_ENV, "1")
+        Session(answers=["n", "n", "skip", "skip"], secrets=[TOKEN]).run()
+        Session().run(interactive=False)
+
+        out = capsys.readouterr()
+        assert "promo code" not in (out.out + out.err).lower()
+
     def test_the_browser_is_never_opened_without_a_yes(self, api):
         session = Session(answers=["n", "n", "skip", "skip"], secrets=[TOKEN])
 

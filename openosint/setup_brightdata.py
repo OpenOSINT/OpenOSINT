@@ -33,6 +33,8 @@ from openosint.brightdata import (
     ZONE_CREATE_URL,
     ZONES_URL,
     disclosure,
+    links_enabled,
+    promo_how_to,
     referral_link,
     setup_steps,
 )
@@ -247,11 +249,14 @@ def _warn(text: str) -> None:
     print(text, file=sys.stderr)
 
 
+def _how_to() -> str:
+    """Where to enter the promo code; gone with the promo or the referral opt-out."""
+    return promo_how_to() if links_enabled() else ""
+
+
 def _refuse_non_interactive() -> int:
     _warn(f"{SETUP_COMMAND} needs an interactive terminal (it asks before every change).")
-    _warn(
-        f"Get an account: {referral_link('setup')} {disclosure()}".rstrip()
-    )
+    _warn(f"Get an account: {referral_link('setup')} {disclosure()} {_how_to()}".rstrip())
     for line in setup_steps(["BRIGHTDATA_API_KEY", *(z.setting for z in ZONES)], guided_hint=False):
         _warn(line)
     _warn(f"Then set those variables in the environment or in {config_store.config_path()}.")
@@ -262,7 +267,7 @@ def _signup(session: _Session) -> None:
     link = referral_link("setup")
     _say(f"Sign up here: {link}")
     if disclosure():
-        _say(disclosure())
+        _say(f"{disclosure()} {_how_to()}".rstrip())
     _say(WORK_EMAIL_ADVICE)
     if session.yes("Open it in your browser? [y/N] "):
         session.open_browser(link)

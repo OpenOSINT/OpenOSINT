@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import re
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -335,3 +336,104 @@ class TestRepositoryFiles:
 
         assert "Remote status" not in page
         assert "[Web Unlocker] URL: https://example.com" in page
+
+
+class TestPromoCode:
+    """One promo, defined in brightdata.py, next to every referral link until its last day."""
+
+    def test_promo_runs_through_its_last_day_then_stops(self):
+        last = brightdata.PROMO_LAST_DAY
+
+        assert last == datetime.date(2027, 3, 13)  # the code itself dies 2027-03-14 at 16:24
+
+        assert brightdata.promo(last) == brightdata.PROMO_TEXT
+        assert brightdata.promo(last + datetime.timedelta(days=1)) == ""
+
+    def test_promo_text_states_only_the_agreed_terms(self):
+        assert brightdata.PROMO_TEXT == (
+            "Promo code openosintbd: 30% off your first SERP API / Web Unlocker payment, until 2027-03-13."
+        )
+        assert brightdata.PROMO_RE.fullmatch(brightdata.PROMO_TEXT)  # the build can find and rewrite it
+
+    def test_an_empty_code_removes_it(self, monkeypatch):
+        monkeypatch.setattr(brightdata, "PROMO_CODE", "")
+
+        assert brightdata.promo() == ""
+        assert brightdata.disclosure() == brightdata.REFERRAL_DISCLOSURE
+
+    def test_in_product_messages_carry_it_next_to_the_link(self, monkeypatch):
+        monkeypatch.setattr(brightdata, "promo", lambda today=None: brightdata.PROMO_TEXT)
+
+        message = missing_keys_message("scrape_url", ["BRIGHTDATA_API_KEY", "BRIGHTDATA_UNLOCKER_ZONE"])
+        hint = brightdata.dorks_hint("example.com", configured=False)
+
+        for text in (message, hint, brightdata.disclosure()):
+            assert "openosintbd" in text
+
+    def test_expired_promo_leaves_the_disclosure_alone(self, monkeypatch):
+        monkeypatch.setattr(brightdata, "promo", lambda today=None: "")
+
+        assert brightdata.disclosure() == brightdata.REFERRAL_DISCLOSURE
+        assert "openosintbd" not in brightdata.dorks_hint("example.com", configured=False)
+
+    def test_opt_out_drops_it(self, monkeypatch):
+        monkeypatch.setenv(brightdata.OPT_OUT_ENV, "1")
+
+        assert brightdata.disclosure() == ""
+        assert "openosintbd" not in missing_keys_message("scrape_url", ["BRIGHTDATA_API_KEY"])
+
+    def test_the_build_rewrites_or_drops_the_sentence(self, monkeypatch):
+        build_site = TestHandWrittenFilesFollowTheTable()._build_site()
+        text = "Sign up. Promo code oldcode: 10% off something, until 2020-01-01. Next."
+
+        monkeypatch.setattr(brightdata, "promo", lambda today=None: brightdata.PROMO_TEXT)
+        assert build_site.with_current_promo(text) == f"Sign up. {brightdata.PROMO_TEXT} Next."
+        monkeypatch.setattr(brightdata, "promo", lambda today=None: "")
+        assert build_site.with_current_promo(text) == "Sign up. Next."
+
+    def test_shipped_files_show_it_only_while_it_runs(self):
+        files = TestRepositoryFiles()._files()
+        running = bool(brightdata.promo())
+
+        for path in files:
+            assert ("openosintbd" in path.read_text(encoding="utf-8")) == running, path.relative_to(ROOT)
+
+    def test_how_to_goes_with_the_promo(self, monkeypatch):
+        last = brightdata.PROMO_LAST_DAY
+
+        assert brightdata.promo_how_to(last) == (
+            "Enter it in your Bright Data dashboard under Billing → Apply a promo code."
+        )
+        assert brightdata.promo_how_to(last + datetime.timedelta(days=1)) == ""
+        monkeypatch.setattr(brightdata, "PROMO_CODE", "")
+        assert brightdata.promo_how_to(last) == ""
+
+    def test_how_to_is_only_on_the_bright_data_page(self):
+        how_to = "Apply a promo code"
+        running = bool(brightdata.promo())
+        page = (ROOT / "docs" / "docs" / "bright-data" / "index.html").read_text(encoding="utf-8")
+
+        assert page.count(how_to) == (2 if running else 0)  # Referral links paragraph + step 1
+        for path in TestRepositoryFiles()._files():
+            if path.parent.name != "bright-data":
+                assert how_to not in path.read_text(encoding="utf-8"), path.relative_to(ROOT)
+        message = missing_keys_message("scrape_url", ["BRIGHTDATA_API_KEY", "BRIGHTDATA_UNLOCKER_ZONE"])
+        assert how_to not in message and how_to not in brightdata.dorks_hint("x.com", configured=False)
+
+    def test_web_settings_show_the_promo_once_and_the_disclosure_on_every_field(self, monkeypatch):
+        monkeypatch.setattr(brightdata, "promo", lambda today=None: brightdata.PROMO_TEXT)
+        brightdata.set_surface("webui")
+
+        notes = {e["key"]: e["note"] for e in public_catalog() if e["key"].startswith("BRIGHTDATA")}
+
+        assert set(notes) == {"BRIGHTDATA_API_KEY", "BRIGHTDATA_SERP_ZONE", "BRIGHTDATA_UNLOCKER_ZONE"}
+        assert all("commission" in note for note in notes.values())
+        assert [k for k, note in notes.items() if "openosintbd" in note] == ["BRIGHTDATA_API_KEY"]
+
+    def test_the_missing_key_line_keeps_the_promo_whatever_the_key_order(self, monkeypatch):
+        monkeypatch.setattr(brightdata, "promo", lambda today=None: brightdata.PROMO_TEXT)
+
+        message = missing_keys_message("search_dorks_live", ["BRIGHTDATA_SERP_ZONE", "BRIGHTDATA_API_KEY"])
+
+        get_one = next(line for line in message.splitlines() if line.startswith("Get one:"))
+        assert "openosintbd" in get_one and "commission" in get_one

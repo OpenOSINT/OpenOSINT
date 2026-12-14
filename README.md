@@ -45,7 +45,7 @@ Checks: email OK, registration OK (passive)
 
 Real output, trimmed and re-wrapped. More commands: [CLI reference](https://openosint.tech/docs/cli/) · [install guide](https://openosint.tech/docs/install/).
 
-**Optional: live search results.** `uvx openosint setup brightdata` connects [Bright Data](https://get.brightdata.com/openosint-signup?sid1=readme&sid2=setup&utm_source=openosint&utm_medium=readme&utm_campaign=setup)¹ so `search_dorks_live` and `search_footprint` return live Google results (free tier; the target is sent to Bright Data).
+**Optional: live search results.** `uvx openosint setup brightdata` connects [Bright Data](https://get.brightdata.com/openosint-signup?sid1=readme&sid2=setup&utm_source=openosint&utm_medium=readme&utm_campaign=setup)¹ so `search_dorks_live` and `search_footprint` return live Google results (free tier; the target is sent to Bright Data). Promo code openosintbd: 30% off your first SERP API / Web Unlocker payment, until 2027-03-13.
 
 ### Not a developer?
 

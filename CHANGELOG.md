@@ -9,6 +9,9 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Bright Data promo code `openosintbd` (30% off the first SERP API / Web Unlocker payment) next to every referral link: CLI and MCP missing-key messages, the `dorks` hint, `setup brightdata`, web UI Settings, README, llms.txt, .env.example and the docs pages. Defined once in `openosint/brightdata.py` (`PROMO_CODE`, `PROMO_TEXT`, `PROMO_LAST_DAY`); the CLI stops showing it after 2027-03-13 (the code expires 2027-03-14), and `OPENOSINT_NO_REFERRAL_LINKS=1` removes it with the referral link. The Bright Data docs page and `setup brightdata` also say where to enter it (Billing → Apply a promo code). Web UI Settings shows it on the API key field only; the zone fields keep the disclosure.
+
 ## [2.40.0] — 2026-12-13
 
 ### Added

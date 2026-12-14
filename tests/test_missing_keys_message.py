@@ -32,7 +32,7 @@ class TestBrightDataSetupSteps:
             and "BRIGHTDATA_API_KEY" in message
         )
         assert "3. Create a SERP API zone" in message and "BRIGHTDATA_SERP_ZONE" in message
-        assert "Web Unlocker" not in message and "BRIGHTDATA_UNLOCKER_ZONE" not in message
+        assert "Create a Web Unlocker zone" not in message and "BRIGHTDATA_UNLOCKER_ZONE" not in message
 
     def test_scrape_url_gets_the_web_unlocker_zone_step(self):
         message = missing_keys_message(

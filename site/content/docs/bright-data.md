@@ -6,7 +6,7 @@ description: "Set up the Bright Data tools in OpenOSINT: guided setup, manual st
 group: Use
 order: 7.5
 ---
-**Referral links.** The Bright Data links on this page are referral links: OpenOSINT earns a commission if you sign up through them, at no extra cost to you. The tools work the same either way, and every other tool in OpenOSINT needs no Bright Data account.
+**Referral links.** The Bright Data links on this page are referral links: OpenOSINT earns a commission if you sign up through them, at no extra cost to you. %%BRIGHTDATA_PROMO%% %%BRIGHTDATA_PROMO_HOW_TO%% The tools work the same either way, and every other tool in OpenOSINT needs no Bright Data account.
 
 Three OpenOSINT tools run through [Bright Data](%%BRIGHTDATA_LINK_DOCS%%){: target="_blank" rel="sponsored noopener" } (referral link):
 
@@ -39,7 +39,7 @@ It needs an interactive terminal. If you stop halfway, run it again to finish th
 
 ## Manual setup
 
-1. [Sign up for Bright Data](%%BRIGHTDATA_LINK_DOCS%%){: target="_blank" rel="sponsored noopener" }, or log in. Using this at work? Sign up with your work email so you can invite teammates and send invoices to your company. If you already have an account, skip this.
+1. [Sign up for Bright Data](%%BRIGHTDATA_LINK_DOCS%%){: target="_blank" rel="sponsored noopener" }, or log in. Using this at work? Sign up with your work email so you can invite teammates and send invoices to your company. If you already have an account, skip this. %%BRIGHTDATA_PROMO%% %%BRIGHTDATA_PROMO_HOW_TO%%
 2. Copy your API token from [brightdata.com/cp/setting/users](https://brightdata.com/cp/setting/users). It goes in `BRIGHTDATA_API_KEY`.
 3. Create a **SERP API** zone in your dashboard ([Create an API](https://brightdata.com/cp/web_access/new)). Its name goes in `BRIGHTDATA_SERP_ZONE`. Your existing zones are at [brightdata.com/cp/zones](https://brightdata.com/cp/zones).
 4. Create a **Web Unlocker** zone there too. Its name goes in `BRIGHTDATA_UNLOCKER_ZONE`.
