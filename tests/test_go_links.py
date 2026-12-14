@@ -75,3 +75,16 @@ def test_check_link_flags_wrong_status_wrong_location_and_errors(monkeypatch):
 
     monkeypatch.setattr(cgl.requests, "get", _unreachable)
     assert "request failed" in cgl.check_link("x/p", "https://x.test/?a=1")
+
+
+def test_renderer_links_sponsors_through_go_links_with_direct_fallback():
+    spec = importlib.util.spec_from_file_location("render_sponsors", ROOT / "scripts" / "render_sponsors.py")
+    render = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(render)
+    table = _table()
+
+    assert render._href(table["testmu/readme-card"], "readme-card") == "https://go.openosint.tech/testmu/readme-card"
+    assert render._href(table["ip2location/sponsors-page"], "sponsors-page") == (
+        "https://go.openosint.tech/ip2location/sponsors-page"
+    )
+    assert render._href("https://new-sponsor.test/", "readme-card") == "https://new-sponsor.test/"

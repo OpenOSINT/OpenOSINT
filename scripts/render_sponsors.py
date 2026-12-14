@@ -16,6 +16,12 @@ same sponsors.json (markers: <!-- SPONSORS-HTML:START/END -->). Opt-in and off
 by default so this script's default behavior — and the existing test suite —
 is unchanged.
 
+Sponsor hrefs go through the click-counting redirect at
+https://go.openosint.tech/<sponsor>/<placement>: the slug is the entry in
+data/go_links.json whose target is the sponsor's sponsors.json URL
+(placement "readme-card" in README, "sponsors-page" on the media-kit page).
+A sponsor with no go link yet keeps its direct URL.
+
 Running this script is idempotent: re-running it produces the same output.
 Wire it to CI or pre-commit to keep README in sync:
 
@@ -33,6 +39,8 @@ from pathlib import Path
 _REPO_ROOT = Path(__file__).parent.parent
 _README = _REPO_ROOT / "README.md"
 _SPONSORS_FILE = _REPO_ROOT / "openosint" / "sponsors.json"
+_GO_LINKS_FILE = _REPO_ROOT / "data" / "go_links.json"
+GO_BASE_URL = "https://go.openosint.tech/"
 
 START_MARKER = "<!-- SPONSORS:START -->"
 END_MARKER = "<!-- SPONSORS:END -->"
@@ -84,6 +92,27 @@ def _load_and_validate(path: Path) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# Click-tracking go links
+# ---------------------------------------------------------------------------
+
+
+def _load_go_links() -> dict[str, str]:
+    try:
+        return json.loads(_GO_LINKS_FILE.read_text(encoding="utf-8"))
+    except (FileNotFoundError, json.JSONDecodeError) as exc:
+        sys.exit(f"[render_sponsors] ERROR: cannot read {_GO_LINKS_FILE}: {exc}")
+
+
+def _href(sponsor_url: str, placement: str) -> str:
+    """The go.openosint.tech URL for this sponsor URL and placement, else the URL itself."""
+    for slug, target in _load_go_links().items():
+        if target == sponsor_url and slug.endswith("/" + placement):
+            return GO_BASE_URL + slug
+    # ponytail: no go link yet (e.g. a brand-new sponsor) -> direct URL, so the link still works.
+    return sponsor_url
+
+
+# ---------------------------------------------------------------------------
 # Block renderer
 # ---------------------------------------------------------------------------
 
@@ -99,6 +128,7 @@ def _render_block(sponsors: list[dict]) -> str:
         lines.append("### Featured Integrations")
         lines.append("")
         for s in featured:
+            href = _href(s["url"], "readme-card")
             logo = s.get("html_logo", s["logo"])
             logo_dark = s.get("html_logo_dark")
             if logo_dark:
@@ -117,9 +147,9 @@ def _render_block(sponsors: list[dict]) -> str:
                 if s.get("integration_doc")
                 else ""
             )
-            lines.append(f'<a href="{s["url"]}" rel="noopener sponsored">{img_tag}</a>')
+            lines.append(f'<a href="{href}" rel="noopener sponsored">{img_tag}</a>')
             lines.append("")
-            lines.append(f"**[{s['name']}]({s['url']})**{tool_note}{doc_note}")
+            lines.append(f"**[{s['name']}]({href})**{tool_note}{doc_note}")
             lines.append("")
             lines.append(f"> {s['tagline']}")
             lines.append("")
@@ -128,9 +158,10 @@ def _render_block(sponsors: list[dict]) -> str:
         lines.append("### Integrations")
         lines.append("")
         for s in integration:
+            href = _href(s["url"], "readme-card")
             lines.append(
-                f"| [![{s['name']}]({s['logo']})]({s['url']}) "
-                f"| **[{s['name']}]({s['url']})** | {s['tagline']} |"
+                f"| [![{s['name']}]({s['logo']})]({href}) "
+                f"| **[{s['name']}]({href})** | {s['tagline']} |"
             )
         lines.append("")
 
@@ -138,7 +169,7 @@ def _render_block(sponsors: list[dict]) -> str:
         lines.append("### Supporters")
         lines.append("")
         for s in supporter:
-            lines.append(f"[![{s['name']}]({s['logo']})]({s['url']})")
+            lines.append(f"[![{s['name']}]({s['logo']})]({_href(s['url'], 'readme-card')})")
         lines.append("")
 
     taken_categories = {s.get("category") for s in sponsors}
@@ -172,7 +203,7 @@ def _render_html_array(sponsors: list[dict]) -> str:
         comma = "," if i < len(featured) - 1 else ""
         lines.append("  {")
         lines.append(f"    name:        {_js_string(s['name'])},")
-        lines.append(f"    url:         {_js_string(s['url'])},")
+        lines.append(f"    url:         {_js_string(_href(s['url'], 'sponsors-page'))},")
         lines.append(f"    logo:        {_js_string(html_logo)},")
         lines.append(f"    logo_dark:   {_js_string(html_logo_dark)},")
         lines.append(f"    logo_alt:    {_js_string(logo_alt)},")
