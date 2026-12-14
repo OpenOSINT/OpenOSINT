@@ -30,7 +30,7 @@ import re
 
 import requests
 
-from openosint.brightdata_response import Kind, classify
+from openosint.brightdata_response import Kind, classify, status_hint
 from openosint.settings_catalog import missing_from, missing_keys_extra, missing_keys_message
 from openosint.tool_policy import requires_active
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
@@ -64,7 +64,7 @@ def _fetch_unlocker(url: str, api_key: str, zone: str, timeout: int) -> tuple[in
             timeout=timeout,
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying Bright Data Web Unlocker: {exc}") from exc
+        raise OSINTError(f"Network error querying Bright Data Web Unlocker: {exc}{status_hint(exc)}") from exc
 
     error = classify(
         response,

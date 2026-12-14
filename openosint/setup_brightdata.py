@@ -28,15 +28,18 @@ import requests
 
 from openosint import config_store
 from openosint.brightdata import (
+    KYC_URL,
     SETUP_COMMAND,
     TOKEN_URL,
     ZONE_CREATE_URL,
     ZONES_URL,
     disclosure,
+    links_enabled,
+    promo_how_to,
     referral_link,
     setup_steps,
 )
-from openosint.brightdata_response import body_preview, classify
+from openosint.brightdata_response import body_preview, classify, status_hint
 from openosint.config_cli import handle_exposed_directory
 from openosint.env import value_source
 
@@ -131,10 +134,10 @@ class Listing:
 def forbidden_message(action: str) -> str:
     """One non-blaming explanation of an HTTP 403, shared by listing and creating zones."""
     return (
-        f"Bright Data answered HTTP 403: this token's permission level does not allow {action}. "
-        "Nothing is wrong with your setup. Either (a) create the zone in the Bright Data dashboard "
-        "(steps below), or (b) use a token with the Admin or Ops role or the 'Zone Management' "
-        f"permission ({TOKEN_URL}) and run `{SETUP_COMMAND}` again."
+        f"Bright Data answered HTTP 403: this key's permission level does not allow {action}. "
+        "Either (a) create the zone in the Bright Data dashboard (steps below), or (b) use an API key "
+        f"that belongs to a user with Admin or Ops permission ({TOKEN_URL}) and run `{SETUP_COMMAND}` "
+        "again."
     )
 
 
@@ -144,11 +147,21 @@ def zone_refused_message(kind: "ZoneKind", status: int, body: str) -> str:
     detail = f", body={body!r}" if body else ""
     return (
         f"Bright Data did not add the {kind.label} zone (HTTP {status}{detail}). Your token is fine: "
-        "Bright Data accepted it a moment ago. New accounts may need to finish verification in the "
-        "Bright Data dashboard before zones can be added through the API; a token without the Admin "
-        f"or Ops role or the 'Zone Management' permission cannot add them either. Create the zone in "
-        f"the dashboard instead: {ZONE_CREATE_URL} (steps below; your zones: {ZONES_URL}), then run "
-        f"`{SETUP_COMMAND}` again."
+        "Bright Data accepted it a moment ago. Without verification (KYC) a Bright Data account can "
+        "only create ISP and Datacenter zones; SERP API and Web Unlocker zones need verification at "
+        f"{KYC_URL}. Once verified, run `{SETUP_COMMAND}` again, or create the zone in the dashboard: "
+        f"{ZONE_CREATE_URL} (steps below; your zones: {ZONES_URL})."
+    )
+
+
+def zone_forbidden_message(kind: "ZoneKind", body: str) -> str:
+    """POST /zone answered 403: the token is valid but its user lacks Admin or Ops permission."""
+    detail = f", body={body!r}" if body else ""
+    return (
+        f"Bright Data did not add the {kind.label} zone (HTTP 403{detail}). Your token is valid, but "
+        "adding zones through the API needs an API key that belongs to a user with Admin or Ops "
+        f"permission (Account settings: {TOKEN_URL}). Create the zone in the dashboard instead: "
+        f"{ZONE_CREATE_URL} (steps below; your zones: {ZONES_URL}), then run `{SETUP_COMMAND}` again."
     )
 
 
@@ -175,10 +188,11 @@ def _zone_kind(item) -> str | None:
 
 
 def list_zones(token: str) -> Listing:
+    # The token check: Bright Data confirmed this call consumes no credits.
     try:
         response = requests.get(LIST_URL, headers=_headers(token), timeout=REQUEST_TIMEOUT)
     except requests.RequestException as exc:
-        return Listing("failed", message=f"Could not reach Bright Data: {exc}")
+        return Listing("failed", message=f"Could not reach Bright Data: {exc}{status_hint(exc)}")
     if response.status_code == 403:
         return Listing("no_permission", message=forbidden_message("listing zones"))
     error = classify(response, api_key=token, zone="", zone_env="", product="account API")
@@ -202,10 +216,12 @@ def create_zone(token: str, kind: ZoneKind, name: str) -> tuple[bool, str, bool]
             ZONE_URL, headers=_headers(token), json=kind.payload(name), timeout=REQUEST_TIMEOUT
         )
     except requests.RequestException as exc:
-        return False, f"Could not reach Bright Data: {exc}", False
+        return False, f"Could not reach Bright Data: {exc}{status_hint(exc)}", False
     status, body = response.status_code, (response.text or "").lower()
     if status in (200, 201, 409) or "duplicate" in body or "already exists" in body:
         return True, "", False
+    if status == 403:  # confirmed by Bright Data: POST /zone needs a key from an Admin or Ops user
+        return False, zone_forbidden_message(kind, body_preview(response, token)), True
     if 400 <= status < 500 and status != 429:
         # The token was just accepted by the zone listing, so a 4xx here is a refusal to add zones
         # (account not verified yet, or the token's role), not a bad token. Asking again won't help.
@@ -247,11 +263,14 @@ def _warn(text: str) -> None:
     print(text, file=sys.stderr)
 
 
+def _how_to() -> str:
+    """Where to enter the promo code; gone with the promo or the referral opt-out."""
+    return promo_how_to() if links_enabled() else ""
+
+
 def _refuse_non_interactive() -> int:
     _warn(f"{SETUP_COMMAND} needs an interactive terminal (it asks before every change).")
-    _warn(
-        f"Get an account: {referral_link('setup')} {disclosure()}".rstrip()
-    )
+    _warn(f"Get an account: {referral_link('setup')} {disclosure()} {_how_to()}".rstrip())
     for line in setup_steps(["BRIGHTDATA_API_KEY", *(z.setting for z in ZONES)], guided_hint=False):
         _warn(line)
     _warn(f"Then set those variables in the environment or in {config_store.config_path()}.")
@@ -262,7 +281,7 @@ def _signup(session: _Session) -> None:
     link = referral_link("setup")
     _say(f"Sign up here: {link}")
     if disclosure():
-        _say(disclosure())
+        _say(f"{disclosure()} {_how_to()}".rstrip())
     _say(WORK_EMAIL_ADVICE)
     if session.yes("Open it in your browser? [y/N] "):
         session.open_browser(link)

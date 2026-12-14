@@ -6,7 +6,7 @@ description: "Set up the Bright Data tools in OpenOSINT: guided setup, manual st
 group: Use
 order: 7.5
 ---
-**Referral links.** The Bright Data links on this page are referral links: OpenOSINT earns a commission if you sign up through them, at no extra cost to you. The tools work the same either way, and every other tool in OpenOSINT needs no Bright Data account.
+**Referral links.** The Bright Data links on this page are referral links: OpenOSINT earns a commission if you sign up through them, at no extra cost to you. %%BRIGHTDATA_PROMO%% %%BRIGHTDATA_PROMO_HOW_TO%% The tools work the same either way, and every other tool in OpenOSINT needs no Bright Data account.
 
 Three OpenOSINT tools run through [Bright Data](%%BRIGHTDATA_LINK_DOCS%%){: target="_blank" rel="sponsored noopener" } (referral link):
 
@@ -30,16 +30,16 @@ Installed with pip? `openosint setup brightdata` is the same command.
 It asks before every change:
 
 1. Asks whether you already have an account, and opens the signup page only if you say yes.
-2. Reads your API token without echoing it, and checks it by listing your zones.
+2. Reads your API token without echoing it, and checks it by listing your zones (this uses no credits).
 3. **Reuses zones you already have.** A SERP API zone and a Web Unlocker zone in your account are offered as the default, so you only press Enter.
-4. Creates a missing zone only after an explicit yes. If Bright Data refuses to add it (a new account may need to finish verification first, or the token's role does not allow it), it says so once, does not blame the token it has just checked, stops offering, and prints the dashboard steps below with the link to [create a zone](https://brightdata.com/cp/web_access/new).
+4. Creates a missing zone only after an explicit yes. If Bright Data refuses to add it, it says so once (HTTP 403 means the API key must belong to a user with Admin or Ops permission, set in Account settings; without verification at [brightdata.com/cp/kyc](https://brightdata.com/cp/kyc) an account can only create ISP and Datacenter zones, not SERP API or Web Unlocker zones), does not blame the token it has just checked, stops offering, and prints the dashboard steps below with the link to [create a zone](https://brightdata.com/cp/web_access/new).
 5. Saves what you confirmed to `config.env`, readable only by you, and never replaces a saved value without asking.
 
 It needs an interactive terminal. If you stop halfway, run it again to finish the other zone.
 
 ## Manual setup
 
-1. [Sign up for Bright Data](%%BRIGHTDATA_LINK_DOCS%%){: target="_blank" rel="sponsored noopener" }, or log in. Using this at work? Sign up with your work email so you can invite teammates and send invoices to your company. If you already have an account, skip this.
+1. [Sign up for Bright Data](%%BRIGHTDATA_LINK_DOCS%%){: target="_blank" rel="sponsored noopener" }, or log in. Using this at work? Sign up with your work email so you can invite teammates and send invoices to your company. If you already have an account, skip this. %%BRIGHTDATA_PROMO%% %%BRIGHTDATA_PROMO_HOW_TO%%
 2. Copy your API token from [brightdata.com/cp/setting/users](https://brightdata.com/cp/setting/users). It goes in `BRIGHTDATA_API_KEY`.
 3. Create a **SERP API** zone in your dashboard ([Create an API](https://brightdata.com/cp/web_access/new)). Its name goes in `BRIGHTDATA_SERP_ZONE`. Your existing zones are at [brightdata.com/cp/zones](https://brightdata.com/cp/zones).
 4. Create a **Web Unlocker** zone there too. Its name goes in `BRIGHTDATA_UNLOCKER_ZONE`.
@@ -133,8 +133,8 @@ The requested page does not exist.
 
 ## Usage and limits
 
-- Check your remaining credits at [brightdata.com/cp/billing/overview](https://brightdata.com/cp/billing/overview) and add funds at [brightdata.com/cp/billing](https://brightdata.com/cp/billing).
-- At the end of the free credits, requests stop. You are not charged unless you have deposited funds. Credits renew on the 1st of each month and do not roll over.
+- Check your remaining credits and add funds at [brightdata.com/cp/setting/billing](https://brightdata.com/cp/setting/billing).
+- When the free credits run out and your account has funds, requests continue and are billed. With no funds, Bright Data suspends the account until you add some (see the HTTP 407 message below). Credits renew on the 1st of each month and do not roll over.
 - Accounts without deposited funds are limited to 1,000 requests a minute.
 
 ## Troubleshooting
@@ -154,16 +154,22 @@ Bright Data zone 'NAME' not found. Create a SERP API zone in your Bright Data da
 For `scrape_url` the message says Web Unlocker and `BRIGHTDATA_UNLOCKER_ZONE`.
 
 ```text
-Bright Data reported a usage limit (client_10100). This may mean your free credits are used up — check https://brightdata.com/cp/billing. Requests resume when credits renew on the 1st of the month or after you add funds.
+Bright Data suspended your account (HTTP 407, client_10020): the free credits ran out and the account has no balance. Add funds at https://brightdata.com/cp/setting/billing.
 ```
 
-Bright Data does not document this response, so the message says "may".
+Bright Data confirmed this response. Adding funds is the only fix; the token and zones are fine.
 
 ```text
-Bright Data's API returned HTTP 502. This is a Bright Data-side error, not a problem with your key or zone. Retry in a few minutes; if it persists, contact Bright Data support.
+Bright Data zone 'NAME' reached its usage limit (HTTP 502, client_10100). Raise or remove the limit at https://brightdata.com/cp/zones.
 ```
 
-The same applies to HTTP 500, 503 and 504.
+A usage limit set on the zone itself, not your credits ([Bright Data error catalog](https://docs.brightdata.com/proxy-networks/errorCatalog)).
+
+```text
+Bright Data's API returned HTTP 502. This is a Bright Data-side error, not a problem with your key or zone. Retry in a few minutes; if it persists, contact Bright Data support. Status page: https://brightdata.com/network-status
+```
+
+The same applies to HTTP 500, 503 and 504. A timeout also links the [status page](https://brightdata.com/network-status).
 
 ```text
 Bright Data 403 reject_block — the target blocked the request (captcha or protection page); a retry may succeed

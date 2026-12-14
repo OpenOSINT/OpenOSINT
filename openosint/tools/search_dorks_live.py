@@ -29,7 +29,13 @@ from collections import Counter
 
 import requests
 
-from openosint.brightdata_response import BrightDataError, body_preview, brd_headers, classify
+from openosint.brightdata_response import (
+    BrightDataError,
+    body_preview,
+    brd_headers,
+    classify,
+    status_hint,
+)
 from openosint.settings_catalog import missing_from, missing_keys_message
 from openosint.tools.exceptions import OSINTError
 from openosint.tools.generate_dorks import _DORK_TEMPLATES
@@ -69,7 +75,7 @@ def _fetch_serp(url: str, api_key: str, zone: str, timeout: int) -> dict:
             timeout=timeout,
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying Bright Data SERP: {exc}") from exc
+        raise OSINTError(f"Network error querying Bright Data SERP: {exc}{status_hint(exc)}") from exc
 
     error = classify(
         response, api_key=api_key, zone=zone, zone_env="BRIGHTDATA_SERP_ZONE", product="SERP API"

@@ -22,7 +22,9 @@ equivalent). ``tests/test_brightdata_links.py`` enforces that for the shipped fi
 
 from __future__ import annotations
 
+import datetime
 import os
+import re
 import shlex
 from urllib.parse import urlencode
 
@@ -50,10 +52,13 @@ _PLAIN = "https://brightdata.com"
 
 # Dashboard pages for people who already have an account (no referral link on these).
 TOKEN_URL = "https://brightdata.com/cp/setting/users"
-BILLING_URL = "https://brightdata.com/cp/billing"
+# The billing page Bright Data's own client_10020 message links: adding funds and checking credits.
+BILLING_URL = "https://brightdata.com/cp/setting/billing"
 # Control panel: "Create an API" adds a zone; the zones page lists and manages existing ones.
 ZONE_CREATE_URL = "https://brightdata.com/cp/web_access/new"
 ZONES_URL = "https://brightdata.com/cp/zones"
+# Verification (KYC): without it an account can only create ISP and Datacenter zones (confirmed).
+KYC_URL = "https://brightdata.com/cp/kyc"
 
 # The guided setup as most people can run it: the README installs with uv, so `openosint` alone
 # is often not on PATH.
@@ -67,10 +72,27 @@ CAMPAIGNS = ("setup", "quota", "blocked", "docs")
 
 REFERRAL_DISCLOSURE = "OpenOSINT earns a referral commission if you sign up through this link."
 
+# Affiliate promo code, shown next to every referral link until it expires. Edit here to change it,
+# or set PROMO_CODE = "" to remove it everywhere; then run `python scripts/build_site.py`.
+# Terms from Bright Data: first payment (pay-as-you-go) or first subscription only.
+PROMO_CODE = "openosintbd"
+PROMO_LAST_DAY = datetime.date(2027, 3, 13)  # inclusive; the code itself dies 2027-03-14 16:24
+PROMO_TEXT = (
+    f"Promo code {PROMO_CODE}: 30% off your first SERP API / Web Unlocker payment, "
+    f"until {PROMO_LAST_DAY.isoformat()}."
+)
+# Where to enter it (attribution needs it). Only on the Bright Data docs page and in `setup brightdata`.
+PROMO_HOW_TO = "Enter it in your Bright Data dashboard under Billing → Apply a promo code."
+# The promo sentence as it appears in published files, so the site build can rewrite or remove it.
+# PROMO_TEXT must keep this shape: "Promo code <code>: <text without a full stop>."
+PROMO_RE = re.compile(r" ?Promo code \S+: [^.\n]*\.")
+
 # Static catalogs (settings, web tool metadata) hold these; resolve() fills them at use time,
 # so the link reflects the surface and opt-out of the running process, not of import time.
 LINK_PLACEHOLDER = "{brightdata-referral}"
 DISCLOSURE_PLACEHOLDER = "{brightdata-disclosure}"
+# The disclosure without the promo: for fields shown next to the API key's, so the promo shows once.
+DISCLOSURE_ONLY_PLACEHOLDER = "{brightdata-disclosure-only}"
 
 # Set once by the entry point (see set_surface). Process-wide on purpose: one process serves one surface.
 _surface = "cli"
@@ -125,9 +147,26 @@ def static_link(medium: str, campaign: str, content: str | None = None) -> str:
     return _build(medium, campaign, content)
 
 
+def promo(today: datetime.date | None = None) -> str:
+    """The promo sentence, or "" once it expired or when no code is set."""
+    if not PROMO_CODE or (today or datetime.date.today()) > PROMO_LAST_DAY:
+        return ""
+    return PROMO_TEXT
+
+
+def promo_how_to(today: datetime.date | None = None) -> str:
+    """Where to enter the code, or "" whenever :func:`promo` is off."""
+    return PROMO_HOW_TO if promo(today) else ""
+
+
 def disclosure() -> str:
-    """The one-sentence disclosure, or "" when links are off."""
-    return REFERRAL_DISCLOSURE if links_enabled() else ""
+    """The disclosure (plus the promo while it runs), or "" when links are off.
+
+    ponytail: the promo rides on the disclosure because both must sit next to every referral link.
+    """
+    if not links_enabled():
+        return ""
+    return f"{REFERRAL_DISCLOSURE} {promo()}".strip()
 
 
 def disclosure_suffix() -> str:
@@ -142,14 +181,18 @@ def resolve_static(text: str, medium: str = "docs", campaign: str = "setup") -> 
     return (
         text.replace(LINK_PLACEHOLDER, link)
         .replace(DISCLOSURE_PLACEHOLDER, REFERRAL_DISCLOSURE)
+        .replace(DISCLOSURE_ONLY_PLACEHOLDER, REFERRAL_DISCLOSURE)
         .strip()
     )
 
 
 def resolve(text: str) -> str:
     """Fill the link and disclosure placeholders in catalog text for the running process."""
-    filled = text.replace(LINK_PLACEHOLDER, referral_link()).replace(
-        DISCLOSURE_PLACEHOLDER, disclosure()
+    only = REFERRAL_DISCLOSURE if links_enabled() else ""
+    filled = (
+        text.replace(LINK_PLACEHOLDER, referral_link())
+        .replace(DISCLOSURE_PLACEHOLDER, disclosure())
+        .replace(DISCLOSURE_ONLY_PLACEHOLDER, only)
     )
     return filled.replace(" ()", "").strip()  # "(…)" around a disclosure that opt-out removed
 

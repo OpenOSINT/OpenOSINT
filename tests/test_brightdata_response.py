@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import pytest
 
+import requests
+
 from openosint.brightdata_response import (
     BILLING_URL,
+    STATUS_PAGE_URL,
     TOKEN_URL,
     BrightDataError,
     Kind,
     classify,
+    status_hint,
 )
 
 SECRET = "sekret-token-123"
@@ -85,16 +89,30 @@ class TestZone:
         assert "validation" in str(err)
 
 
-class TestCreditsHint:
-    @pytest.mark.parametrize("status", [200, 402, 403, 429])
-    def test_client_10100_is_only_ever_a_hint(self, status):
-        err = _classify(Resp(status, "", {"x-brd-err-code": "client_10100"}))
+class TestZoneUsageLimit:
+    """Bright Data error catalog: client_10100, HTTP 502, a usage limit set on the zone."""
 
-        assert err.kind is Kind.CREDITS_HINT and err.stop_batch is True
+    def test_client_10100_names_the_zone_and_links_the_zones_page(self):
+        err = _classify(Resp(502, "", {"x-brd-err-code": "client_10100"}), zone="serp_api1")
         message = str(err)
-        assert "may mean" in message and "free credits" in message and BILLING_URL in message
-        assert "client_10100" in message
-        assert "are used up" not in message.replace("may mean your free credits are used up", "")
+
+        assert err.kind is Kind.ZONE_USAGE_LIMIT and err.stop_batch is True
+        assert message == (
+            "Bright Data zone 'serp_api1' reached its usage limit (HTTP 502, client_10100). "
+            "Raise or remove the limit at https://brightdata.com/cp/zones."
+        )
+
+    def test_it_says_nothing_about_free_credits_or_renewal(self):
+        message = str(_classify(Resp(502, "", {"x-brd-err-code": "client_10100"})))
+
+        assert "credit" not in message and "1st" not in message and BILLING_URL not in message
+
+    def test_on_the_direct_api_it_shows_the_brd_status(self):
+        headers = {"x-brd-status-code": "502", "x-brd-err-code": "client_10100"}
+
+        err = _classify(Resp(200, "", headers))
+
+        assert "(HTTP 502, client_10100)" in str(err) and err.status_code == 502
 
     def test_it_never_blames_the_key(self):
         message = str(_classify(Resp(200, "", {"x-brd-err-code": "client_10100"})))
@@ -123,20 +141,78 @@ class TestBrightDataSideErrors:
         assert "Bright Data-side" in message and "not a problem with your key" in message
         assert "retry in a few minutes" in message.lower()
         assert "contact Bright Data support" in message
-        assert "github.com" not in message and "http" not in message  # no link that can go stale
+        assert message.endswith(f"Status page: {STATUS_PAGE_URL}")  # the only link
+        assert message.count("http") == 1
         assert TOKEN_URL not in message and "BRIGHTDATA_API_KEY" not in message
 
 
-class TestStatusPageConstant:
-    def test_a_status_page_is_added_to_the_outage_message_only_once_one_is_configured(
-        self, monkeypatch
-    ):
-        from openosint import brightdata_response
+class TestStatusPage:
+    def test_it_is_bright_datas_official_page(self):
+        assert STATUS_PAGE_URL == "https://brightdata.com/network-status"
 
-        assert brightdata_response.STATUS_PAGE_URL == ""
-        monkeypatch.setattr(brightdata_response, "STATUS_PAGE_URL", "https://status.example.test")
+    @pytest.mark.parametrize(
+        "exc", [requests.Timeout("t"), requests.ConnectTimeout("t"), requests.ReadTimeout("t")]
+    )
+    def test_a_timeout_gets_the_status_page(self, exc):
+        assert status_hint(exc) == f" Bright Data status: {STATUS_PAGE_URL}"
 
-        assert "Status page: https://status.example.test" in str(_classify(Resp(503, "")))
+    def test_other_network_errors_do_not(self):
+        assert status_hint(requests.ConnectionError("dns")) == ""
+
+
+class TestAccountSuspended:
+    """Confirmed by Bright Data: no free credits and no balance -> 407 + x-brd-err-code client_10020."""
+
+    def test_407_client_10020_says_suspended_and_links_billing(self):
+        err = _classify(Resp(407, "", {"x-brd-err-code": "client_10020"}))
+        message = str(err)
+
+        assert err.kind is Kind.ACCOUNT_SUSPENDED and err.stop_batch is True
+        assert err.status_code == 407 and err.error_code == "client_10020"
+        assert "suspended" in message and "free credits ran out" in message
+        assert "no balance" in message
+        assert BILLING_URL == "https://brightdata.com/cp/setting/billing"
+        assert BILLING_URL in message
+
+    def test_on_the_direct_api_it_shows_the_brd_status_not_the_outer_200(self):
+        headers = {"x-brd-status-code": "407", "x-brd-err-code": "client_10020"}
+
+        err = _classify(Resp(200, "", headers))
+
+        assert "HTTP 407" in str(err) and "HTTP 200" not in str(err)
+        assert err.status_code == 407 and err.kind is Kind.ACCOUNT_SUSPENDED
+
+    def test_it_never_blames_the_token(self):
+        message = str(_classify(Resp(407, "", {"x-brd-err-code": "client_10020"})))
+
+        assert "token" not in message.lower() and TOKEN_URL not in message
+
+    def test_a_tool_stops_with_it(self, monkeypatch):
+        from openosint.tools import search_footprint
+
+        resp = Resp(407, "", {"x-brd-err-code": "client_10020"})
+        monkeypatch.setattr(search_footprint.requests, "post", lambda *a, **k: resp)
+
+        with pytest.raises(BrightDataError, match="suspended") as err:
+            search_footprint._fetch_serp("https://e.com", SECRET, "z", 5)
+        assert err.value.stop_batch is True
+
+
+class TestToolTimeouts:
+    @pytest.mark.parametrize("module", ["search_footprint", "search_dorks_live", "scrape_url"])
+    def test_a_timeout_points_at_the_status_page(self, monkeypatch, module):
+        import importlib
+
+        tool = importlib.import_module(f"openosint.tools.{module}")
+        fetch = tool._fetch_unlocker if module == "scrape_url" else tool._fetch_serp
+
+        def boom(*a, **k):
+            raise requests.ReadTimeout("read timed out")
+
+        monkeypatch.setattr(tool.requests, "post", boom)
+        with pytest.raises(Exception, match="read timed out") as err:
+            fetch("https://e.com", SECRET, "z", 5)
+        assert STATUS_PAGE_URL in str(err.value)
 
 
 class TestTargetOutcomes:

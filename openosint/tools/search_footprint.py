@@ -32,7 +32,7 @@ from urllib.parse import urlparse
 
 import requests
 
-from openosint.brightdata_response import classify
+from openosint.brightdata_response import classify, status_hint
 from openosint.regexes import detect_entity_kind
 from openosint.settings_catalog import missing_from, missing_keys_message
 from openosint.tools.exceptions import OSINTError
@@ -102,7 +102,7 @@ def _fetch_serp(url: str, api_key: str, zone: str, timeout: int) -> dict:
             timeout=timeout,
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying Bright Data SERP: {exc}") from exc
+        raise OSINTError(f"Network error querying Bright Data SERP: {exc}{status_hint(exc)}") from exc
 
     error = classify(
         response, api_key=api_key, zone=zone, zone_env="BRIGHTDATA_SERP_ZONE", product="SERP API"

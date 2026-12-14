@@ -52,7 +52,7 @@ Each needs the API key named in [Configuration](/docs/configuration/).
 | `openosint footprint TARGET [--max-queries N] [-t N]` | Bright Data key and SERP zone | Entity-type-aware search-engine footprint. Default 3 queries, each billable |
 | `openosint scrape URL [-t N]` | Bright Data key and Unlocker zone | Fetch a URL through Bright Data Web Unlocker as Markdown. Touches the target |
 
-Bright Data is the provider behind the last three: [get an account](%%BRIGHTDATA_LINK_DOCS%%). This is a referral link: OpenOSINT earns a commission if you sign up through it, at no extra cost to you.
+Bright Data is the provider behind the last three: [get an account](%%BRIGHTDATA_LINK_DOCS%%). This is a referral link: OpenOSINT earns a commission if you sign up through it, at no extra cost to you. %%BRIGHTDATA_PROMO%%
 
 ## Active commands
 

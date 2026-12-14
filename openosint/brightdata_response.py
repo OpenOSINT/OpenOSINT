@@ -10,9 +10,13 @@ One place decides what a failure means, from what Bright Data documents:
 * Outer 5xx with no ``x-brd-*`` headers is Bright Data's own API failing, never the user's key.
 * ``Kind.TARGET_STATUS`` (no ``x-brd-error``) is the target site's own HTTP status; whether that is a
   failure is the caller's call (a SERP query: yes; a fetched page: no, a 404 is a finding).
-* Credits exhausted: the status is NOT documented. Bright Data's official MCP maps
-  ``x-brd-err-code: client_10100`` to "usage limit reached", so we use it as a best-effort hint
-  ("this may mean your free credits are used up"), never as a hard claim.
+* Account suspended (confirmed by Bright Data's product team): free credits used up and no balance
+  suspends the account; requests then get HTTP 407 with ``x-brd-err-code: client_10020``. With a
+  balance there is no error: requests continue and are billed.
+* ``x-brd-err-code: client_10100`` (Bright Data error catalog, HTTP 502): the zone reached a usage
+  limit set on it. A zone setting, not the free credits.
+* On the Direct API the outer status is 200 and the real one is ``x-brd-status-code``; messages that
+  print a status next to an ``x-brd`` code use that one.
 
 Messages for existing users carry dashboard pages, never the referral link.
 """
@@ -22,14 +26,16 @@ from __future__ import annotations
 import re
 from enum import Enum
 
+import requests
+
 from openosint.brightdata import BILLING_URL, TOKEN_URL, ZONE_CREATE_URL, ZONES_URL
 from openosint.tools.exceptions import ToolExecutionError
 
-# Official Bright Data status page, once one is confirmed (asked via the partner manager).
-# While empty, the outage message just says to contact Bright Data support.
-STATUS_PAGE_URL = ""
+# Official Bright Data status page (confirmed by Bright Data): added to outage and timeout messages.
+STATUS_PAGE_URL = "https://brightdata.com/network-status"
 
 USAGE_LIMIT_CODE = "client_10100"
+SUSPENDED_CODE = "client_10020"
 _PREVIEW_LEN = 200
 _ZONE_NOT_FOUND = re.compile(r'zone "([^"]*)" not found')
 _RETRY_ERROR_CODES = frozenset({"failed_query_rejected", "repeat_query_rejected"})
@@ -43,7 +49,8 @@ _BLOCK_HINT = "the target blocked the request (captcha or protection page); a re
 class Kind(str, Enum):
     TOKEN_REJECTED = "token_rejected"
     ZONE_NOT_FOUND = "zone_not_found"
-    CREDITS_HINT = "credits_hint"
+    ZONE_USAGE_LIMIT = "zone_usage_limit"
+    ACCOUNT_SUSPENDED = "account_suspended"
     RATE_LIMITED = "rate_limited"
     SERVICE_ERROR = "service_error"
     FORBIDDEN = "forbidden"
@@ -125,13 +132,17 @@ def _token_rejected(response, api_key: str) -> BrightDataError:
     return _fail(message, Kind.TOKEN_REJECTED, 401, "auth", stop=True)
 
 
+def status_hint(exc: Exception) -> str:
+    """`` Bright Data status: <url>`` for a timeout (it may be an outage), else ""."""
+    return f" Bright Data status: {STATUS_PAGE_URL}" if isinstance(exc, requests.Timeout) else ""
+
+
 def _service_error(status: int) -> BrightDataError:
     message = (
         f"Bright Data's API returned HTTP {status}. This is a Bright Data-side error, not a problem with "
-        "your key or zone. Retry in a few minutes; if it persists, contact Bright Data support."
+        "your key or zone. Retry in a few minutes; if it persists, contact Bright Data support. "
+        f"Status page: {STATUS_PAGE_URL}"
     )
-    if STATUS_PAGE_URL:
-        message += f" Status page: {STATUS_PAGE_URL}"
     return _fail(message, Kind.SERVICE_ERROR, status, stop=True)
 
 
@@ -145,13 +156,20 @@ def classify(
     status = response.status_code
     brd_status, brd_code, brd_message = brd_headers(response)
 
-    if brd_code == USAGE_LIMIT_CODE:
+    shown = brd_status or status  # the real status; the outer one is 200 on the Direct API
+    if brd_code == SUSPENDED_CODE:
         message = (
-            f"Bright Data reported a usage limit ({USAGE_LIMIT_CODE}). This may mean your free credits are "
-            f"used up — check {BILLING_URL}. Requests resume when credits renew on the 1st of the month "
-            "or after you add funds."
+            f"Bright Data suspended your account (HTTP {shown}, {SUSPENDED_CODE}): the free credits ran "
+            f"out and the account has no balance. Add funds at {BILLING_URL}."
         )
-        return _fail(message, Kind.CREDITS_HINT, status, USAGE_LIMIT_CODE, stop=True)
+        return _fail(message, Kind.ACCOUNT_SUSPENDED, shown, SUSPENDED_CODE, stop=True)
+    if brd_code == USAGE_LIMIT_CODE:
+        name = f" '{zone}'" if zone else ""
+        message = (
+            f"Bright Data zone{name} reached its usage limit (HTTP {shown}, {USAGE_LIMIT_CODE}). Raise or "
+            f"remove the limit at {ZONES_URL}."
+        )
+        return _fail(message, Kind.ZONE_USAGE_LIMIT, shown, USAGE_LIMIT_CODE, stop=True)
     if status == 401:
         return _token_rejected(response, api_key)
     if status == 400:

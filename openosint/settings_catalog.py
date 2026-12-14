@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from openosint.brightdata import (
+    DISCLOSURE_ONLY_PLACEHOLDER,
     DISCLOSURE_PLACEHOLDER,
     LINK_PLACEHOLDER,
     current_surface,
@@ -139,7 +140,7 @@ SETTINGS: tuple[SettingKey, ...] = (
         LINK_PLACEHOLDER,
         used_by=("search_dorks_live", "search_footprint"),
         secret=False,
-        note=f"Your Bright Data SERP API zone name (e.g. 'serp_api1'); create the zone in the dashboard. {DISCLOSURE_PLACEHOLDER}",
+        note=f"Your Bright Data SERP API zone name (e.g. 'serp_api1'); create the zone in the dashboard. {DISCLOSURE_ONLY_PLACEHOLDER}",
     ),
     SettingKey(
         "BRIGHTDATA_UNLOCKER_ZONE",
@@ -148,7 +149,7 @@ SETTINGS: tuple[SettingKey, ...] = (
         LINK_PLACEHOLDER,
         used_by=("scrape_url",),
         secret=False,
-        note=f"Your Bright Data Web Unlocker zone name (e.g. 'web_unlocker1'); create the zone in the dashboard. {DISCLOSURE_PLACEHOLDER}",
+        note=f"Your Bright Data Web Unlocker zone name (e.g. 'web_unlocker1'); create the zone in the dashboard. {DISCLOSURE_ONLY_PLACEHOLDER}",
     ),
     SettingKey(
         "IPINFO_TOKEN",
@@ -234,7 +235,8 @@ def key_links(missing: list[str]) -> list[dict[str, str]]:
         any(n.startswith("BRIGHTDATA") for n in missing) and "BRIGHTDATA_API_KEY" not in missing
     )
     links: list[dict[str, str]] = []
-    for entry in (setting(name) for name in missing):
+    # The API key's note carries the promo; take it first, since the zones share its URL.
+    for entry in (setting(name) for name in sorted(missing, key=lambda n: n != "BRIGHTDATA_API_KEY")):
         if not entry or (has_account and entry.key.startswith("BRIGHTDATA")):
             continue
         url = resolve(entry.url)

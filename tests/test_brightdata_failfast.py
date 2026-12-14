@@ -63,14 +63,15 @@ class TestDorksFailFast:
 
         assert post.call_count == 1 and "BRIGHTDATA_SERP_ZONE" in result and "'serp_api1'" in result
 
-    async def test_usage_limit_hint_points_at_billing_without_claiming_certainty(self):
+    async def test_zone_usage_limit_stops_and_points_at_the_zones_page(self):
         from openosint.tools.search_dorks_live import run_dorks_live_osint
 
         limited = _resp(200, "", {"x-brd-err-code": "client_10100"})
         with patch("openosint.tools.search_dorks_live.requests.post", return_value=limited) as post:
             result = await run_dorks_live_osint("example.com", max_dorks=5)
 
-        assert post.call_count == 1 and "may mean" in result and BILLING_URL in result
+        assert post.call_count == 1 and "reached its usage limit" in result
+        assert "https://brightdata.com/cp/zones" in result and BILLING_URL not in result
 
     async def test_results_gathered_before_a_stop_are_kept(self):
         from openosint.tools.search_dorks_live import run_dorks_live_osint
