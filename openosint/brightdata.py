@@ -52,10 +52,13 @@ _PLAIN = "https://brightdata.com"
 
 # Dashboard pages for people who already have an account (no referral link on these).
 TOKEN_URL = "https://brightdata.com/cp/setting/users"
-BILLING_URL = "https://brightdata.com/cp/billing"
+# The billing page Bright Data's own client_10020 message links: adding funds and checking credits.
+BILLING_URL = "https://brightdata.com/cp/setting/billing"
 # Control panel: "Create an API" adds a zone; the zones page lists and manages existing ones.
 ZONE_CREATE_URL = "https://brightdata.com/cp/web_access/new"
 ZONES_URL = "https://brightdata.com/cp/zones"
+# Verification (KYC): without it an account can only create ISP and Datacenter zones (confirmed).
+KYC_URL = "https://brightdata.com/cp/kyc"
 
 # The guided setup as most people can run it: the README installs with uv, so `openosint` alone
 # is often not on PATH.

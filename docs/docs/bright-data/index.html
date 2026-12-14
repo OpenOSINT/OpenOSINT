@@ -170,9 +170,9 @@
 <p>It asks before every change:</p>
 <ol>
 <li>Asks whether you already have an account, and opens the signup page only if you say yes.</li>
-<li>Reads your API token without echoing it, and checks it by listing your zones.</li>
+<li>Reads your API token without echoing it, and checks it by listing your zones (this uses no credits).</li>
 <li><strong>Reuses zones you already have.</strong> A SERP API zone and a Web Unlocker zone in your account are offered as the default, so you only press Enter.</li>
-<li>Creates a missing zone only after an explicit yes. If Bright Data refuses to add it (a new account may need to finish verification first, or the token's role does not allow it), it says so once, does not blame the token it has just checked, stops offering, and prints the dashboard steps below with the link to <a href="https://brightdata.com/cp/web_access/new">create a zone</a>.</li>
+<li>Creates a missing zone only after an explicit yes. If Bright Data refuses to add it, it says so once (HTTP 403 means the API key must belong to a user with Admin or Ops permission, set in Account settings; without verification at <a href="https://brightdata.com/cp/kyc">brightdata.com/cp/kyc</a> an account can only create ISP and Datacenter zones, not SERP API or Web Unlocker zones), does not blame the token it has just checked, stops offering, and prints the dashboard steps below with the link to <a href="https://brightdata.com/cp/web_access/new">create a zone</a>.</li>
 <li>Saves what you confirmed to <code>config.env</code>, readable only by you, and never replaces a saved value without asking.</li>
 </ol>
 <p>It needs an interactive terminal. If you stop halfway, run it again to finish the other zone.</p>
@@ -265,8 +265,8 @@ The requested page does not exist.
 </code></pre>
 <h2 id="usage-and-limits">Usage and limits</h2>
 <ul>
-<li>Check your remaining credits at <a href="https://brightdata.com/cp/billing/overview">brightdata.com/cp/billing/overview</a> and add funds at <a href="https://brightdata.com/cp/billing">brightdata.com/cp/billing</a>.</li>
-<li>At the end of the free credits, requests stop. You are not charged unless you have deposited funds. Credits renew on the 1st of each month and do not roll over.</li>
+<li>Check your remaining credits and add funds at <a href="https://brightdata.com/cp/setting/billing">brightdata.com/cp/setting/billing</a>.</li>
+<li>When the free credits run out and your account has funds, requests continue and are billed. With no funds, Bright Data suspends the account until you add some (see the HTTP 407 message below). Credits renew on the 1st of each month and do not roll over.</li>
 <li>Accounts without deposited funds are limited to 1,000 requests a minute.</li>
 </ul>
 <h2 id="troubleshooting">Troubleshooting</h2>
@@ -277,12 +277,15 @@ The requested page does not exist.
 <pre><code class="language-text">Bright Data zone 'NAME' not found. Create a SERP API zone in your Bright Data dashboard (https://brightdata.com/cp/web_access/new), or set BRIGHTDATA_SERP_ZONE to the name of an existing one (https://brightdata.com/cp/zones).
 </code></pre>
 <p>For <code>scrape_url</code> the message says Web Unlocker and <code>BRIGHTDATA_UNLOCKER_ZONE</code>.</p>
-<pre><code class="language-text">Bright Data reported a usage limit (client_10100). This may mean your free credits are used up — check https://brightdata.com/cp/billing. Requests resume when credits renew on the 1st of the month or after you add funds.
+<pre><code class="language-text">Bright Data suspended your account (HTTP 407, client_10020): the free credits ran out and the account has no balance. Add funds at https://brightdata.com/cp/setting/billing.
 </code></pre>
-<p>Bright Data does not document this response, so the message says "may".</p>
-<pre><code class="language-text">Bright Data's API returned HTTP 502. This is a Bright Data-side error, not a problem with your key or zone. Retry in a few minutes; if it persists, contact Bright Data support.
+<p>Bright Data confirmed this response. Adding funds is the only fix; the token and zones are fine.</p>
+<pre><code class="language-text">Bright Data zone 'NAME' reached its usage limit (HTTP 502, client_10100). Raise or remove the limit at https://brightdata.com/cp/zones.
 </code></pre>
-<p>The same applies to HTTP 500, 503 and 504.</p>
+<p>A usage limit set on the zone itself, not your credits (<a href="https://docs.brightdata.com/proxy-networks/errorCatalog">Bright Data error catalog</a>).</p>
+<pre><code class="language-text">Bright Data's API returned HTTP 502. This is a Bright Data-side error, not a problem with your key or zone. Retry in a few minutes; if it persists, contact Bright Data support. Status page: https://brightdata.com/network-status
+</code></pre>
+<p>The same applies to HTTP 500, 503 and 504. A timeout also links the <a href="https://brightdata.com/network-status">status page</a>.</p>
 <pre><code class="language-text">Bright Data 403 reject_block — the target blocked the request (captcha or protection page); a retry may succeed
 </code></pre>
 <p>The website refused the fetch. Some targets cannot be fetched.</p>

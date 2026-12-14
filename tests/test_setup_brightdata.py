@@ -677,13 +677,16 @@ class TestCreationForbidden:
         assert not any("press Enter to create 'openosint_unlocker'" in p for p in session.prompts)
         assert "Create a Web Unlocker zone in your dashboard" in capsys.readouterr().out
 
-    def test_a_refused_creation_is_explained_once_without_blaming_the_token(self, api, capsys):
+    def test_a_403_says_the_key_needs_admin_or_ops_and_falls_back_to_manual(self, api, capsys):
         self._run_two_zones(api, ["y", "", "y", ""])
 
         text = (lambda c: c.out + c.err)(capsys.readouterr())
         assert text.count("Bright Data did not add") == 1
-        assert "Your token is fine" in text and "verification" in text
-        assert "Admin or Ops" in text and "Zone Management" in text
+        assert "HTTP 403" in text and "Your token is valid" in text
+        assert "Admin or Ops permission (Account settings: " + TOKEN_URL + ")" in text
+        assert "verification" not in text  # Bright Data confirmed the cause of this 403
+        assert "Zone Management" not in text
+        assert "Create a SERP API zone in your dashboard" in text  # manual steps
         assert f"{ZONE_CREATE_URL} (steps below; your zones: {ZONES_URL})" in text and SETUP_COMMAND in text
         assert "rejected the API token" not in text and "regenerate" not in text
 
@@ -700,7 +703,9 @@ class TestCreationForbidden:
         assert session.run() == 0
 
         text = (lambda c: c.out + c.err)(capsys.readouterr())
-        assert f"HTTP {status}" in text and "Your token is fine" in text and "verification" in text
+        assert f"HTTP {status}" in text and "Your token is fine" in text
+        assert "only create ISP and Datacenter zones" in text and "https://brightdata.com/cp/kyc" in text
+        assert "Zone Management" not in text
         assert "rejected the API token" not in text and "regenerate" not in text
         assert f"Create a SERP API zone in your dashboard ({ZONE_CREATE_URL})" in text
         assert len(api.posts) == 1  # not offered again for the second zone
@@ -708,6 +713,17 @@ class TestCreationForbidden:
         if body:
             assert body in text  # Bright Data's own words, for diagnosis
         assert TOKEN not in text
+
+    def test_a_timeout_while_checking_the_token_links_the_status_page(self, api, capsys):
+        import requests
+
+        from openosint.brightdata_response import STATUS_PAGE_URL
+
+        api.get_queue = [requests.ReadTimeout("read timed out")]
+        Session(answers=["y"], secrets=[TOKEN]).run()
+
+        text = (lambda c: c.out + c.err)(capsys.readouterr())
+        assert "Could not reach Bright Data" in text and STATUS_PAGE_URL in text
 
     def test_a_bright_data_outage_is_not_reported_as_a_refusal(self, api, capsys):
         api.post_queue = [Resp(503, text="")]
@@ -717,6 +733,7 @@ class TestCreationForbidden:
 
         text = (lambda c: c.out + c.err)(capsys.readouterr())
         assert "Bright Data-side error" in text and "did not add" not in text
+        assert "https://brightdata.com/network-status" in text
 
     def test_a_typed_existing_zone_is_still_accepted_after_a_403(self, api):
         api.post_queue = [Resp(403, text="forbidden")]
@@ -745,4 +762,6 @@ class TestCreationForbidden:
         session.run()
 
         text = (lambda c: c.out + c.err)(capsys.readouterr())
-        assert "permission level" in text and "(a)" in text and "(b)" in text
+        assert "this key's permission level does not allow listing zones" in text
+        assert "(a)" in text and "(b)" in text and "Admin or Ops" in text
+        assert "Zone Management" not in text and "verification" not in text

@@ -110,7 +110,9 @@ class TestTroubleshootingQuotesTheCode:
         messages = [
             _message(Resp(401, "Invalid token")).replace("'Invalid token'", "'...'"),
             _message(Resp(400, 'zone "NAME" not found')),
-            _message(Resp(200, "", {"x-brd-error-code": "client_10100"})),
+            # Direct API: outer 200, real status in x-brd-status-code.
+            _message(Resp(200, "", {"x-brd-status-code": "502", "x-brd-error-code": "client_10100"})),
+            _message(Resp(200, "", {"x-brd-status-code": "407", "x-brd-err-code": "client_10020"})),
             _message(Resp(502, "Bad Gateway")),
             _message(Resp(200, "", reject_block)),
         ]
