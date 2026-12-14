@@ -271,12 +271,14 @@ def test_main_collect_force_overwrites(tmp_path, monkeypatch):
 
 def test_main_report_no_network(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(sm.requests, "get", _refusing_get)
+    monkeypatch.delenv("GO_STATS_TOKEN", raising=False)
     monkeypatch.setattr(sys, "argv", ["sponsor_metrics.py", "--report", "--out-dir", str(tmp_path)])
 
     sm.main()
 
     out = capsys.readouterr().out
     assert "No snapshots found" in out
+    assert "Sponsor clicks" in out and "n/a (GO_STATS_TOKEN not set)" in out
 
 
 def test_cli_help_runs_without_env_or_network():
@@ -288,3 +290,66 @@ def test_cli_help_runs_without_env_or_network():
     )
     assert result.returncode == 0
     assert "sponsorship metrics" in result.stdout.lower()
+
+
+# ---------------------------------------------------------------------------
+# Sponsor clicks from go.openosint.tech/stats.json (never fails the report)
+# ---------------------------------------------------------------------------
+
+_STATS_RESPONSE = {
+    "from": "2026-11-01",
+    "to": "2026-11-30",
+    "rows": [
+        {"day": "2026-11-02", "sponsor": "testmu", "placement": "readme-card", "clicks": 3},
+        {"day": "2026-11-02", "sponsor": "ip2location", "placement": "readme-badge", "clicks": 5},
+        {"day": "2026-11-09", "sponsor": "ip2location", "placement": "readme-badge", "clicks": 7},
+    ],
+}
+
+
+def test_render_clicks_sums_previous_month_per_sponsor_and_placement(monkeypatch):
+    captured = {}
+
+    def _get(url, params=None, headers=None, timeout=None):
+        captured.update(url=url, params=params, auth=headers["Authorization"])
+        return _FakeResponse(_STATS_RESPONSE)
+
+    monkeypatch.setattr(sm.requests, "get", _get)
+    out = sm.render_clicks("tok", sm.date(2026, 12, 14))
+
+    assert captured == {
+        "url": "https://go.openosint.tech/stats.json",
+        "params": {"from": "2026-11-01", "to": "2026-11-30"},
+        "auth": "Bearer tok",
+    }
+    lines = out.splitlines()
+    assert lines[0] == "Sponsor clicks, 2026-11 (go.openosint.tech):"
+    assert lines[1].split() == ["ip2location", "readme-badge", "12"]
+    assert lines[2].split() == ["testmu", "readme-card", "3"]
+
+
+def test_render_clicks_handles_january(monkeypatch):
+    monkeypatch.setattr(sm.requests, "get", lambda *a, **k: _FakeResponse({"rows": []}))
+    assert sm.render_clicks("tok", sm.date(2027, 1, 5)) == "Sponsor clicks, 2026-12 (go.openosint.tech): 0"
+
+
+def test_render_clicks_without_token_is_na_and_offline(monkeypatch):
+    monkeypatch.setattr(sm.requests, "get", _refusing_get)
+    assert sm.render_clicks(None, sm.date(2026, 12, 14)).endswith("n/a (GO_STATS_TOKEN not set)")
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [sm.requests.ConnectionError("down"), sm.requests.HTTPError("401"), ValueError("not json")],
+)
+def test_render_clicks_unreachable_is_na(monkeypatch, failure):
+    def _get(*_a, **_k):
+        raise failure
+
+    monkeypatch.setattr(sm.requests, "get", _get)
+    assert "n/a (stats unavailable" in sm.render_clicks("tok", sm.date(2026, 12, 14))
+
+
+def test_render_clicks_malformed_payload_is_na(monkeypatch):
+    monkeypatch.setattr(sm.requests, "get", lambda *a, **k: _FakeResponse({"rows": [{"day": "2026-11-02"}]}))
+    assert "n/a (stats unavailable: KeyError)" in sm.render_clicks("tok", sm.date(2026, 12, 14))
