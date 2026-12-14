@@ -307,35 +307,44 @@ _STATS_RESPONSE = {
 }
 
 
-def test_render_clicks_sums_previous_month_per_sponsor_and_placement(monkeypatch):
-    captured = {}
+def test_render_clicks_prints_previous_month_then_month_to_date(monkeypatch):
+    calls = []
+    month_to_date = {"rows": [{"day": "2026-12-03", "sponsor": "testmu", "placement": "site-block", "clicks": 4}]}
 
     def _get(url, params=None, headers=None, timeout=None):
-        captured.update(url=url, params=params, auth=headers["Authorization"])
-        return _FakeResponse(_STATS_RESPONSE)
+        calls.append((url, params, headers["Authorization"]))
+        return _FakeResponse(_STATS_RESPONSE if params["from"] == "2026-11-01" else month_to_date)
 
     monkeypatch.setattr(sm.requests, "get", _get)
     out = sm.render_clicks("tok", sm.date(2026, 12, 14))
 
-    assert captured == {
-        "url": "https://go.openosint.tech/stats.json",
-        "params": {"from": "2026-11-01", "to": "2026-11-30"},
-        "auth": "Bearer tok",
-    }
-    lines = out.splitlines()
+    assert calls == [
+        ("https://go.openosint.tech/stats.json", {"from": "2026-11-01", "to": "2026-11-30"}, "Bearer tok"),
+        ("https://go.openosint.tech/stats.json", {"from": "2026-12-01", "to": "2026-12-14"}, "Bearer tok"),
+    ]
+    previous, current = out.split("\n\n")
+    lines = previous.splitlines()
     assert lines[0] == "Sponsor clicks, 2026-11 (go.openosint.tech):"
     assert lines[1].split() == ["ip2location", "readme-badge", "12"]
     assert lines[2].split() == ["testmu", "readme-card", "3"]
+    lines = current.splitlines()
+    assert lines[0] == "Sponsor clicks, 2026-12 so far (go.openosint.tech):"
+    assert lines[1].split() == ["testmu", "site-block", "4"]
 
 
 def test_render_clicks_handles_january(monkeypatch):
     monkeypatch.setattr(sm.requests, "get", lambda *a, **k: _FakeResponse({"rows": []}))
-    assert sm.render_clicks("tok", sm.date(2027, 1, 5)) == "Sponsor clicks, 2026-12 (go.openosint.tech): 0"
+    assert sm.render_clicks("tok", sm.date(2027, 1, 5)) == (
+        "Sponsor clicks, 2026-12 (go.openosint.tech): 0\n\n"
+        "Sponsor clicks, 2027-01 so far (go.openosint.tech): 0"
+    )
 
 
 def test_render_clicks_without_token_is_na_and_offline(monkeypatch):
     monkeypatch.setattr(sm.requests, "get", _refusing_get)
-    assert sm.render_clicks(None, sm.date(2026, 12, 14)).endswith("n/a (GO_STATS_TOKEN not set)")
+    out = sm.render_clicks(None, sm.date(2026, 12, 14))
+    assert out.count("n/a (GO_STATS_TOKEN not set)") == 2
+    assert "2026-11" in out and "2026-12 so far" in out
 
 
 @pytest.mark.parametrize(
@@ -347,7 +356,7 @@ def test_render_clicks_unreachable_is_na(monkeypatch, failure):
         raise failure
 
     monkeypatch.setattr(sm.requests, "get", _get)
-    assert "n/a (stats unavailable" in sm.render_clicks("tok", sm.date(2026, 12, 14))
+    assert sm.render_clicks("tok", sm.date(2026, 12, 14)).count("n/a (stats unavailable") == 2
 
 
 def test_render_clicks_malformed_payload_is_na(monkeypatch):

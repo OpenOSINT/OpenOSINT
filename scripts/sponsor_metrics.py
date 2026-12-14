@@ -11,7 +11,8 @@ Usage:
 
 Requires GITHUB_TOKEN in the environment for collection (needs push access
 to the repo — the traffic/* endpoints require it). --report reads the
-already-collected snapshots, plus last month's sponsor clicks from
+already-collected snapshots, plus sponsor clicks for last month and this
+month so far from
 go.openosint.tech/stats.json when GO_STATS_TOKEN is set (prints "n/a" when the
 token is missing or the service is unreachable, never fails).
 
@@ -299,9 +300,18 @@ def fetch_click_stats(token: str, start: date, end: date) -> list[dict]:
 
 
 def render_clicks(token: str | None, today: date) -> str:
-    """Clicks per sponsor per placement over the previous calendar month; "n/a" on any failure."""
-    start, end = _previous_month(today)
-    header = f"Sponsor clicks, {start:%Y-%m} (go.openosint.tech):"
+    """Two blocks: the previous calendar month, then the current month to date."""
+    prev_start, prev_end = _previous_month(today)
+    month_start = today.replace(day=1)
+    return "\n\n".join([
+        _render_click_block(token, prev_start, prev_end, f"{prev_start:%Y-%m}"),
+        _render_click_block(token, month_start, today, f"{month_start:%Y-%m} so far"),
+    ])
+
+
+def _render_click_block(token: str | None, start: date, end: date, label: str) -> str:
+    """Clicks per sponsor per placement from start to end inclusive; "n/a" on any failure."""
+    header = f"Sponsor clicks, {label} (go.openosint.tech):"
     if not token:
         return f"{header} n/a (GO_STATS_TOKEN not set)"
     try:
@@ -336,7 +346,7 @@ def main() -> None:
     parser.add_argument(
         "--report",
         action="store_true",
-        help="Print a summary from saved snapshots, plus last month's sponsor clicks if GO_STATS_TOKEN is set.",
+        help="Print a summary from saved snapshots, plus sponsor clicks (last month, this month) if GO_STATS_TOKEN is set.",
     )
     args = parser.parse_args()
 
