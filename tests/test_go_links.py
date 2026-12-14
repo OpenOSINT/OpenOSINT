@@ -1,0 +1,77 @@
+"""data/go_links.json must point every go.openosint.tech slug at the exact sponsors.json URL."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+
+import requests
+
+ROOT = Path(__file__).parent.parent
+_SLUG_TO_SPONSOR = {"ip2location": "IP2Location.io", "testmu": "TestMu AI"}
+_PLACEMENTS = {"readme-badge", "readme-card", "site-block", "sponsors-page"}
+
+
+def _load_check_module():
+    spec = importlib.util.spec_from_file_location("check_go_links", ROOT / "scripts" / "check_go_links.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+cgl = _load_check_module()
+
+
+def _table() -> dict[str, str]:
+    return json.loads((ROOT / "data" / "go_links.json").read_text(encoding="utf-8"))
+
+
+def test_go_links_cover_every_sponsor_and_placement():
+    assert set(_table()) == {f"{s}/{p}" for s in _SLUG_TO_SPONSOR for p in _PLACEMENTS}
+
+
+def test_go_link_targets_match_sponsors_json_exactly():
+    sponsors = json.loads((ROOT / "openosint" / "sponsors.json").read_text(encoding="utf-8"))
+    sponsor_urls = {s["name"]: s["url"] for s in sponsors}
+    wrong = {
+        slug: target
+        for slug, target in _table().items()
+        if target != sponsor_urls[_SLUG_TO_SPONSOR[slug.split("/")[0]]]
+    }
+    assert not wrong, f"go link targets differ from sponsors.json: {wrong}"
+
+
+class _Resp:
+    def __init__(self, status_code, location):
+        self.status_code = status_code
+        self.headers = {"Location": location}
+
+
+def test_check_link_passes_on_exact_302_without_following(monkeypatch):
+    calls = []
+
+    def _get(url, headers, allow_redirects, timeout):
+        calls.append((url, headers["User-Agent"], allow_redirects))
+        return _Resp(302, "https://x.test/?a=1")
+
+    monkeypatch.setattr(cgl.requests, "get", _get)
+    assert cgl.check_link("x/readme-badge", "https://x.test/?a=1") is None
+    url, user_agent, follow = calls[0]
+    assert url == "https://go.openosint.tech/x/readme-badge"
+    assert "bot" in user_agent
+    assert follow is False
+
+
+def test_check_link_flags_wrong_status_wrong_location_and_errors(monkeypatch):
+    monkeypatch.setattr(cgl.requests, "get", lambda *a, **k: _Resp(301, "https://x.test/?a=1"))
+    assert "got 301" in cgl.check_link("x/p", "https://x.test/?a=1")
+
+    monkeypatch.setattr(cgl.requests, "get", lambda *a, **k: _Resp(302, "https://x.test/?a=2"))
+    assert "a=2" in cgl.check_link("x/p", "https://x.test/?a=1")
+
+    def _unreachable(*a, **k):
+        raise requests.ConnectionError("no route")
+
+    monkeypatch.setattr(cgl.requests, "get", _unreachable)
+    assert "request failed" in cgl.check_link("x/p", "https://x.test/?a=1")

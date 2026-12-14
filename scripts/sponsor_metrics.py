@@ -10,8 +10,11 @@ Usage:
     python scripts/sponsor_metrics.py --date 2026-07-25 --force
 
 Requires GITHUB_TOKEN in the environment for collection (needs push access
-to the repo — the traffic/* endpoints require it). --report reads only
-already-collected snapshots and never touches the network.
+to the repo — the traffic/* endpoints require it). --report reads the
+already-collected snapshots, plus sponsor clicks for last month and this
+month so far from
+go.openosint.tech/stats.json when GO_STATS_TOKEN is set (prints "n/a" when the
+token is missing or the service is unreachable, never fails).
 
 GitHub's traffic API only ever returns the last 14 days of daily views/clones
 (a rolling window, not history). Each collect run merges the new daily data
@@ -42,6 +45,7 @@ _DEFAULT_REPO = "OpenOSINT/OpenOSINT"
 
 _GITHUB_API_BASE = "https://api.github.com"
 _PYPISTATS_API_BASE = "https://pypistats.org/api"
+_GO_STATS_URL = "https://go.openosint.tech/stats.json"
 _TIMEOUT_SECONDS = 15
 _TRAILING_WINDOW_DAYS = 30
 
@@ -275,6 +279,60 @@ def render_report(out_dir: Path) -> str:
 
 
 # ---------------------------------------------------------------------------
+# Sponsor clicks (go.openosint.tech redirect service)
+# ---------------------------------------------------------------------------
+
+
+def _previous_month(today: date) -> tuple[date, date]:
+    last_day = today.replace(day=1) - timedelta(days=1)
+    return last_day.replace(day=1), last_day
+
+
+def fetch_click_stats(token: str, start: date, end: date) -> list[dict]:
+    resp = requests.get(
+        _GO_STATS_URL,
+        params={"from": start.isoformat(), "to": end.isoformat()},
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=_TIMEOUT_SECONDS,
+    )
+    resp.raise_for_status()
+    return resp.json()["rows"]
+
+
+def render_clicks(token: str | None, today: date) -> str:
+    """Two blocks: the previous calendar month, then the current month to date."""
+    prev_start, prev_end = _previous_month(today)
+    month_start = today.replace(day=1)
+    return "\n\n".join([
+        _render_click_block(token, prev_start, prev_end, f"{prev_start:%Y-%m}"),
+        _render_click_block(token, month_start, today, f"{month_start:%Y-%m} so far"),
+    ])
+
+
+def _render_click_block(token: str | None, start: date, end: date, label: str) -> str:
+    """Clicks per sponsor per placement from start to end inclusive; "n/a" on any failure."""
+    header = f"Sponsor clicks, {label} (go.openosint.tech):"
+    if not token:
+        return f"{header} n/a (GO_STATS_TOKEN not set)"
+    try:
+        rows = fetch_click_stats(token, start, end)
+        totals: dict[tuple[str, str], int] = {}
+        for row in rows:
+            key = (row["sponsor"], row["placement"])
+            totals[key] = totals.get(key, 0) + int(row["clicks"])
+    except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+        return f"{header} n/a (stats unavailable: {type(exc).__name__})"
+    if not totals:
+        return f"{header} 0"
+    lines = [header]
+    lines.extend(
+        f"  {sponsor:<14}{placement:<16}{clicks:>8,}"
+        for (sponsor, placement), clicks in sorted(totals.items())
+    )
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
 # CLI
 # ---------------------------------------------------------------------------
 
@@ -285,11 +343,17 @@ def main() -> None:
     parser.add_argument("--out-dir", type=Path, default=_DEFAULT_OUT_DIR, help="Snapshot directory.")
     parser.add_argument("--date", default=None, help="Snapshot date, YYYY-MM-DD (default: today, UTC).")
     parser.add_argument("--force", action="store_true", help="Overwrite an existing dated snapshot.")
-    parser.add_argument("--report", action="store_true", help="Print a summary from saved snapshots (no network).")
+    parser.add_argument(
+        "--report",
+        action="store_true",
+        help="Print a summary from saved snapshots, plus sponsor clicks (last month, this month) if GO_STATS_TOKEN is set.",
+    )
     args = parser.parse_args()
 
     if args.report:
         print(render_report(args.out_dir))
+        print()
+        print(render_clicks(os.environ.get("GO_STATS_TOKEN"), datetime.now(timezone.utc).date()))
         return
 
     token = os.environ.get("GITHUB_TOKEN")
