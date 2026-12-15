@@ -1,19 +1,14 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# CLA Assistant — enforces signing of CLA.md before PRs can be merged.
+# CLA Assistant — checks that contributors have signed CLA.md. It blocks a merge
+# only if the check is made required on main.
 #
-# REQUIRED SECRET (add once in GitHub → Settings → Secrets and variables →
-# Actions → New repository secret):
+# No personal access token is needed: signatures are committed to this repository
+# with GITHUB_TOKEN.
 #
-#   Name:  PERSONAL_ACCESS_TOKEN
-#   Value: A GitHub Personal Access Token (classic)
-#          Required scopes: repo  (tick the top-level "repo" checkbox)
-#          This allows the action to push the updated signatures.json back to
-#          the repository after each contributor signs.
-#
-# To create the PAT:
-#   GitHub → Settings → Developer settings → Personal access tokens →
-#   Tokens (classic) → Generate new token (classic)
-#   Check "repo" scope → copy the token → paste as the secret value above.
+# GitHub blocks pull_request_target on public repositories by default. This file
+# runs because of the "Allow CLA" Actions policy (Settings → Actions → Policies),
+# which is scoped to this path: renaming the file or adding a trigger needs the
+# policy updated too. Never check out or run pull request code here.
 #
 # ─────────────────────────────────────────────────────────────────────────────
 name: CLA Assistant
@@ -39,12 +34,12 @@ jobs:
       github.event_name == 'pull_request_target'
     steps:
       - name: CLA Assistant
-        uses: cla-assistant/github-action@v2.6.1
+        uses: contributor-assistant/github-action@ca4a40a7d1004f18d9960b404b97e5f30a505a08 # v2.6.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PERSONAL_ACCESS_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
         with:
           path-to-signatures: '.github/cla/signatures.json'
           path-to-document: 'https://github.com/${{ github.repository }}/blob/main/CLA.md'
           branch: 'main'
-          allowlist: 'bot*'
+          # Bot accounts only. A '*' pattern matches anywhere in the name, so keep the brackets.
+          allowlist: '*[bot]'
