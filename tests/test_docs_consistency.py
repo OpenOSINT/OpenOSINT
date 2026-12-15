@@ -145,8 +145,8 @@ def test_no_retired_product_promotion():
 # IP2Location and TestMu AI are paid, active sponsors: their placements on the
 # home page and in the README must survive any future cleanup.
 _SPONSOR_MARKERS = {
-    "IP2Location": ["IP2Location", "https://www.ip2location.io/?utm_source=openosint", "ip2location-logo.png"],
-    "TestMu AI": ["TestMu AI", "https://www.testmuai.com/?utm_source=openosint", "testmu-ai.svg"],
+    "IP2Location": ["IP2Location", "https://go.openosint.tech/ip2location/", "ip2location-logo.png"],
+    "TestMu AI": ["TestMu AI", "https://go.openosint.tech/testmu/", "testmu-ai.svg"],
 }
 
 

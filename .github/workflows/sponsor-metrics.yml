@@ -29,3 +29,17 @@ jobs:
           git add data/metrics/
           git diff --cached --quiet || git commit -m "chore: weekly sponsor metrics snapshot [skip ci]"
           git push
+
+  check-go-links:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install requests
+        run: pip install requests
+      - name: Check go.openosint.tech redirects
+        run: python scripts/check_go_links.py
