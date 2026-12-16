@@ -1,0 +1,284 @@
+{
+  "github": {
+    "stars": 2098,
+    "forks": 326,
+    "watchers": 19,
+    "traffic": {
+      "views": {
+        "total": 2984,
+        "unique_total": 1657,
+        "daily": [
+          {
+            "date": "2026-12-02",
+            "count": 325,
+            "uniques": 214
+          },
+          {
+            "date": "2026-12-03",
+            "count": 266,
+            "uniques": 163
+          },
+          {
+            "date": "2026-12-04",
+            "count": 211,
+            "uniques": 128
+          },
+          {
+            "date": "2026-12-05",
+            "count": 162,
+            "uniques": 104
+          },
+          {
+            "date": "2026-12-06",
+            "count": 210,
+            "uniques": 126
+          },
+          {
+            "date": "2026-12-07",
+            "count": 197,
+            "uniques": 119
+          },
+          {
+            "date": "2026-12-08",
+            "count": 156,
+            "uniques": 114
+          },
+          {
+            "date": "2026-12-09",
+            "count": 188,
+            "uniques": 129
+          },
+          {
+            "date": "2026-12-10",
+            "count": 203,
+            "uniques": 134
+          },
+          {
+            "date": "2026-12-11",
+            "count": 204,
+            "uniques": 123
+          },
+          {
+            "date": "2026-12-12",
+            "count": 204,
+            "uniques": 125
+          },
+          {
+            "date": "2026-12-13",
+            "count": 218,
+            "uniques": 131
+          },
+          {
+            "date": "2026-12-14",
+            "count": 231,
+            "uniques": 145
+          },
+          {
+            "date": "2026-12-15",
+            "count": 209,
+            "uniques": 137
+          }
+        ]
+      },
+      "clones": {
+        "total": 4110,
+        "unique_total": 1196,
+        "daily": [
+          {
+            "date": "2026-12-02",
+            "count": 109,
+            "uniques": 84
+          },
+          {
+            "date": "2026-12-03",
+            "count": 1027,
+            "uniques": 76
+          },
+          {
+            "date": "2026-12-04",
+            "count": 131,
+            "uniques": 91
+          },
+          {
+            "date": "2026-12-05",
+            "count": 123,
+            "uniques": 94
+          },
+          {
+            "date": "2026-12-06",
+            "count": 228,
+            "uniques": 89
+          },
+          {
+            "date": "2026-12-07",
+            "count": 218,
+            "uniques": 103
+          },
+          {
+            "date": "2026-12-08",
+            "count": 167,
+            "uniques": 105
+          },
+          {
+            "date": "2026-12-09",
+            "count": 177,
+            "uniques": 86
+          },
+          {
+            "date": "2026-12-10",
+            "count": 245,
+            "uniques": 120
+          },
+          {
+            "date": "2026-12-11",
+            "count": 178,
+            "uniques": 93
+          },
+          {
+            "date": "2026-12-12",
+            "count": 236,
+            "uniques": 89
+          },
+          {
+            "date": "2026-12-13",
+            "count": 384,
+            "uniques": 131
+          },
+          {
+            "date": "2026-12-14",
+            "count": 591,
+            "uniques": 181
+          },
+          {
+            "date": "2026-12-15",
+            "count": 296,
+            "uniques": 138
+          }
+        ]
+      },
+      "referrers": [
+        {
+          "referrer": "github.com",
+          "count": 442,
+          "uniques": 360
+        },
+        {
+          "referrer": "Google",
+          "count": 383,
+          "uniques": 299
+        },
+        {
+          "referrer": "openosint.tech",
+          "count": 157,
+          "uniques": 123
+        },
+        {
+          "referrer": "chatgpt.com",
+          "count": 87,
+          "uniques": 56
+        },
+        {
+          "referrer": "t.co",
+          "count": 75,
+          "uniques": 16
+        },
+        {
+          "referrer": "search.brave.com",
+          "count": 43,
+          "uniques": 39
+        },
+        {
+          "referrer": "Bing",
+          "count": 42,
+          "uniques": 34
+        },
+        {
+          "referrer": "DuckDuckGo",
+          "count": 35,
+          "uniques": 28
+        },
+        {
+          "referrer": "pypi.org",
+          "count": 27,
+          "uniques": 4
+        },
+        {
+          "referrer": "com.twitter.android",
+          "count": 16,
+          "uniques": 15
+        }
+      ],
+      "paths": [
+        {
+          "path": "/OpenOSINT/OpenOSINT",
+          "count": 1961,
+          "uniques": 1243
+        },
+        {
+          "path": "/openosint/openosint",
+          "count": 341,
+          "uniques": 255
+        },
+        {
+          "path": "/OpenOSINT/OpenOSINT/discussions/2",
+          "count": 58,
+          "uniques": 46
+        },
+        {
+          "path": "/OpenOSINT/OpenOSINT/releases",
+          "count": 56,
+          "uniques": 15
+        },
+        {
+          "path": "/OpenOSINT/OpenOSINT/issues",
+          "count": 39,
+          "uniques": 29
+        },
+        {
+          "path": "/OpenOSINT/OpenOSINT/pulls",
+          "count": 32,
+          "uniques": 17
+        },
+        {
+          "path": "/OpenOSINT/OpenOSINT/releases/tag/v2.38.2",
+          "count": 29,
+          "uniques": 28
+        },
+        {
+          "path": "/OpenOSINT/OpenOSINT/discussions",
+          "count": 29,
+          "uniques": 9
+        },
+        {
+          "path": "/OpenOSINT/OpenOSINT/tree/main",
+          "count": 21,
+          "uniques": 10
+        },
+        {
+          "path": "/OpenOSINT/OpenOSINT/blob/main/README.md",
+          "count": 16,
+          "uniques": 11
+        }
+      ]
+    }
+  },
+  "pypi": {
+    "downloads_last_day": 309,
+    "downloads_last_week": 1697,
+    "downloads_last_month": 5087
+  },
+  "date": "2026-12-16",
+  "repo": "OpenOSINT/OpenOSINT",
+  "trailing_30_days": {
+    "views": {
+      "count": 3704,
+      "unique_days_sum": 2420,
+      "days_covered": 16
+    },
+    "clones": {
+      "count": 4737,
+      "unique_days_sum": 1676,
+      "days_covered": 16
+    }
+  }
+}
