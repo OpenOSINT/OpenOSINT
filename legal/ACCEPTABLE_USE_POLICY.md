@@ -3,9 +3,10 @@
 # Acceptable Use Policy
 
 **Effective date:** 2026-06-13
+**Last updated:** 2026-12-16
 **Operator:** Tommaso Bertocchi ("we", "us"), operator of OpenOSINT Cloud (the "Service") at https://openosint.tech.
 
-This Acceptable Use Policy ("AUP") governs your use of the Service and forms part of the Terms of Service. By using the Service you agree to it.
+This Acceptable Use Policy ("AUP") governs your use of the Service and forms part of the Terms of Service. By using the Service you agree to it. This policy applies to every user of the Service, including armed forces, defence ministries and military academies.
 
 ## 1. Authorized use only
 

@@ -74,7 +74,7 @@
         <p>Part of Microsoft for Startups. Sponsored by IP2Location and TestMu AI.</p>
       </div>
       <div class="foot-cols">
-        {%- for group in site.footer_groups if group.get('skip_section') != page.section %}
+        {%- for group in site.footer_groups if page.section not in group.get('skip_sections', ()) %}
         <nav aria-label="{{ group.title }}">
           <h2>{{ group.title }}</h2>
           <ul>

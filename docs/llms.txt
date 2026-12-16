@@ -79,6 +79,9 @@ The engine is open source; two hosted products are built on it:
 ## For law enforcement and public agencies
 - [Free for law enforcement](https://openosint.tech/law-enforcement/) — police and public agencies can self-host the MIT-licensed agent with a local model, or ask commercial@openosint.tech for free access to the hosted Investigator Board. Includes what leaves the network when self-hosted.
 
+## For defence and armed forces
+- [Free and open source for defence](https://openosint.tech/defence/) — armed forces and defence ministries can self-host the MIT-licensed agent on an unclassified network. Hosted Investigator Board access is for training only, in EU and NATO member states. Not accredited for classified networks.
+
 ## License
 MIT
 
