@@ -186,6 +186,7 @@
 </tr>
 </tbody>
 </table></div>
+<p><code>openosint exposure</code> follows the same rule: without <code>--allow-active</code> it asks in a terminal before it contacts the domain, and in a script it runs only the passive parts.</p>
 <p>A publicly reachable or demo web instance can never enable active tools, whatever its settings.</p>
 <h2 id="tool-call-cap">Tool-call cap</h2>
 <p>Each user request may spend at most <code>OPENOSINT_MAX_TOOL_CALLS</code> tool calls (default 15); every new message starts a fresh budget. <code>investigate_multi</code> shares one cap across all its targets (<code>OPENOSINT_MAX_TOOL_CALLS_MULTI</code>, default 30). When the cap is reached the investigation stops with an explicit message and keeps the results so far.</p>
@@ -399,6 +400,7 @@
 <ul>
 <li><strong>Passive is not private.</strong> Every service you query sees your search, and usually your API key or IP address. Treat lookups on Shodan, Have I Been Pwned, VirusTotal, Bright Data and similar services as visible to those providers.</li>
 <li><strong>Authorization.</strong> Investigate only targets you are permitted to. Local laws on personal data differ; the legal and operational responsibility is yours. Read the <a href="https://github.com/OpenOSINT/OpenOSINT/blob/main/DISCLAIMER.md">disclaimer</a>.</li>
+<li><strong>Failed is not absent.</strong> A check that failed or did not run is shown as "not checked", never as "nothing found". Every answer written by a model ends with a list of the checks that ran, failed or did not run; code writes that list, and removes sentences that claim an absence no check supports. The removal works on patterns, mainly English, so trust the list over the prose.</li>
 <li><strong>Verify the output.</strong> Tool results are real; the AI's reading of them is not proof. Check a finding at its source before you act on it.</li>
 <li><strong>Stored personal data.</strong> The optional <a href="/docs/entity-graph/">entity graph</a> keeps data on your disk. You are its controller.</li>
 </ul>

@@ -21,6 +21,7 @@ import dns.exception
 import dns.resolver
 
 from openosint.tool_policy import active_enabled
+from openosint.outcome import NOT_CHECKED_LINE
 from openosint.tools.exceptions import OSINTError
 
 logger = logging.getLogger(__name__)
@@ -62,8 +63,12 @@ class RecordSet(NamedTuple):
     dkim_found: list[str]
     dkim_wildcard: bool = False
     dkim_probed: bool = True
+    # Record types whose lookup gave no answer (timeout, SERVFAIL, no network). "DMARC" and "DKIM" name the
+    # two lookups below the domain. An empty list above means "absent" only when its type is not in here.
+    failed: tuple[str, ...] = ()
 
 
+GRADE_UNKNOWN = "unknown"  # a lookup the grade depends on failed
 _GRADE_RANK = {"A": 0, "B": 1, "C": 2, "D": 3, "F": 4}
 
 # Documented rubric behind compute_email_security_grade() below — kept as a
@@ -97,15 +102,15 @@ skipped for "no-mail" domains) passes with no cap.
 """
 
 
-def _query(resolver: dns.resolver.Resolver, domain: str, rdtype: str) -> list[str]:
+def _query(resolver: dns.resolver.Resolver, domain: str, rdtype: str) -> list[str] | None:
+    """The records; [] when DNS answered that there are none; None when there was no answer."""
     try:
         return [str(r) for r in resolver.resolve(domain, rdtype)]
-    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer, dns.resolver.NoNameservers):
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
         return []
-    except dns.exception.Timeout:
-        return []
-    except Exception:
-        return []
+    except (dns.exception.DNSException, OSError) as exc:  # timeout, SERVFAIL, no network: not an absence
+        logger.info("DNS lookup failed: %s %s (%s)", rdtype, domain, type(exc).__name__)
+        return None
 
 
 _EMPTY_DKIM_KEY_RE = re.compile(r"p=\s*(;|$)")
@@ -123,8 +128,13 @@ def _is_valid_dkim_record(txt: str) -> bool:
 
 
 def _probe_dkim(resolver: dns.resolver.Resolver, domain: str) -> tuple[list[str], bool]:
+    """(selectors_found, wildcard_detected); see _probe_dkim_fully."""
+    return _probe_dkim_fully(resolver, domain)[:2]
+
+
+def _probe_dkim_fully(resolver: dns.resolver.Resolver, domain: str) -> tuple[list[str], bool, bool]:
     """
-    Probe common DKIM selectors, returning (selectors_found, wildcard_detected).
+    Probe common DKIM selectors, returning (selectors_found, wildcard_detected, some_selector_unanswered).
 
     Some domains answer *any* _domainkey subdomain with a DKIM-looking TXT
     record (wildcard DNS, or a catch-all/parking page) — confirmed via
@@ -133,26 +143,24 @@ def _probe_dkim(resolver: dns.resolver.Resolver, domain: str) -> tuple[list[str]
     selector first: if it answers, real selector matches are meaningless and
     none are reported.
     """
-    def lookup(selector: str) -> list[str]:
+    def lookup(selector: str) -> list[str] | None:
         # resolve() follows CNAMEs (Proton, Fastmail), so the TXT behind a CNAME is returned.
-        try:
-            return [str(r).strip('"') for r in resolver.resolve(f"{selector}._domainkey.{domain}", "TXT")]
-        except Exception:
-            return []
+        records = _query(resolver, f"{selector}._domainkey.{domain}", "TXT")
+        return None if records is None else [r.strip('"') for r in records]
 
     names = [f"zzprobe{secrets.token_hex(6)}", *_DKIM_SELECTORS]
     with ThreadPoolExecutor(max_workers=_DKIM_MAX_WORKERS) as pool:
         results = list(pool.map(lookup, names))  # map keeps selector order
 
-    if any(_is_valid_dkim_record(t) for t in results[0]):
-        return [], True
+    if any(_is_valid_dkim_record(t) for t in results[0] or []):
+        return [], True, False
     found = [
         f"{selector}: {txt[:80]}"
         for selector, txts in zip(_DKIM_SELECTORS, results[1:])
-        for txt in txts
+        for txt in txts or []
         if _is_valid_dkim_record(txt)
     ]
-    return found, False
+    return found, False, any(r is None for r in results[1:])
 
 
 # Public aliases for other modules (openosint.exposure); same objects, no behaviour change.
@@ -267,6 +275,11 @@ def compute_email_security_grade(
     (mail_profile == "no-mail"), which is graded on SPF+DMARC alone since it
     has no need for DKIM.
     """
+    unanswered = [name for name in ("TXT", "DMARC") if name in rs.failed]
+    if unanswered:
+        names = " and ".join("SPF" if n == "TXT" else n for n in unanswered)
+        return GRADE_UNKNOWN, [f"Not graded: the {names} lookup failed, so nothing is known about it."]
+
     issues: list[str] = []
     grade = "A"
 
@@ -304,11 +317,16 @@ def compute_email_security_grade(
                 "(wildcard), so real key presence is unknown."
             )
             _cap("C")
+        elif not rs.dkim_found and "DKIM" in rs.failed:
+            issues.append("DKIM not checked: some selector lookups failed.")
         elif not rs.dkim_found:
             issues.append("No DKIM record found for common selectors.")
             _cap("C")
 
     return grade, issues
+
+
+_RECORD_TYPES = ("A", "AAAA", "MX", "NS", "TXT", "CNAME", "SOA")
 
 
 async def collect_dns_records(domain: str, timeout_seconds: int = _DEFAULT_TIMEOUT) -> RecordSet:
@@ -336,27 +354,28 @@ async def collect_dns_records(domain: str, timeout_seconds: int = _DEFAULT_TIMEO
     except dns.resolver.NXDOMAIN as exc:
         raise OSINTError(f"Domain '{domain}' does not exist.") from exc
     except dns.exception.Timeout as exc:
-        raise OSINTError(f"DNS query timed out after {timeout_seconds}s.") from exc
-    except Exception:
-        pass
+        raise OSINTError(f"DNS query timed out after {timeout_seconds}s. Nothing is known about {domain}.") from exc
+    except (dns.exception.DNSException, OSError):
+        pass  # no A record, or no answer: _collect below tells the two apart per record type
 
     loop = asyncio.get_running_loop()
     is_probing = active_enabled()
 
     def _collect() -> RecordSet:
-        dkim_found, dkim_wildcard = _probe_dkim(resolver, domain) if is_probing else ([], False)
+        answers = {rdtype: _query(resolver, domain, rdtype) for rdtype in _RECORD_TYPES}
+        if all(records is None for records in answers.values()):
+            raise OSINTError(f"the DNS lookups for {domain} failed (no answer from the resolver). Nothing is known about it.")
+        answers["DMARC"] = _query(resolver, f"_dmarc.{domain}", "TXT")
+        dkim_found, dkim_wildcard, is_dkim_incomplete = (
+            _probe_dkim_fully(resolver, domain) if is_probing else ([], False, False)
+        )
+        failed = [name for name, records in answers.items() if records is None]
         return RecordSet(
-            a=_query(resolver, domain, "A"),
-            aaaa=_query(resolver, domain, "AAAA"),
-            mx=_query(resolver, domain, "MX"),
-            ns=_query(resolver, domain, "NS"),
-            txt=_query(resolver, domain, "TXT"),
-            cname=_query(resolver, domain, "CNAME"),
-            soa=_query(resolver, domain, "SOA"),
-            dmarc=_query(resolver, f"_dmarc.{domain}", "TXT"),
+            **{name.lower(): records or [] for name, records in answers.items()},
             dkim_found=dkim_found,
             dkim_wildcard=dkim_wildcard,
             dkim_probed=is_probing,
+            failed=(*failed, "DKIM") if is_dkim_incomplete else tuple(failed),
         )
 
     try:
@@ -385,7 +404,15 @@ def _build_output(domain: str, rs: RecordSet) -> str:
         for rec in rs.mx:
             lines.append(f"  • {rec}")
 
-    spf, spf_warnings = _analyze_spf(rs.txt)
+    other_failed = [name for name in rs.failed if name in _RECORD_TYPES and name != "TXT"]
+    if other_failed:
+        lines.append(f"{NOT_CHECKED_LINE} {', '.join(other_failed)}: the lookup failed.")
+
+    if "TXT" in rs.failed:
+        lines.append(f"{NOT_CHECKED_LINE} SPF and other TXT records: the lookup failed, so nothing is known about them.")
+        spf, spf_warnings = None, []
+    else:
+        spf, spf_warnings = _analyze_spf(rs.txt)
     if spf:
         lines.append(f"[DNS] SPF: {spf[:120]}")
     lines.extend(spf_warnings)
@@ -396,7 +423,11 @@ def _build_output(domain: str, rs: RecordSet) -> str:
         for rec in other_txt[:5]:
             lines.append(f"  • {rec[:100]}")
 
-    dmarc_warnings = _analyze_dmarc(rs.dmarc)
+    if "DMARC" in rs.failed:
+        lines.append(f"{NOT_CHECKED_LINE} DMARC: the lookup failed, so nothing is known about it.")
+        dmarc_warnings = []
+    else:
+        dmarc_warnings = _analyze_dmarc(rs.dmarc)
     if rs.dmarc:
         lines.append(f"[DNS] DMARC: {rs.dmarc[0][:120]}")
     lines.extend(dmarc_warnings)
@@ -409,6 +440,8 @@ def _build_output(domain: str, rs: RecordSet) -> str:
         lines.append("[DNS] DKIM selectors found:")
         for rec in rs.dkim_found:
             lines.append(f"  • {rec}")
+    elif "DKIM" in rs.failed:
+        lines.append(f"{NOT_CHECKED_LINE} DKIM: some selector lookups failed, and none of the others answered.")
     else:
         lines.append("[!] No DKIM records found for common selectors.")
 

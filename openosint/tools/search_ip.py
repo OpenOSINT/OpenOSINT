@@ -15,8 +15,10 @@ import os
 
 import requests
 
+from openosint import validate
 from openosint.proxy import get_requests_proxies
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
+from openosint.utils import network_reason
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +48,7 @@ def _fetch_ip_data(ip: str, timeout_seconds: int, api_key: str | None = None) ->
             proxies=get_requests_proxies(),
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying ipinfo.io: {exc}") from exc
+        raise OSINTError(f"Network error querying ipinfo.io: {network_reason(exc)}") from exc
 
     if response.status_code == 429:
         raise OSINTError(
@@ -98,12 +100,13 @@ async def run_ip_osint(
     """
     logger.info("Starting IP lookup for: %s", ip)
     try:
+        ip = validate.ip(ip)
         data = await asyncio.to_thread(_fetch_ip_data, ip, timeout_seconds, api_key)
         result = _format_ip_results(data, ip)
         logger.info("IP lookup complete for: %s", ip)
         return result
     except OSINTError as exc:
-        logger.warning("IP lookup failed: %s", exc)
+        logger.info("IP lookup failed: %s", exc)
         return f"Scan error: {exc}"
     except Exception as exc:
         logger.exception("Unexpected error during IP lookup.")

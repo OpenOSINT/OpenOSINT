@@ -10,6 +10,8 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from openosint.tools.exceptions import ToolExecutionError
+
 # ---------------------------------------------------------------------------
 # generate_dorks — pure computation, no external deps
 # ---------------------------------------------------------------------------
@@ -440,8 +442,8 @@ class TestSearchWhoisFormatting:
             org = None
             country = None
 
-        result = _format_whois_results(FakeWhois(), "example.com")
-        assert "example.com" in result
+        with pytest.raises(ToolExecutionError, match="does not show that it is unregistered"):
+            _format_whois_results(FakeWhois(), "example.com")
 
     def test_format_with_registrar(self):
         from openosint.tools.search_whois import _format_whois_results

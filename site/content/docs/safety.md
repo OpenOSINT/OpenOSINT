@@ -21,6 +21,8 @@ Enable active tools only when you mean to:
 | Web UI | Settings, "Enable active tools" (local installs only) |
 | MCP server | `openosint-mcp --allow-active`, or `OPENOSINT_ALLOW_ACTIVE=1` in the client's `env` |
 
+`openosint exposure` follows the same rule: without `--allow-active` it asks in a terminal before it contacts the domain, and in a script it runs only the passive parts.
+
 A publicly reachable or demo web instance can never enable active tools, whatever its settings.
 
 ## Tool-call cap
@@ -45,5 +47,6 @@ What each tool actually sends, generated from the code:
 
 - **Passive is not private.** Every service you query sees your search, and usually your API key or IP address. Treat lookups on Shodan, Have I Been Pwned, VirusTotal, Bright Data and similar services as visible to those providers.
 - **Authorization.** Investigate only targets you are permitted to. Local laws on personal data differ; the legal and operational responsibility is yours. Read the [disclaimer](https://github.com/OpenOSINT/OpenOSINT/blob/main/DISCLAIMER.md).
+- **Failed is not absent.** A check that failed or did not run is shown as "not checked", never as "nothing found". Every answer written by a model ends with a list of the checks that ran, failed or did not run; code writes that list, and removes sentences that claim an absence no check supports. The removal works on patterns, mainly English, so trust the list over the prose.
 - **Verify the output.** Tool results are real; the AI's reading of them is not proof. Check a finding at its source before you act on it.
 - **Stored personal data.** The optional [entity graph](/docs/entity-graph/) keeps data on your disk. You are its controller.

@@ -189,7 +189,7 @@
 <tr>
 <td><code>exposure</code></td>
 <td>"How exposed is this domain?"</td>
-<td><code>openosint exposure DOMAIN</code>: an A to F grade for email authentication, TLS, registration and security headers</td>
+<td><code>openosint exposure DOMAIN</code>: email authentication and registration, then, once you allow contact with the domain, TLS, security headers and an A to F grade</td>
 </tr>
 </tbody>
 </table></div>
@@ -204,7 +204,7 @@
 <li><strong>Summaries are leads, not proof.</strong> The agent reports what a tool returned, and shows errors and empty results as such.</li>
 <li><strong>A missing key is named, not skipped.</strong> The agent tells you which variable to set. See <a href="/docs/configuration/">Configuration</a>.</li>
 </ol>
-<p>One thing still contacts the target: the <code>exposure</code> TLS and header checks make a connection on port 443. For zero contact, ask for <code>exposure DOMAIN --checks email,registration</code> (DNS and registry only, not graded). More in <a href="/docs/safety/">Safety</a>.</p>
+<p>The <code>exposure</code> TLS and header checks connect to the domain on port 443. The skill runs only the passive checks (DNS and registry) first, and the others after you say yes; the grade needs both.</p>
 <h2 id="troubleshooting">Troubleshooting</h2>
 <h3 id="uvx-is-not-found"><code>uvx</code> is not found</h3>
 <p>Install uv (<code>curl -LsSf https://astral.sh/uv/install.sh | sh</code> on macOS and Linux), then open a new terminal so it is on your <code>PATH</code>. Desktop apps often start with a minimal <code>PATH</code>: for the plugin's MCP server, or any MCP client, use the absolute path from <code>which uvx</code> (macOS, Linux) or <code>where uvx</code> (Windows) as the command.</p>

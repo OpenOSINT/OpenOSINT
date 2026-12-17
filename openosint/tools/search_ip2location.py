@@ -22,6 +22,7 @@ import requests
 from openosint.settings_catalog import missing_keys_message
 from openosint.proxy import get_requests_proxies
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
+from openosint.utils import network_reason
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +51,7 @@ def _fetch_ip2location_data(ip: str, api_key: str, timeout: int) -> dict:
             proxies=get_requests_proxies(),
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying IP2Location: {exc}") from exc
+        raise OSINTError(f"Network error querying IP2Location: {network_reason(exc)}") from exc
 
     if response.status_code == 400:
         raise OSINTError("IP2Location: invalid request or API key.")
@@ -172,7 +173,7 @@ async def run_ip2location_osint(
         logger.info("IP2Location lookup complete for: %s", ip)
         return result
     except OSINTError as exc:
-        logger.warning("IP2Location lookup failed: %s", exc)
+        logger.info("IP2Location lookup failed: %s", exc)
         return f"Scan error: {exc}"
     except Exception as exc:
         logger.exception("Unexpected error during IP2Location lookup.")

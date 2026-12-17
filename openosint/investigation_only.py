@@ -1,19 +1,22 @@
-"""``OPENOSINT_INVESTIGATION_ONLY=1``: no contact, and no link, that is not part of an investigation.
+"""``OPENOSINT_INVESTIGATION_ONLY=1``: no contact that is not part of an investigation, and no tracked links.
 
 Off by default. Set it in the environment or in ``config.env``. When on:
 
-* the Board invite, referral tracking, sponsor lines and the GitHub star line are not shown;
+* sponsor names stay, and every sponsor, Bright Data and key-page link goes straight to the site, without
+  campaign or referral parameters and without a click-counting redirect;
+* the "Star on GitHub" prompt and the note about the hosted Investigator Board are not shown;
 * the Globe view draws without its satellite background (no request to EOX);
-* ``search_email`` and ``search_username`` run holehe and sherlock without their update checks, and
-  sherlock uses the site list it was installed with. If that is not possible, they refuse to run.
+* ``search_email`` and ``search_username`` run holehe and sherlock without their update checks. If that is
+  not possible, they refuse to run.
 
-phoneinfoga is not covered: what it sends has never been verified (see tool_policy).
+It does not change which tools are on, and phoneinfoga is not covered: what it sends has never been verified.
 """
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from openosint.tools.exceptions import ToolExecutionError
 from openosint.utils import find_binary
@@ -37,6 +40,13 @@ NO_UPDATE_CHECK = {
 
 def is_on() -> bool:
     return os.environ.get(ENV, "").strip().lower() in _TRUTHY
+
+
+def plain_url(url: str) -> str:
+    """The same page without campaign parameters. Every tracked link in this project uses utm_* or sid*."""
+    parts = urlsplit(url)
+    kept = [(k, v) for k, v in parse_qsl(parts.query) if not k.startswith(("utm_", "sid"))]
+    return urlunsplit(parts._replace(query=urlencode(kept)))
 
 
 def _interpreter(script: str) -> str | None:

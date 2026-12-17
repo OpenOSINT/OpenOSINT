@@ -9,14 +9,33 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed: behaviour you may need to act on
+- **`openosint exposure` no longer contacts the domain by default.** The TLS and HTTP-header checks, the DKIM selector probes and queries to the domain's own name servers run only with `--allow-active` (accepted before or after the command, or `OPENOSINT_ALLOW_ACTIVE=1`). In an interactive terminal the command asks first, "This will contact <domain> directly. Continue? [y/N]", and the default is no. In a script, a pipe or without a terminal it does not ask: it runs the passive parts and says how to enable the rest. The grade appears only when the active checks ran. **Scripts that read the grade must add `--allow-active`.** The Python function `run_exposure()` is unchanged; `passive=True` is new.
+- **Exit codes.** A direct lookup that did not complete (network failure, timeout, missing key, refused input) now exits with 1 instead of 0. "Nothing found" is a completed lookup and still exits with 0.
+- **The AI provider of `multi` and of the MCP tool `investigate_multi`.** They always used Anthropic, also with `--provider ollama` or `openai`, and sent the target there even without a key. They now use `--provider`, then the new `OPENOSINT_PROVIDER`, then the only provider that is configured. With none, or with several and no choice, they stop and send nothing. **MCP setups with more than one provider must set `OPENOSINT_PROVIDER`.**
+
+### Fixed
+- A check that failed or did not run is no longer reported as "nothing found", in any tool, report, JSON or MCP result. Corrected: DNS (a failed lookup was reported as "No SPF record… anyone can spoof"), sherlock and holehe (sites that failed or blocked the request, and runs that failed), sublist3r (empty output), psbdmp, WHOIS, GitHub commit e-mails, Censys (any error text with "not found"), failed search queries and empty steps in playbook reports, lookalike counts in the exposure report, and empty answers in `multi`.
+- "Not registered" (RDAP, WHOIS) and "no record" (VirusTotal) are answers, no longer errors.
+- Answers written by a model end with a list, written by code, of the checks that found something, found nothing, failed or did not run. Sentences that claim an absence for a check that did not complete are removed (patterns, mainly English). Applies to the REPL, `multi`, MCP and the web chat.
+- Usernames, e-mail addresses, domains, IP addresses and phone numbers are checked before any program or request starts. `multi` no longer treats the path of a missing file as a target.
+- sherlock uses the site list installed with it, without the sites its maintainers list as false positives. No list is downloaded at run time (2.41.0 downloaded it from `data.sherlockproject.xyz`).
+- The Enter key sends the message in the web chat.
+- A model that is not installed in Ollama gives a clear message instead of a traceback. Network errors are described in plain words.
+- `/docs/` of the local server: pages are styled and their links work; the Docker image includes them, without the videos; a `pip` install says that they are not included.
+- Install guide: the `docker compose run` command works. CI runs the commands of the guide.
+
 ### Added
-- `OPENOSINT_INVESTIGATION_ONLY=1`, in the environment or in `config.env`, switches off every contact and link that is not part of an investigation: the Investigator Board note, referral and campaign parameters, sponsor lines, the GitHub star line, the Globe view's satellite background, and the update checks of holehe and sherlock (sherlock then uses its installed site list). Where an update check cannot be skipped, the search refuses to run. Off by default.
-- `docs/self-hosting-for-public-bodies.md`: every host OpenOSINT can contact, where data is stored, and the limits.
-- `publiccode.yml` (standard 0.8.0), in English and Italian.
+- `OPENOSINT_INVESTIGATION_ONLY=1`, in the environment or in `config.env`: no update checks by holehe and sherlock, no satellite background in the Globe view, no Investigator Board note and no "Star on GitHub" prompt; sponsor names stay, with links that carry no campaign or referral parameters. Where an update check cannot be skipped, the search refuses to run. Off by default.
+- `OPENOSINT_PROVIDER` and `OLLAMA_MODEL`; `--ollama-host` now defaults to `OLLAMA_HOST`.
+- `outcome` in JSON results: `found`, `not_found` or `not_checked`. MCP results of a check that did not complete have `isError: true`.
+- `docs/self-hosting-for-public-bodies.md`: the hosts we know of, what was verified and what was not, where data is stored, and the limits.
+- `publiccode.yml` (standard 0.7.0), in English and Italian.
+- The Docker image includes the Ollama and OpenAI clients.
 
 ### Changed
-- The website's analytics script loads on openosint.tech only. Pages served from a clone or a Docker install at `/docs/` no longer load it.
-- The law-enforcement and defence pages, and their PDF briefs, list the update checks holehe and sherlock make when active tools are on.
+- The website's analytics script loads on openosint.tech only. Pages served locally at `/docs/` do not load it.
+- The law-enforcement and defence pages, and their PDF briefs, say what was verified, on which version and date, and what was not, phoneinfoga included.
 
 ## [2.41.0] — 2026-12-14
 

@@ -17,7 +17,10 @@ import os
 
 import aiohttp
 
+from openosint.outcome import NOT_CHECKED_LINE
 from openosint.proxy import get_aiohttp_connector, get_aiohttp_proxy
+from openosint.tools.exceptions import OSINTError, ToolExecutionError
+from openosint.utils import network_reason
 
 logger = logging.getLogger(__name__)
 
@@ -68,8 +71,10 @@ async def _discover_emails(
     session: aiohttp.ClientSession,
     login: str,
     repos: list[dict],
-) -> set[str]:
+) -> tuple[set[str], int]:
+    """(addresses found, repositories whose commits could not be read)."""
     emails: set[str] = set()
+    failed = 0
     for repo in repos[:_COMMIT_REPOS_SAMPLE]:
         try:
             commits = await _get(
@@ -84,9 +89,10 @@ async def _discover_emails(
                 email = author.get("email", "")
                 if email and not email.endswith("noreply.github.com"):
                     emails.add(email)
-        except Exception:
-            pass
-    return emails
+        except Exception as exc:
+            logger.warning("GitHub commits of %s/%s could not be read: %s", login, repo.get("name"), exc)
+            failed += 1
+    return emails, failed
 
 
 async def _search_users(session: aiohttp.ClientSession, query: str) -> list[dict]:
@@ -96,11 +102,11 @@ async def _search_users(session: aiohttp.ClientSession, query: str) -> list[dict
         params={"q": query, "per_page": 5},
     )
     if not isinstance(data, dict):
-        return []
+        raise ToolExecutionError("GitHub sent an answer in an unknown format.")
     return data.get("items", [])
 
 
-def _format_profile(user: dict, repos: list[dict], emails: set[str]) -> str:
+def _format_profile(user: dict, repos: list[dict], emails: set[str], failed_repos: int = 0) -> str:
     lines = [
         f"[GitHub] Login: {user.get('login', '')}",
         f"[GitHub] Name: {user.get('name') or 'N/A'}",
@@ -116,6 +122,11 @@ def _format_profile(user: dict, repos: list[dict], emails: set[str]) -> str:
     ]
     if emails:
         lines.append(f"[GitHub] Emails found in commits: {', '.join(sorted(emails))}")
+    if failed_repos:
+        lines.append(
+            f"{NOT_CHECKED_LINE} commit e-mails: {failed_repos} of {min(len(repos), _COMMIT_REPOS_SAMPLE)} "
+            "repositories could not be read."
+        )
     if repos:
         lines.append(f"\n[GitHub] Recent repositories (up to {_MAX_REPOS}):")
         for repo in repos:
@@ -145,8 +156,8 @@ async def run_github_osint(query: str, timeout_seconds: int = _DEFAULT_TIMEOUT, 
             user = await _fetch_user(session, query)
             if user:
                 repos = await _fetch_repos(session, query)
-                emails = await _discover_emails(session, query, repos)
-                return _format_profile(user, repos, emails)
+                emails, failed_repos = await _discover_emails(session, query, repos)
+                return _format_profile(user, repos, emails, failed_repos)
 
             users = await _search_users(session, query)
             if not users:
@@ -168,7 +179,9 @@ async def run_github_osint(query: str, timeout_seconds: int = _DEFAULT_TIMEOUT, 
             return "Scan error: Invalid GITHUB_TOKEN."
         return f"Scan error: GitHub API error HTTP {exc.status}."
     except aiohttp.ClientError as exc:
-        return f"Scan error: Network error querying GitHub: {exc}"
+        return f"Scan error: Network error querying GitHub: {network_reason(exc)}"
+    except OSINTError as exc:
+        return f"Scan error: {exc}"
     except Exception as exc:
         logger.exception("Unexpected error during GitHub lookup.")
         return f"Internal error: {exc}"

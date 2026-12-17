@@ -17,6 +17,7 @@ import re
 import aiohttp
 
 from openosint.settings_catalog import missing_keys_message
+from openosint.utils import network_reason
 from openosint.proxy import get_aiohttp_connector, get_aiohttp_proxy
 
 logger = logging.getLogger(__name__)
@@ -98,7 +99,7 @@ async def run_abuseipdb_osint(ip: str, timeout_seconds: int = _DEFAULT_TIMEOUT, 
     except asyncio.TimeoutError:
         return f"Scan error: AbuseIPDB request timed out after {timeout_seconds}s."
     except aiohttp.ClientError as exc:
-        return f"Scan error: Network error querying AbuseIPDB: {exc}"
+        return f"Scan error: Network error querying AbuseIPDB: {network_reason(exc)}"
     except ValueError as exc:
         return f"Scan error: {exc}"
     except Exception as exc:

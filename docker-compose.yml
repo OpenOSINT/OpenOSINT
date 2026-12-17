@@ -16,6 +16,11 @@ services:
       # Lets the browser save API keys (the browser reaches the container over the Docker
       # bridge, not loopback). Unset = saving from the UI is off; set it in .env or inline.
       OPENOSINT_SETUP_TOKEN: "${OPENOSINT_SETUP_TOKEN:-}"
+    # Lets the container reach a model server on this computer: set
+    # OLLAMA_HOST=http://host.docker.internal:11434 in .env (on Linux, Ollama must also listen on
+    # the Docker bridge, not only on 127.0.0.1).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     # .env is optional: the web UI starts with no keys configured.
     env_file:
       - path: .env

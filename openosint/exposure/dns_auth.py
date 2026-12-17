@@ -39,11 +39,12 @@ class DnsConfig:
     """Per-run DNS settings, created once in run_exposure and passed down; nothing is process-wide."""
 
     resolver_ip: str | None = None  # recursive path only; None = the system resolver
+    passive: bool = False  # never ask the domain's own name servers, and no DKIM selector probes
 
     @classmethod
-    def of(cls, resolver_ip: str | None) -> DnsConfig:
+    def of(cls, resolver_ip: str | None, passive: bool = False) -> DnsConfig:
         """ValueError for a non-IP."""
-        return cls(parse_ip(resolver_ip) if resolver_ip else None)
+        return cls(parse_ip(resolver_ip) if resolver_ip else None, passive)
 
 
 def recursive_resolver(timeout: float, dns_config: DnsConfig = DnsConfig()) -> dns.resolver.Resolver:  # noqa: B008 - frozen
@@ -97,7 +98,8 @@ def _extract(response: dns.message.Message, name: str, rdtype: int):
 class AuthZone:
     """Resolves names for one registrable domain; thread-safe. Records where each lookup was answered."""
 
-    def __init__(self, zone: str, recursive: Recursive) -> None:
+    def __init__(self, zone: str, recursive: Recursive, passive: bool = False) -> None:
+        self._passive = passive
         self.zone = zone.rstrip(".").lower()
         self._recursive = recursive
         self._lock = threading.Lock()
@@ -139,7 +141,7 @@ class AuthZone:
 
     def resolve(self, name: str, rtype: str, timeout: float):
         """Answers like dns.resolver (NXDOMAIN / NoAnswer raised); `timeout` only applies to the recursive path."""
-        if not in_zone(name, self.zone):
+        if self._passive or not in_zone(name, self.zone):
             return self._recursive(name, rtype, timeout)
         for ip in () if self._down else self._nameserver_ips():
             try:

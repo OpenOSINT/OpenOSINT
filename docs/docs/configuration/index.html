@@ -296,6 +296,16 @@
 <td><code>1</code> enables active tools. Same as <code>--allow-active</code>.</td>
 </tr>
 <tr>
+<td><code>OPENOSINT_PROVIDER</code></td>
+<td>unset</td>
+<td><code>anthropic</code>, <code>ollama</code> or <code>openai</code>: the AI provider for the REPL, <code>multi</code> and the MCP tool <code>investigate_multi</code>. <code>--provider</code> overrides it. In releases after 2.41.0.</td>
+</tr>
+<tr>
+<td><code>OLLAMA_HOST</code>, <code>OLLAMA_MODEL</code></td>
+<td><code>http://localhost:11434</code>, <code>llama3.2</code></td>
+<td>The Ollama server and model.</td>
+</tr>
+<tr>
 <td><code>OPENOSINT_MAX_TOOL_CALLS</code></td>
 <td>15</td>
 <td>Maximum calls per user request.</td>
@@ -373,7 +383,7 @@
 <tr>
 <td><code>OPENOSINT_INVESTIGATION_ONLY</code></td>
 <td>off</td>
-<td><code>1</code> switches off every contact and link that is not part of an investigation: the Investigator Board note, referral and campaign parameters, sponsor lines, the Globe view's satellite background, and the update checks of holehe and sherlock (sherlock then uses the site list it was installed with). If an update check cannot be skipped, that search refuses to run. It does not cover phoneinfoga, whose traffic has not been verified. Set it in the environment or in <code>config.env</code>. In releases after 2.41.0.</td>
+<td><code>1</code> switches off the Globe view's satellite background, the update checks of holehe and sherlock, the Investigator Board note and the "Star on GitHub" prompt. Sponsor names stay, and their links go straight to the site without campaign or referral parameters. If an update check cannot be skipped, that search refuses to run. It does not change which tools are on, and does not cover phoneinfoga, whose traffic has not been verified. Set it in the environment or in <code>config.env</code>. In releases after 2.41.0. Details: <a href="https://github.com/OpenOSINT/OpenOSINT/blob/main/docs/self-hosting-for-public-bodies.md">Self-hosting for public bodies</a>.</td>
 </tr>
 </tbody>
 </table></div>

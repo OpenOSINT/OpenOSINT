@@ -31,8 +31,8 @@ Needs [`uv`](https://docs.astral.sh/uv/). No API keys for these commands.
 # Local web app with chat, graph and globe
 uvx openosint web
 
-# Or one direct check, no AI involved
-uvx openosint exposure example.com
+# Or one direct check, no AI involved. --allow-active lets it contact the domain (TLS, headers)
+uvx openosint --allow-active exposure example.com
 ```
 
 ```text
@@ -51,7 +51,7 @@ Real output, trimmed and re-wrapped. More commands: [CLI reference](https://open
 
 The same engine powers the OpenOSINT Investigator Board, a hosted case board for investigators: company lookups with sources, confirmed connections and a signed PDF report. See a sample case rebuilt from public records: [Azerbaijani Laundromat](https://app.openosint.tech/cases/azerbaijani-laundromat?utm_source=github&utm_medium=readme). For a one-off check on a company, website or email sender, use [Quick check](https://app.openosint.tech/check?utm_source=github&utm_medium=readme) in the browser; the first check is free, no account needed.
 
-After a successful investigation, OpenOSINT shows one short note about the Investigator Board, once per session (in the web UI until you dismiss it). Nothing is sent anywhere unless you click the link. `OPENOSINT_NO_BOARD_INVITE=1`, in the environment or in `config.env`, turns it off; it is off already with Ollama, and with an OpenAI-compatible endpoint unless that endpoint is a well-known hosted API such as api.openai.com. `OPENOSINT_INVESTIGATION_ONLY=1` switches off every contact and link that is not part of an investigation: see [Self-hosting for public bodies](docs/self-hosting-for-public-bodies.md).
+After a successful investigation, OpenOSINT shows one short note about the Investigator Board, once per session (in the web UI until you dismiss it). Nothing is sent anywhere unless you click the link. `OPENOSINT_NO_BOARD_INVITE=1`, in the environment or in `config.env`, turns it off; it is off already with Ollama, and with an OpenAI-compatible endpoint unless that endpoint is a well-known hosted API such as api.openai.com. `OPENOSINT_INVESTIGATION_ONLY=1` switches off this note, tracking parameters in links, and the contacts we know of that are not part of an investigation: see [Self-hosting for public bodies](docs/self-hosting-for-public-bodies.md).
 
 ## Guides
 
@@ -133,7 +133,7 @@ A FollowTheMoney graph with statement-level provenance and a review queue for `s
 
 ### External exposure report (beta)
 
-`openosint exposure example.com` grades email authentication, TLS, registration and security headers A to F. [Docs](https://openosint.tech/docs/exposure/)
+`openosint --allow-active exposure example.com` grades email authentication, TLS, registration and security headers A to F. Without `--allow-active` it asks before it contacts the domain; in a script it runs only the passive checks, without a grade. [Docs](https://openosint.tech/docs/exposure/)
 
 ### Installation
 

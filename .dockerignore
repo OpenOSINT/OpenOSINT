@@ -12,7 +12,10 @@ __pycache__
 .coverage
 coverage.json
 reports
-docs
+# The pages are served at /docs/; the videos and animations (56 MB) stay out.
+docs/**/*.mp4
+docs/**/*.webm
+docs/**/*.gif
 marketing
 media
 demo

@@ -28,8 +28,14 @@ from openosint.settings_catalog import missing_keys_message
 from openosint.proxy import get_requests_proxies
 from openosint.tool_policy import disabled_result, is_tool_enabled
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
+from openosint.utils import network_reason
 
 logger = logging.getLogger(__name__)
+
+
+class NotInDatabase(OSINTError):
+    """VirusTotal answered that it has no record of the target."""
+
 
 _BASE_URL = "https://www.virustotal.com/api/v3"
 _DEFAULT_TIMEOUT = 30
@@ -72,7 +78,7 @@ def _validate_response(response: requests.Response) -> None:
     if response.status_code == 429:
         raise OSINTError("VirusTotal rate limit reached. Try again in 60s.")
     if response.status_code == 404:
-        raise OSINTError("Target not found in VirusTotal database.")
+        raise NotInDatabase("No VirusTotal record exists for this target.")
     if response.status_code not in (200, 201):
         raise ToolExecutionError(f"VirusTotal returned HTTP {response.status_code}.")
 
@@ -185,7 +191,7 @@ def _lookup_ip(api_key: str, ip: str, timeout: int) -> str:
             proxies=get_requests_proxies(),
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying VirusTotal: {exc}") from exc
+        raise OSINTError(f"Network error querying VirusTotal: {network_reason(exc)}") from exc
     _validate_response(response)
     return _format_ip(response.json())
 
@@ -199,7 +205,7 @@ def _lookup_domain(api_key: str, domain: str, timeout: int) -> str:
             proxies=get_requests_proxies(),
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying VirusTotal: {exc}") from exc
+        raise OSINTError(f"Network error querying VirusTotal: {network_reason(exc)}") from exc
     _validate_response(response)
     return _format_domain(response.json())
 
@@ -255,7 +261,7 @@ def _lookup_hash(api_key: str, file_hash: str, timeout: int) -> str:
             proxies=get_requests_proxies(),
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying VirusTotal: {exc}") from exc
+        raise OSINTError(f"Network error querying VirusTotal: {network_reason(exc)}") from exc
     _validate_response(response)
     return _format_hash(response.json())
 
@@ -304,8 +310,10 @@ async def run_virustotal_osint(target: str, timeout_seconds: int = _DEFAULT_TIME
             result = await asyncio.to_thread(_lookup_hash, resolved_key, target, timeout_seconds)
         logger.info("VirusTotal lookup complete for: %s", target)
         return result
+    except NotInDatabase as exc:
+        return str(exc)
     except OSINTError as exc:
-        logger.warning("VirusTotal lookup failed: %s", exc)
+        logger.info("VirusTotal lookup failed: %s", exc)
         return f"Scan error: {exc}"
     except Exception as exc:
         logger.exception("Unexpected error during VirusTotal lookup.")

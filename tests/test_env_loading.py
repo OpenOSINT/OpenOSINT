@@ -226,7 +226,7 @@ class TestJsonStdoutStaysClean:
             timeout=30,
         )
 
-        assert result.returncode == 0, result.stderr
+        assert result.returncode == 1, result.stderr  # no key: the lookup did not run
         payload = json.loads(result.stdout)  # raises if anything but JSON is on stdout
         assert payload["tool"] == "search_dorks_live"
         assert "BRIGHTDATA_API_KEY" in "\n".join(payload["results"])

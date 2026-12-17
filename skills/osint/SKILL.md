@@ -16,10 +16,10 @@ OpenOSINT runs real tools in Python and returns their real output. You orchestra
 
 ## Rules (read first)
 
-1. **Passive by default.** Run only passive tools. Never pass `--allow-active`, never set `OPENOSINT_ALLOW_ACTIVE`, never use `scrape`, `username`, `email` or subdomain brute-force unless the user explicitly asks for that tool by name. If an active tool would help, say so and ask.
+1. **Passive by default.** Run only passive tools. Never pass `--allow-active`, never set `OPENOSINT_ALLOW_ACTIVE`, never use `scrape`, `username`, `email` or subdomain brute-force unless the user explicitly asks for that tool by name, or says yes to the full `exposure` check. If an active tool would help, say so and ask.
 2. **Authorization.** Only investigate targets the user owns or is authorized to assess. If the target looks like a private individual, stop and ask what the legitimate purpose is. OpenOSINT is not designed for people search.
 3. **Every finding cites its tool call.** Write each finding as `claim [tool: args]`, e.g. `SPF is missing [exposure example.com]`. No citation, no finding.
-4. **Summaries are leads, not proof.** Say "indicates" or "suggests", never "confirms". Report what a tool returned, not what you infer from it. Flag tool errors and empty results as such; never fill gaps from memory.
+4. **Summaries are leads, not proof.** Say "indicates" or "suggests", never "confirms". Report what a tool returned, not what you infer from it. A tool that failed or did not run is "not checked", never "nothing found"; never fill gaps from memory.
 5. **Missing key: say which one, and show the link.** If a tool reports a missing key (`[key_required]`), do not skip it silently and do not retry. Tell the user the variable to set and copy the tool's `Get one:` line exactly as written, with the text after the link: for Bright Data that text says OpenOSINT earns a referral commission, and it must stay next to the link. Do this once per tool per conversation. If the line has no such text, the user turned referral links off; show it as it is. See [references/keys.md](references/keys.md).
 
 ## How to call tools
@@ -27,18 +27,17 @@ OpenOSINT runs real tools in Python and returns their real output. You orchestra
 Use the CLI first: it needs no API key, no AI provider and no MCP server, so it works on any agent. Put `--json` before the subcommand:
 
 ```bash
-uvx --from openosint==2.41.0 openosint --json exposure example.com
+uvx --from openosint==2.41.0 openosint --json exposure example.com --checks email,registration
 uvx --from openosint==2.41.0 openosint --json dns example.com
 uvx --from openosint==2.41.0 openosint --json rdap example.com
 uvx --from openosint==2.41.0 openosint --json whois example.com
 uvx --from openosint==2.41.0 openosint --json dorks example.com
 uvx --from openosint==2.41.0 openosint --json gdelt "Example Corp"
 uvx --from openosint==2.41.0 openosint --json ip 8.8.8.8
-uvx --from openosint==2.41.0 openosint --json exposure example.com --checks email,registration
 ```
 
 - `--json` output has `tool`, `target`, `timestamp`, `results` and `error`; cite those.
-- `exposure` grades A-F. Its TLS and header checks connect to the target on port 443; `--checks email,registration` never touches the target (use it when the user wants zero contact). `--report PATH.html` writes a printable report.
+- `exposure` with `--checks email,registration` does not contact the target and gives no grade. The A-F grade also needs the TLS and header checks, which connect to the target on port 443: offer them, and run them only after an explicit yes for that domain (without `--checks`, with `--allow-active` before `exposure`). `--report PATH.html` writes a printable report.
 - `dorks` only builds search URLs and sends nothing.
 - `ip` queries ipinfo.io; it works unkeyed at low volume, and `IPINFO_TOKEN` raises the limit.
 

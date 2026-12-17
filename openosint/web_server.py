@@ -51,7 +51,11 @@ from sse_starlette.sse import EventSourceResponse
 from openosint.agent import default_anthropic_model
 from openosint import board_invite, investigation_only
 from openosint.brightdata import LINK_PLACEHOLDER, resolve, set_surface
+from openosint.checks_report import Check, ClaimFilter, checks_from_text, needs_section, target_of
+from openosint.checks_report import section as checks_section
 from openosint.env import load_env_or_exit
+from openosint.local_docs import LocalDocs
+from openosint.local_docs import not_included as docs_not_included
 from openosint.tools.generate_dorks import run_dork_osint
 from openosint.tool_policy import (
     ENV_ALLOW_ACTIVE,
@@ -1230,6 +1234,43 @@ async def _with_key_prompts(events: AsyncIterator[dict]) -> AsyncIterator[dict]:
             }
 
 
+async def _with_checks(events: AsyncIterator[dict], history: list[dict]) -> AsyncIterator[dict]:
+    """Remove absence claims that no check supports from the streamed text, and end with the list of checks.
+
+    Text passes on line by line, so a sentence is complete when it is judged. Earlier answers come back
+    from the browser as text; the checks they list still count.
+    """
+    checks = [c for m in history if m.get("role") == "assistant" for c in checks_from_text(str(m.get("content", "")))]
+    claims = ClaimFilter(checks)
+    pending = written = ""  # what the running tool was asked; the model's text so far
+    ran_now = failed = False
+    async for event in events:
+        kind = event.get("type")
+        if kind == "text":
+            written += event.get("content") or ""
+            text = claims.feed(event.get("content") or "")
+            if text:
+                yield {**event, "content": text}
+            continue
+        if kind == "tool_start":
+            pending = str(event.get("input", ""))
+            text = claims.flush()
+            if text:
+                yield {"type": "text", "content": text}
+        elif kind == "tool_result":
+            checks.append(Check(event.get("tool", ""), target_of(pending), event.get("output") or ""))
+            ran_now = True
+        elif kind == "error":
+            failed = True
+        elif kind == "done":
+            text = claims.finish()
+            if needs_section(written, checks if ran_now else [], claims) and not failed:
+                text += f"\n\n{checks_section(checks)}"
+            if text:
+                yield {"type": "text", "content": text}
+        yield event
+
+
 async def _stream_claude(messages: list[dict]) -> AsyncIterator[dict]:
     """Yield SSE event dicts while running an agentic Claude loop with tool_use."""
     try:
@@ -1807,6 +1848,8 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             "ollama_reachable": ollama_reachable,
             # The Board invite card (null when OPENOSINT_NO_BOARD_INVITE is set); the page shows it.
             "board_invite": board_invite.web_config(),
+            # The page hides its "Star on GitHub" prompt when OPENOSINT_INVESTIGATION_ONLY is on.
+            "investigation_only": investigation_only.is_on(),
         }
 
     # ------------------------------------------------------------------
@@ -1922,8 +1965,6 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
 
     @app.get("/api/sponsors")
     async def list_sponsors():
-        if investigation_only.is_on():
-            return {"status": "ok", "sponsors": []}
         from openosint.sponsors import SponsorsFileMissing, SponsorsValidationError, load_sponsors
 
         try:
@@ -2327,7 +2368,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             else:
                 gen = _stream_claude(messages)
 
-            async for event in _with_key_prompts(gen):
+            async for event in _with_key_prompts(_with_checks(gen, messages)):
                 yield f"data: {json.dumps(event)}\n\n"
 
         return StreamingResponse(
@@ -2645,7 +2686,10 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
 
     docs_path = _ROOT / "docs"
     if docs_path.exists():
-        app.mount("/docs", StaticFiles(directory=str(docs_path), html=True), name="docs")
+        app.mount("/docs", LocalDocs(directory=str(docs_path), html=True), name="docs")
+    else:
+        app.add_api_route("/docs", docs_not_included, include_in_schema=False)
+        app.add_api_route("/docs/{path:path}", docs_not_included, include_in_schema=False)
 
     web_static = _WEB_DIR / "static"
     if web_static.exists():
@@ -2746,7 +2790,7 @@ def _print_banner(host: str, port: int) -> None:
     lines = [
         f"[*] OpenOSINT {_VERSION} web server",
         f"[*] App  → http://{display}:{port}/",
-        f"[*] Docs → http://{display}:{port}/docs/",
+        *([f"[*] Docs → http://{display}:{port}/docs/"] if (_ROOT / "docs").exists() else []),
         f"[*] Data → {home_dir()}",
     ]
     if not (

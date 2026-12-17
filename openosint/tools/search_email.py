@@ -9,23 +9,27 @@ target email address. Returns a formatted string; never raises on failure.
 from __future__ import annotations
 
 import logging
+import re
 
-from openosint import investigation_only
+from openosint import investigation_only, validate
+from openosint.outcome import NOT_CHECKED_LINE
 from openosint.proxy import get_subprocess_env
 from openosint.tool_policy import requires_active
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
-from openosint.utils import attribution_line, run_subprocess, strip_promotions
+from openosint.utils import attribution_line, run_subprocess
 
 logger = logging.getLogger(__name__)
 
 _BINARY = "holehe"
 _DEFAULT_TIMEOUT = 120
+_SITE_LINE_RE = re.compile(r"^\[([+x-])\] (\S+\.\S+.*)$", re.MULTILINE)
+_ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 _INSTALL_HINT = "Install it with: uv tool install holehe (or: pip install holehe)"
 
 
 async def _run_holehe(email: str, timeout_seconds: int) -> str:
     """Execute holehe against email and return raw stdout."""
-    binary, args = investigation_only.command(_BINARY, [email, "--only-used"])
+    binary, args = investigation_only.command(_BINARY, [email, "--no-color", "--no-clear"])
     result = await run_subprocess(
         binary=binary,
         args=args,
@@ -40,11 +44,20 @@ async def _run_holehe(email: str, timeout_seconds: int) -> str:
 
 def _format_email_results(raw: str, email: str) -> str:
     """Return a structured string suitable for CLI display and LLM consumption."""
-    raw = strip_promotions(raw)
-    credit = attribution_line("holehe")
-    if not raw:
-        return f"No registered services found for {email}.\n\n{credit}"
-    return f"OSINT results for '{email}':\n\n{raw}\n\n{credit}"
+    sites = _SITE_LINE_RE.findall(_ANSI_RE.sub("", raw))
+    used = [f"[+] {site}" for mark, site in sites if mark == "+"]
+    unused = sum(mark == "-" for mark, _ in sites)
+    refused = sum(mark == "x" for mark, _ in sites)  # holehe marks rate limits and errors alike
+    if not used and not unused:
+        raise ToolExecutionError(f"no site gave an answer, so nothing is known about {email}.")
+    lines = (
+        [f"OSINT results for '{email}':", "", *used]
+        if used
+        else [f"No registered services found for {email} on the {unused} sites that answered."]
+    )
+    if refused:
+        lines += ["", f"{NOT_CHECKED_LINE} {refused} of {len(sites)} sites failed or limited the request."]
+    return "\n".join([*lines, "", attribution_line("holehe")])
 
 
 @requires_active("search_email")
@@ -72,12 +85,13 @@ async def run_email_osint(
     """
     logger.info("Starting email OSINT scan for: %s", email)
     try:
+        email = validate.email(email)
         raw = await _run_holehe(email, timeout_seconds)
         result = _format_email_results(raw, email)
         logger.info("Email scan complete for: %s", email)
         return result
     except OSINTError as exc:
-        logger.warning("Email scan failed: %s", exc)
+        logger.info("Email scan failed: %s", exc)
         return f"Scan error: {exc}"
     except Exception as exc:  # pragma: no cover
         logger.exception("Unexpected error during email scan.")

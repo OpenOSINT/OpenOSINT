@@ -210,7 +210,7 @@ class TestToolTimeouts:
             raise requests.ReadTimeout("read timed out")
 
         monkeypatch.setattr(tool.requests, "post", boom)
-        with pytest.raises(Exception, match="read timed out") as err:
+        with pytest.raises(Exception, match="no answer in time") as err:
             fetch("https://e.com", SECRET, "z", 5)
         assert STATUS_PAGE_URL in str(err.value)
 

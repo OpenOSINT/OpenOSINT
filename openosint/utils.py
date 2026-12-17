@@ -54,6 +54,19 @@ def attribution_line(tool: str) -> str:
     return f"Results via {tool} ({_UPSTREAM_URLS[tool]})"
 
 
+def network_reason(exc: BaseException) -> str:
+    """Why a request failed, in plain words; the library's own text goes to the debug log."""
+    logger.debug("Request failed: %s", exc)
+    text = f"{type(exc).__name__} {exc}".lower()
+    if "timeout" in text or "timed out" in text:
+        return "no answer in time (timeout)"
+    if "resol" in text or "name or service" in text or "nodename" in text or "getaddrinfo" in text:
+        return "the host name could not be resolved; check the network connection"
+    if "certificate" in text or "ssl" in text:
+        return "the secure connection could not be set up"
+    return "the connection failed"
+
+
 class SubprocessResult(NamedTuple):
     """Result of a completed external subprocess call."""
 

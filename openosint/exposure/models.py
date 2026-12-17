@@ -25,6 +25,7 @@ REASON_CODES = (
     "check_failed",
     "non_public_target",  # --public-only: the host resolves to a non-public address
     "redirect_blocked",  # --public-only: a redirect left https on port 443
+    "dkim_skipped",  # note only: a passive run does not probe DKIM selectors
     "recursive_fallback",  # note only: the zone's own nameservers did not answer
 )
 

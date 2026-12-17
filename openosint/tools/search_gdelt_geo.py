@@ -223,7 +223,8 @@ def _coverage_note(coverage: dict) -> str:
     if coverage["minutes"] < coverage["requested"]:
         note += f" (of the {_duration(coverage['requested'])} requested"
         note += (
-            "; older articles are still loading, search again shortly)"
+            "; older articles are still loading: the web interface and the interactive shell keep loading them, "
+            "a single command starts again each time)"
             if coverage["loading"]
             else ")"
         )
@@ -337,7 +338,7 @@ async def run_gdelt_geo_osint(
     except GkgError as exc:
         # Every failure — network, size caps, bad archive, stale data — becomes
         # one structured, human-readable result the UI can recognise.
-        logger.warning("GDELT geo search failed: %s", exc)
+        logger.info("GDELT geo search failed: %s", exc)
         return service_unavailable_message(str(exc))
     except Exception as exc:
         logger.exception("Unexpected error during GDELT geo search.")

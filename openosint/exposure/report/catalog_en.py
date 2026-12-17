@@ -138,6 +138,7 @@ CATALOG = {
         "rdap_error": "The registration lookup service returned an error.",
         "unexpected_error": "An unexpected error stopped the check.",
         "check_failed": "The check could not be completed.",
+        "dkim_skipped": "DKIM was not checked: this run did not contact the domain.",
         "recursive_fallback": "The domain's own DNS servers did not answer, so some records were read through a public resolver and may be a few hours out of date.",
     },
     "severity": {"critical": "Critical", "high": "High", "medium": "Medium", "low": "Low", "info": "Informational"},

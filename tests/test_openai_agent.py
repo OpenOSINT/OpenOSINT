@@ -209,7 +209,7 @@ class TestOpenAICompatibleAgentToolUseLoop:
                 agent = OpenAICompatibleAgent()
                 result = await agent.run("dorks for example.com")
 
-        assert result.content == "Investigation complete."
+        assert result.content.startswith("Investigation complete.")
         assert len(result.tool_calls) == 1
         assert result.tool_calls[0].name == "generate_dorks"
         assert result.tool_calls[0].result == "dork results here"
@@ -323,7 +323,7 @@ class TestOpenAICompatibleAgentToolUseLoop:
                 result = await agent.run("investigate 8.8.8.8")
 
         assert mock_client.chat.completions.create.call_count == 2
-        assert result.content == "IP belongs to Google."
+        assert result.content.startswith("IP belongs to Google.")
         assert result.error == ""
 
     async def test_tool_arguments_json_string_decoded_to_dict(self):

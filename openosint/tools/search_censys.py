@@ -114,6 +114,18 @@ def _format_domain_result(results: list, domain: str) -> str:
     return "\n".join(lines)
 
 
+def describe_failure(exc: Exception) -> str:
+    """Only the library's own "not found" answer is an absence; its text is never searched for one."""
+    if type(exc).__name__ == "CensysNotFoundException":
+        return "No Censys data found for target."
+    text = str(exc).lower()
+    if "rate" in text or "429" in text:
+        return "Scan error: Censys rate limit reached. Try again later."
+    if "401" in text or "unauthorized" in text or "forbidden" in text:
+        return "Scan error: Censys authentication failed. Check your CENSYS_API_ID and CENSYS_SECRET."
+    return f"Scan error: Censys lookup failed: {exc}"
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -203,15 +215,8 @@ async def run_censys_osint(target: str, timeout_seconds: int = _DEFAULT_TIMEOUT,
     except asyncio.TimeoutError:
         return f"Scan error: Censys request timed out after {timeout_seconds}s."
     except OSINTError as exc:
-        logger.warning("Censys lookup failed: %s", exc)
+        logger.info("Censys lookup failed: %s", exc)
         return f"Scan error: {exc}"
     except Exception as exc:
-        exc_str = str(exc).lower()
-        if "rate" in exc_str or "429" in exc_str:
-            return "Censys rate limit reached. Try again later."
-        if "not found" in exc_str or "404" in exc_str:
-            return "No Censys data found for target."
-        if "401" in exc_str or "unauthorized" in exc_str or "forbidden" in exc_str:
-            return "Censys authentication failed. Check your CENSYS_API_ID and CENSYS_SECRET."
-        logger.exception("Unexpected error during Censys lookup.")
-        return f"Internal error: {exc}"
+        logger.info("Censys lookup failed: %s: %s", type(exc).__name__, exc)
+        return describe_failure(exc)

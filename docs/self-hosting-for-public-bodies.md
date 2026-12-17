@@ -4,26 +4,52 @@ For IT and security staff who need to know what OpenOSINT does on a network befo
 This is the same MIT-licensed software everyone can download. It is a general-purpose research tool
 for public sources, and the project is maintained by one person.
 
-The lists below come from a reading of the source code on 17 December 2026 (version 2.41.0 plus the
-changes described here), and from traces of a few commands. They are not an independent audit. Check them
-against the version you deploy.
+## What was checked, and what was not
+
+| | |
+|---|---|
+| Version | the code after release 2.41.0 that contains this document |
+| Date | 17 December 2026 |
+| How | reading OpenOSINT's own code, and recording the traffic of single commands on Linux (Docker) |
+| Traffic recorded | the tools that need no API key, `exposure`, sherlock 0.16.2, holehe 1.61, sublist3r 1.0, the web interface |
+| **Not verified** | **phoneinfoga** (`search_phone`): its traffic was never recorded |
+| **Not verified** | calls that need an API key: `search_breach`, `search_shodan`, `search_censys`, `search_virustotal`, `search_abuseipdb`, `search_ip2location`, `search_footprint`, `scrape_url`. Their hosts below come from the code or from the source's own library |
+| **Not verified** | traffic on macOS and Windows; nothing was tested on Windows |
+
+This is the project's own check, not an independent audit. The lists name the hosts we know of. Other versions
+of the wrapped programs can contact other hosts. Check the version you deploy.
 
 ## What runs on your machine
 
 - The command line, the interactive shell, the web interface (bound to `127.0.0.1` by default) and the
   MCP server are Python programs that run locally. No account or licence key is needed.
 - Lookups go from your machine straight to each source. Nothing passes through a server of the project.
-- The AI model is your choice: Anthropic's API (the default), any OpenAI-compatible endpoint, or a local
-  model through Ollama. With a remote model, your prompts and the lookup results are sent to that provider.
+- The AI model is your choice: Anthropic's API, any OpenAI-compatible endpoint, or a local model through
+  Ollama. With a remote model, your prompts and the lookup results are sent to that provider. `multi` and the
+  MCP tool `investigate_multi` use the same choice (`--provider` or `OPENOSINT_PROVIDER`); with no provider, or
+  with several and no choice, they stop and send nothing. In 2.41.0 and earlier they always used Anthropic.
   Direct commands such as `openosint dns example.com` use no AI model.
-- OpenOSINT's own code has no telemetry, analytics, error reporting or update check.
+- We found no telemetry, analytics, error reporting or update check in OpenOSINT's own code or traffic.
 
 Install and first run: [openosint.tech/docs/install](https://openosint.tech/docs/install/).
+
+### With a local model
+
+```bash
+pip install "openosint[ollama]"
+ollama pull llama3.2
+OPENOSINT_PROVIDER=ollama openosint
+```
+
+With Docker, put `OLLAMA_HOST=http://host.docker.internal:11434` in `.env`: inside the container, `localhost` is the
+container. On Linux, Ollama must also listen on the Docker bridge address. `pip install "openosint[openai]"` adds
+the client for OpenAI-compatible servers; the Docker image has both.
 
 ## Passive mode
 
 Passive mode is the default. Tools that contact the target, or many sites at once, stay off until someone
 sets `--allow-active`, `OPENOSINT_ALLOW_ACTIVE=1`, or the switch in the web settings.
+`openosint exposure` also asks before it contacts the domain (see below).
 
 Passive is not anonymous: the third-party sources see your IP address and what you ask them.
 
@@ -49,52 +75,71 @@ Only when a person, or the AI model acting on a person's request, runs the tool.
 | `search_gdelt_geo` | `data.gdeltproject.org` | passive |
 | `search_dorks_live`, `search_footprint` | `api.brightdata.com`, which queries Google | passive |
 | `scrape_url` | `api.brightdata.com`, which fetches the target page | active |
-| `search_username` | hundreds of sites, through sherlock | active |
+| `search_username` | hundreds of sites, through sherlock, from the site list installed with it | active |
+| `investigate_multi` | the AI provider you chose, and the hosts of the tools it runs | as the tools |
 | `search_email` | many sites, through holehe | active |
 | `search_domain` | search engines, `crt.sh`, Netcraft, DNSDumpster, VirusTotal, ThreatCrowd and `api.sublist3r.com`, through sublist3r | active |
-| `search_phone` | not verified: phoneinfoga's traffic has not been captured | active |
+| `search_phone` | **not verified**: phoneinfoga's traffic has never been recorded | active |
 
-These commands contact a host because you run them, whatever the mode:
+These commands contact a host because you run them:
 
 | Command | Contacts |
 |---|---|
-| `openosint exposure DOMAIN` | your DNS resolver, the domain's own name servers, RDAP, and the domain's web server on port 443 (TLS certificate and HTTP headers); `--lookalikes` adds DNS lookups of similar names |
+| `openosint exposure DOMAIN` | your DNS resolver, `data.iana.org` and the registry's RDAP server; `--lookalikes` adds DNS lookups of similar names |
+| the same, with `--allow-active` or a yes at the prompt | also the domain's own name servers, and its web server on port 443 (TLS certificate and HTTP headers) |
 | `openosint proxy-test` | `api.ipify.org` |
 | `openosint setup brightdata` | `api.brightdata.com`, after asking |
 
 The AI provider you configure is contacted for each request to the assistant: `api.anthropic.com`, your
-OpenAI-compatible endpoint, or your Ollama host. With none configured, the program looks for Ollama on
-`localhost:11434`.
+OpenAI-compatible endpoint, or your Ollama host. With none configured, the web interface looks for Ollama on
+`localhost:11434`; the command line stops.
+
+Without a terminal, `exposure` does not ask: it runs the passive parts only and says what it skipped. In 2.41.0 and
+earlier it contacted the domain without asking.
 
 ## Contacts that are not part of a search
 
 | What | Host | When |
 |---|---|---|
 | holehe's own update check | `pypi.org`; if a newer version exists it upgrades itself with `pip3 install --upgrade holehe` | each email search (active mode only) |
-| sherlock's own update check and site list | `api.github.com`, `raw.githubusercontent.com` | each username search (active mode only) |
+| sherlock's own update check | `api.github.com` | each username search (active mode only) |
+| sherlock's online site list, **only in OpenOSINT 2.41.0 and earlier** | `data.sherlockproject.xyz`, `raw.githubusercontent.com` | each username search |
 | Satellite background of the Globe view | `tiles.maps.eox.at`, requested by the local server, not through a configured proxy | when someone opens the Globe view |
 | Links to sponsors, to Bright Data, to API key pages, to GitHub and to the hosted Investigator Board | the linked site | only if someone clicks |
 | Installation | PyPI, and for Docker also Docker Hub and the Debian mirrors | when you install or build; `uvx` can check again on later runs |
 
-The public website, openosint.tech, uses Cloudflare Web Analytics. The copy of its pages in the repository,
-which a clone or a Docker install serves at `/docs/`, does not load it (releases after 2.41.0).
+The public website, openosint.tech, uses Cloudflare Web Analytics. A clone and the Docker image serve a copy of its
+pages at `/docs/`, without the videos; that copy does not load the analytics. A `pip` install does not include the pages.
 
-### Switch them off
+### The switch: `OPENOSINT_INVESTIGATION_ONLY=1`
 
-Set `OPENOSINT_INVESTIGATION_ONLY=1` in the environment, or as a line in `~/.openosint/config.env`.
-It is off by default and is available in releases after 2.41.0. When on:
+Set it in the environment, or as a line in `~/.openosint/config.env`. It is off by default and is available in
+releases after 2.41.0.
 
-- holehe and sherlock run without their update checks, and sherlock uses the site list it was installed
-  with. Where that is not possible, for example with the Windows launchers, the search refuses to run;
-- the Globe view draws without its satellite background;
-- the note about the hosted Investigator Board, the sponsor lines and the GitHub line are not shown, and
-  links to key pages carry no referral or campaign parameters.
+| When it is on | |
+|---|---|
+| holehe and sherlock | run without their update checks. Where that is not possible (Windows launchers, or a Python path with spaces), the search refuses to run |
+| Globe view | draws without its satellite background: only the points show, on a plain background |
+| "Star on GitHub" | not shown, in the web interface and in the interactive shell |
+| Note about the hosted Investigator Board | not shown |
+| Sponsor names | stay |
+| Links to sponsors, Bright Data and key pages | go straight to the site, without campaign or referral parameters and without a click-counting redirect |
 
-It does not change passive mode, and it does not cover:
+It does **not**:
 
-- phoneinfoga, whose traffic has not been verified. Leave it uninstalled, or capture its traffic first;
-- installation. Install a pinned version from your own package mirror (`pip install openosint==X.Y.Z`)
+- change which tools are on: active tools still need their own opt-in;
+- cover phoneinfoga, whose traffic has not been verified. Leave it uninstalled, or record its traffic first;
+- block anything on the network, or remove ordinary links to GitHub, to sources and to key pages;
+- cover installation. Install a pinned version from your own package mirror (`pip install openosint==X.Y.Z`)
   instead of using `uvx`.
+
+### How results are worded
+
+A check that failed or did not run is reported as not checked, never as "nothing found". In answers written by an AI
+model, code adds the list of checks that ran, failed or did not run, and removes sentences that claim an absence no
+check supports. That removal uses patterns, mainly English, and can miss a sentence: rely on the list.
+
+Reports from the self-hosted tool do not keep a source URL and a time for each fact.
 
 A firewall rule that allows only the hosts you need is still the stronger control.
 

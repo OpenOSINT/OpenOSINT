@@ -20,12 +20,13 @@ These need no API key and no AI provider. They are passive unless the Level colu
 | `openosint ip ADDRESS [-t N]` | Geolocation, ASN, hostname via ipinfo.io. `IPINFO_TOKEN` is optional and raises the rate limit | passive |
 | `openosint gdelt QUERY [-t N]` | Recent geolocated news mentions from GDELT | passive |
 | `openosint dorks TARGET` | Builds Google dork URLs and sends nothing | passive |
-| `openosint exposure DOMAIN [options]` | External exposure report graded A to F; see [Exposure report](/docs/exposure/) | email and registration passive; TLS and headers touch the target |
+| `openosint exposure DOMAIN [options]` | External exposure report graded A to F; see [Exposure report](/docs/exposure/) | passive; TLS, headers, DKIM and the grade need `--allow-active`, or a yes at the prompt |
 
 Options for `exposure`:
 
 | Option | Meaning |
 |---|---|
+| `--allow-active` | Contact the domain without asking (also accepted before the command) |
 | `--json` | Structured JSON |
 | `--report PATH.html` | Also write a self-contained HTML report |
 | `--lang {en,it}` | Report language, with `--report` |
@@ -88,10 +89,20 @@ These are noisy and off by default. They need the local binary installed and `--
 | `--parallel` | Run complementary tools concurrently |
 | `--no-pdf` | Do not write a PDF report |
 | `--proxy URL` | Route requests through an upstream proxy |
-| `--provider {anthropic,ollama,openai}` | AI provider for the REPL and `multi` (default `anthropic`) |
+| `--provider {anthropic,ollama,openai}` | AI provider for the REPL and `multi`. Default: `OPENOSINT_PROVIDER`; without it, the REPL uses `anthropic` and `multi` uses the only provider that is configured, or stops |
 | `--api-key KEY` | Anthropic API key (overrides the environment) |
-| `--ollama-model MODEL`, `--ollama-host URL` | Ollama model (default `llama3.2`) and server (default `http://localhost:11434`) |
+| `--ollama-model MODEL`, `--ollama-host URL` | Ollama model (default `llama3.2`) and server (default `OLLAMA_HOST`, then `http://localhost:11434`) |
 | `--openai-base-url URL`, `--openai-model MODEL`, `--openai-api-key KEY` | An OpenAI-compatible endpoint (env: `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_API_KEY`) |
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | At least one lookup completed, whether or not it found something |
+| 1 | No lookup completed: network failure, timeout, missing key or refused input |
+| 2 | Wrong arguments, an active tool that is off, or no AI provider |
+
+With `--json`, `outcome` is `found`, `not_found` or `not_checked`, and `error` says why a check did not complete. Releases up to 2.41.0 exit with 0 in most of these cases.
 
 The per-command `-t SECONDS` / `--timeout` flag overrides that command's timeout.
 

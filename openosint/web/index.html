@@ -472,6 +472,7 @@
   <div class="flex items-center gap-1 flex-none">
     <a href="https://github.com/OpenOSINT/OpenOSINT"
        target="_blank" rel="noopener noreferrer"
+       x-show="!investigationOnly"
        class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-app text-muted hover:text-primary hover:bg-surface text-xs transition-colors flex-none"
        title="Star on GitHub">
       <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -856,7 +857,7 @@
         id="chat-input"
         aria-label="Message input"
         x-model="input"
-        @keydown.enter.exact.prevent="sendMessage()"
+        @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); sendMessage(); }"
         @input="autoResize($event.target)"
         :disabled="isStreaming"
         placeholder="Investigate a target or ask a question..."
@@ -1000,6 +1001,7 @@ document.addEventListener('alpine:init', () => {
     healthLoaded: false,
     firstRunDismissed: false,
     keyPrompted: {},
+    investigationOnly: false, // from /api/health; hides the GitHub star prompt
     boardInvite: null,        // from /api/health; null when the server has it turned off
     boardInviteShown: false,  // once per page session
     boardInviteDismissed: false,
@@ -1155,6 +1157,7 @@ document.addEventListener('alpine:init', () => {
         this.aiBackend        = d.ai_backend || 'none';
         this.serverSideFallback = !d.demo_mode;
         this.boardInvite        = d.board_invite || null;
+        this.investigationOnly  = !!d.investigation_only;
         if (d.ollama_host) this.settings.ollamaHost = d.ollama_host;
         if (this.aiBackend === 'ollama') this.settings.chatModel = 'ollama';
         else if (this.aiBackend === 'openai') this.settings.chatModel = 'openai';
@@ -1726,7 +1729,7 @@ document.addEventListener('alpine:init', () => {
     // Mirrors openosint/board_invite.is_finding: not empty, not an error, not "No … found".
     _isFinding(output) {
       const t = (output || '').trim();
-      return !!t && !/^(Scan error|Error|Internal error|No |\[-\]|\[!\])/.test(t) && !t.includes('[key_required]');
+      return !!t && !/^(Scan error|Error|Internal error|Invalid |No |\[GitHub\] No |\[-\]|\[!\])/.test(t) && !t.includes('[key_required]');
     },
 
     // Which backend /api/chat will use: the explicit choice, else what the server detected.

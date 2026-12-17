@@ -191,7 +191,10 @@
 </tr>
 </tbody>
 </table></div>
-<p>With Docker, one-off commands run as <code>docker compose run --rm openosint email target@example.com --json</code>. Reports go to <code>./reports/</code>; the graph database and session history live in the <code>openosint-data</code> volume.</p>
+<p>With Docker, run a one-off command like this:</p>
+<pre><code class="language-bash">docker compose run --rm openosint openosint --json dns example.com
+</code></pre>
+<p>Reports go to <code>./reports/</code>; the graph database and session history live in the <code>openosint-data</code> volume.</p>
 <h2 id="optional-extras">Optional extras</h2>
 <p>Install an extra with <code>pip install "openosint[name]"</code>.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Table"><table>
@@ -261,7 +264,7 @@
 </tr>
 </tbody>
 </table></div>
-<p>The Docker image already includes holehe, sherlock and sublist3r.</p>
+<p>The Docker image already includes holehe, sherlock and sublist3r, and the <code>graph</code>, <code>ollama</code> and <code>openai</code> extras.</p>
 <h2 id="check-that-it-works">Check that it works</h2>
 <pre><code class="language-bash">openosint --help
 openosint dns example.com

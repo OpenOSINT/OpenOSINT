@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from openosint.brightdata import DISCLOSURE_PLACEHOLDER, LINK_PLACEHOLDER, resolve
+from openosint.outcome import NOT_CHECKED_LINE, Outcome, classify, failure_text
 from openosint.tools.generate_dorks import run_dork_osint
 from openosint.tools.search_breach import run_breach_osint
 from openosint.tool_policy import TOOL_POLICY, is_tool_enabled
@@ -99,16 +100,10 @@ class StepState(Enum):
 # those strings so _run_step can assign the correct state instead of SUCCESS.
 # ---------------------------------------------------------------------------
 
-_TOOL_ERROR_PREFIXES: tuple[str, ...] = (
-    "Scan error:",
-    "Internal error:",
-    "Network error:",
-    "Connection error:",
-    "Tool error:",
-)
-
 # "please enter" catches holehe's "Please enter a target email !" message.
-_INVALID_INPUT_MARKERS: tuple[str, ...] = ("please enter",)
+_INVALID_INPUT_MARKERS: tuple[str, ...] = (
+    "please enter", "invalid username", "invalid email address", "invalid domain", "invalid ip address", "invalid phone number",
+)
 
 
 def _looks_like_invalid_input(output: str) -> bool:
@@ -116,8 +111,7 @@ def _looks_like_invalid_input(output: str) -> bool:
 
 
 def _looks_like_tool_error(output: str) -> bool:
-    stripped = output.strip()
-    return any(stripped.startswith(prefix) for prefix in _TOOL_ERROR_PREFIXES)
+    return classify(output) is Outcome.NOT_CHECKED
 
 
 # ---------------------------------------------------------------------------
@@ -313,6 +307,7 @@ def _format_subdomains(output: str) -> str:
 
 def _format_footprint(output: str) -> str:
     query_blocks: list[tuple[str, list[dict]]] = []
+    failed_queries: dict[int, str] = {}  # position in query_blocks -> reason
     current_query: str | None = None
     current_results: list[dict] = []
     current_result: dict | None = None
@@ -338,6 +333,11 @@ def _format_footprint(output: str) -> str:
                 current_results = []
             _, _, rest = stripped.partition(": ")
             current_query = rest.strip() or stripped
+            continue
+
+        error = re.match(r"^\((?:internal )?error: (.+)\)$", stripped)
+        if error and current_query is not None:
+            failed_queries[len(query_blocks)] = error.group(1)
             continue
 
         # Result entry: "    N. Title"
@@ -376,9 +376,13 @@ def _format_footprint(output: str) -> str:
 
     rendered: list[str] = []
     counter = 0
-    for query_text, results in query_blocks:
+    for position, (query_text, results) in enumerate(query_blocks):
         rendered.append(f"**Query: `{query_text}`**")
         rendered.append("")
+        if position in failed_queries:
+            rendered.append(f"> ⚠ Not checked: {failed_queries[position]}")
+            rendered.append("")
+            continue
         if not results:
             rendered.append("*No results.*")
             rendered.append("")
@@ -490,11 +494,19 @@ def _format_holehe(output: str) -> str:
                 host = platform if "." in platform else f"{platform}.com"
                 found.append(f"- [{host}](https://{host})")
     if not found:
-        return "*No registered accounts found.*"
+        return f"```\n{output.strip()}\n```"
     return "\n".join(found)
 
 
 def _format_step_output(tool_name: str, output: str) -> str:
+    """The tool's result as Markdown, then whatever the tool says it could not check."""
+    lines = output.splitlines()
+    notes = [f"> ⚠ {ln.strip()}" for ln in lines if ln.strip().startswith(NOT_CHECKED_LINE)]
+    rest = "\n".join(ln for ln in lines if not ln.strip().startswith(NOT_CHECKED_LINE))
+    return "\n\n".join([_format_result(tool_name, rest), *notes])
+
+
+def _format_result(tool_name: str, output: str) -> str:
     """Dispatch to a tool-specific Markdown formatter, falling back to fenced code."""
     if tool_name == "search_whois":
         return _format_whois(output)
@@ -831,15 +843,43 @@ def _build_report(
         elif state == StepState.INVALID_INPUT:
             lines.append("> ℹ️ Not applicable for this target type.")
         elif state == StepState.EMPTY:
-            lines.append("> No results found.")
+            lines.append("> ⚠ Not checked: the tool returned no output.")
         else:
-            lines.append(f"> ⚠ Step error: {output}")
+            lines.append(f"> ⚠ Not checked: {failure_text(output)}")
 
         lines.append("")
         lines.append("---")
         lines.append("")
 
+    lines += _checks_list(step_results)
     return "\n".join(lines)
+
+
+_NOT_RUN_REASONS = {
+    StepState.NOT_CONFIGURED: "not configured",
+    StepState.DISABLED: "off in passive mode",
+    StepState.INVALID_INPUT: "not applicable to this target",
+}
+
+
+def _checks_list(step_results: list[tuple[str, str, StepState, str]]) -> list[str]:
+    """What was found, not found, failed and not run, one line each."""
+    groups: dict[str, list[str]] = {"Found": [], "Nothing found": [], "Failed": [], "Not run": []}
+    for _step_id, tool, state, output in step_results:
+        if state in _NOT_RUN_REASONS:
+            groups["Not run"].append(f"{tool} ({_NOT_RUN_REASONS[state]})")
+        elif state is not StepState.SUCCESS:
+            groups["Failed"].append(tool)
+        else:
+            groups["Found" if classify(output) is Outcome.FOUND else "Nothing found"].append(tool)
+    return [
+        "## Checks",
+        "",
+        *(f"- **{name}:** {', '.join(tools) or 'none'}" for name, tools in groups.items()),
+        "",
+        "A check that failed or did not run says nothing about the target.",
+        "",
+    ]
 
 
 # ---------------------------------------------------------------------------

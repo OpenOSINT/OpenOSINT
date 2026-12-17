@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
-from openosint.exposure.models import ExposureReport, LookalikeScan
+from openosint.exposure.models import CheckResult, ExposureReport, LookalikeScan
 
 _SEVERITY_ORDER = ("critical", "high", "medium", "low", "info")
+
+
+def _label(check: CheckResult) -> str:
+    """The full email check asks the domain's own name servers and probes DKIM selectors, so it is not passive."""
+    if check.name == "email" and check.status == "ok" and "dkim_skipped" not in check.note_codes:
+        return "asks the domain's name servers"
+    return check.noise
 
 
 def render(rep: ExposureReport) -> str:
     lines = [f"External exposure report: {rep.domain}", f"Registrable domain: {rep.registrable_domain}", f"Checked {rep.checked_at} ({rep.duration_ms} ms)", ""]
     if rep.not_run:
-        lines.append(f"Not graded: only some checks were selected (not run: {', '.join(rep.not_run)}).")
+        lines.append(f"Not graded: a grade needs every check (not run: {', '.join(rep.not_run)}).")
     elif rep.grade == "incomplete":
         missing = [c for c in rep.excluded_checks if c in ("email", "tls")]
         score = f"partial score {rep.score}/100" if rep.score is not None else "no score"
@@ -22,7 +29,7 @@ def render(rep: ExposureReport) -> str:
     lines += ["", "Checks:"]
     for c in rep.checks:
         detail = f" - {c.reason}" if c.reason else ""
-        lines.append(f"  {c.name:<13} {c.status.upper():<8} [{c.noise}]{detail}")
+        lines.append(f"  {c.name:<13} {c.status.upper():<8} [{_label(c)}]{detail}")
         lines += [f"    note: {n}" for n in c.notes]
     optional = [n for n in rep.excluded_checks if n not in ("email", "tls")]
     if optional:
@@ -32,7 +39,8 @@ def render(rep: ExposureReport) -> str:
     for f in ordered or []:
         lines += [f"  [{f.severity.upper()}] {f.title} ({f.id})", f"      evidence: {f.evidence}", f"      fix: {f.recommendation}"]
     if not ordered:
-        lines.append("  none")
+        incomplete = rep.not_run or rep.excluded_checks
+        lines.append("  none in the checks that completed" if incomplete else "  none")
     if rep.lookalikes:
         lines += _lookalike_lines(rep.lookalikes)
     return "\n".join(lines)

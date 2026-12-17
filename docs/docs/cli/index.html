@@ -201,7 +201,7 @@
 <tr>
 <td><code>openosint exposure DOMAIN [options]</code></td>
 <td>External exposure report graded A to F; see <a href="/docs/exposure/">Exposure report</a></td>
-<td>email and registration passive; TLS and headers touch the target</td>
+<td>passive; TLS, headers, DKIM and the grade need <code>--allow-active</code>, or a yes at the prompt</td>
 </tr>
 </tbody>
 </table></div>
@@ -214,6 +214,10 @@
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><code>--allow-active</code></td>
+<td>Contact the domain without asking (also accepted before the command)</td>
+</tr>
 <tr>
 <td><code>--json</code></td>
 <td>Structured JSON</td>
@@ -413,7 +417,7 @@
 </tr>
 <tr>
 <td><code>--provider {anthropic,ollama,openai}</code></td>
-<td>AI provider for the REPL and <code>multi</code> (default <code>anthropic</code>)</td>
+<td>AI provider for the REPL and <code>multi</code>. Default: <code>OPENOSINT_PROVIDER</code>; without it, the REPL uses <code>anthropic</code> and <code>multi</code> uses the only provider that is configured, or stops</td>
 </tr>
 <tr>
 <td><code>--api-key KEY</code></td>
@@ -421,7 +425,7 @@
 </tr>
 <tr>
 <td><code>--ollama-model MODEL</code>, <code>--ollama-host URL</code></td>
-<td>Ollama model (default <code>llama3.2</code>) and server (default <code>http://localhost:11434</code>)</td>
+<td>Ollama model (default <code>llama3.2</code>) and server (default <code>OLLAMA_HOST</code>, then <code>http://localhost:11434</code>)</td>
 </tr>
 <tr>
 <td><code>--openai-base-url URL</code>, <code>--openai-model MODEL</code>, <code>--openai-api-key KEY</code></td>
@@ -429,6 +433,30 @@
 </tr>
 </tbody>
 </table></div>
+<h2 id="exit-codes">Exit codes</h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>At least one lookup completed, whether or not it found something</td>
+</tr>
+<tr>
+<td>1</td>
+<td>No lookup completed: network failure, timeout, missing key or refused input</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Wrong arguments, an active tool that is off, or no AI provider</td>
+</tr>
+</tbody>
+</table></div>
+<p>With <code>--json</code>, <code>outcome</code> is <code>found</code>, <code>not_found</code> or <code>not_checked</code>, and <code>error</code> says why a check did not complete. Releases up to 2.41.0 exit with 0 in most of these cases.</p>
 <p>The per-command <code>-t SECONDS</code> / <code>--timeout</code> flag overrides that command's timeout.</p>
 <h2 id="repl-commands">REPL commands</h2>
 <p>Inside the REPL, type a target (an email, username, domain, IP or name) and the agent picks and chains the tools.</p>

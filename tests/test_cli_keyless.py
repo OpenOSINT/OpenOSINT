@@ -10,7 +10,7 @@ import pytest
 
 from openosint import cli
 
-ENVELOPE = {"tool", "target", "timestamp", "results", "error"}
+ENVELOPE = {"outcome", "tool", "target", "timestamp", "results", "error"}
 # command, target, patched runner (as imported in cli), expected tool name, fake output
 CASES = [
     ("whois", "example.com", "run_whois_osint", "search_whois", "[WHOIS] Registrar: Test"),

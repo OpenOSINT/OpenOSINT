@@ -34,6 +34,7 @@ from openosint.brightdata_response import Kind, classify, status_hint
 from openosint.settings_catalog import missing_from, missing_keys_extra, missing_keys_message
 from openosint.tool_policy import requires_active
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
+from openosint.utils import network_reason
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +65,7 @@ def _fetch_unlocker(url: str, api_key: str, zone: str, timeout: int) -> tuple[in
             timeout=timeout,
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying Bright Data Web Unlocker: {exc}{status_hint(exc)}") from exc
+        raise OSINTError(f"Network error querying Bright Data Web Unlocker: {network_reason(exc)}{status_hint(exc)}") from exc
 
     error = classify(
         response,
@@ -146,7 +147,7 @@ async def run_scrape_url_osint(
         logger.info("Web Unlocker fetch complete for: %s", url)
         return result
     except OSINTError as exc:
-        logger.warning("Web Unlocker fetch failed: %s", exc)
+        logger.info("Web Unlocker fetch failed: %s", exc)
         return f"Scan error: {exc}"
     except Exception as exc:
         logger.exception("Unexpected error during Web Unlocker fetch.")

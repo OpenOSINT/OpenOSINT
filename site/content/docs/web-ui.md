@@ -67,6 +67,16 @@ docker compose up --build
 
 The container publishes `127.0.0.1:8080` only. A browser reaches the container over the Docker network, so it cannot save keys by default. Set the keys in your compose environment or `.env`, or set `OPENOSINT_SETUP_TOKEN` to a long random string and enter it in the UI's key panel.
 
+To use [Ollama](https://ollama.com) on the same computer, put this line in `.env` next to `docker-compose.yml`. Inside the container `localhost` is the container itself.
+
+```bash
+OLLAMA_HOST=http://host.docker.internal:11434
+```
+
+On Linux, Ollama must also listen on the Docker bridge address, not only on `127.0.0.1` (its own `OLLAMA_HOST` setting).
+
+The image serves these documentation pages at `http://localhost:8080/docs/`, without the videos. A `pip` install does not include them.
+
 ## Files it writes
 
 The graph database and session history live in the data directory. The web UI writes no reports; CLI and REPL reports go to `./reports/`.

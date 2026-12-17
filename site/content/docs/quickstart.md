@@ -31,14 +31,14 @@ Output is trimmed here; the addresses will differ. The last line shows passive m
 
 Add `--json` before the command for structured output: `openosint --json email target@example.com`.
 
-## 2. Grade a domain's external exposure
+## 2. Check a domain's external exposure
 
 ```bash
 openosint exposure example.com --checks email,registration
 ```
 
 ```text
-Not graded: only some checks were selected (not run: tls, http_headers).
+Not graded: a grade needs every check (not run: tls, http_headers).
 
 Checks:
   email         OK       [passive]
@@ -49,7 +49,7 @@ Findings:
       fix: Add rua=mailto:... so you receive reports on who sends mail as your domain.
 ```
 
-These two checks never contact the target. See [Exposure report](/docs/exposure/).
+These two checks do not contact the domain. `openosint --allow-active exposure example.com` adds the ones that do, and the grade. See [Exposure report](/docs/exposure/).
 
 ## 3. Start the interactive REPL
 

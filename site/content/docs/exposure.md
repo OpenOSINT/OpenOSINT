@@ -6,17 +6,26 @@ description: "openosint exposure grades one domain A to F from outside: SPF, DMA
 group: Reference
 order: 10
 ---
-`openosint exposure` checks one domain from the outside and gives it a grade from A to F. It is passive and point-in-time, needs no AI provider and no API key, and is in **beta**: checks, scoring and the report format may change between releases.
+`openosint exposure` checks one domain from the outside and gives it a grade from A to F. It is point-in-time, needs no AI provider and no API key, and is in **beta**: checks, scoring and the report format may change between releases.
 
 ```bash
-openosint exposure example.com
+openosint --allow-active exposure example.com
 ```
+
+Some checks contact the domain. They run only when you allow it, and the grade appears only when they ran:
+
+| Where it runs | Without `--allow-active` |
+|---|---|
+| An interactive terminal | Asks first: `This will contact example.com directly. Continue? [y/N]`. Anything but yes means no. |
+| A script, a pipe or no terminal | Does not ask. Runs the passive parts and says what it skipped. |
+
+This applies to releases after 2.41.0. Version 2.41.0 and earlier contact the domain without asking, unless you pass `--checks email,registration`.
 
 ## What it checks
 
 | Check name | Covers | Contacts |
 |---|---|---|
-| `email` | SPF, DMARC, DKIM and MX | DNS only |
+| `email` | SPF, DMARC and MX | Your DNS resolver. When contact is allowed, also the domain's own name servers, and DKIM selector probes |
 | `registration` | Domain age, expiry and DNSSEC via RDAP | The registry, not the target |
 | `tls` | Certificate and protocol | A TLS handshake with the target on port 443 (the domain and `www`) |
 | `http_headers` | Security headers | One HTTPS GET to `https://DOMAIN/`; redirects are followed |
@@ -27,6 +36,7 @@ It does not scan ports, log in to anything or collect personal data. The grade i
 
 | Option | Effect |
 |---|---|
+| `--allow-active` | Contact the domain without asking. Also accepted before the command. |
 | `--json` | Structured JSON output. |
 | `--report PATH.html` | Also write a self-contained HTML report that prints cleanly to PDF. |
 | `--lang {en,it}` | Report language, used with `--report`. Default `en`. |
@@ -41,10 +51,10 @@ It does not scan ports, log in to anything or collect personal data. The grade i
 openosint exposure example.com --checks email,registration
 ```
 
-`email` and `registration` never connect to the target. A selection is **not graded**: the output has no letter and no score, because a grade from some of the checks would read like a full result.
+`email` and `registration` do not contact the domain. A selection is **not graded**: the output has no letter and no score, because a grade from some of the checks would read like a full result.
 
 ```text
-Not graded: only some checks were selected (not run: tls, http_headers).
+Not graded: a grade needs every check (not run: tls, http_headers).
 
 Checks:
   email         OK       [passive]

@@ -43,6 +43,7 @@ from mcp.server.stdio import stdio_server  # noqa: E402
 from mcp.types import CallToolResult, TextContent, Tool  # noqa: E402
 
 from openosint import board_invite  # noqa: E402
+from openosint.outcome import Outcome, classify  # noqa: E402
 from openosint.json_output import to_json  # noqa: E402
 from openosint.tool_policy import ENV_ALLOW_ACTIVE, TOOL_POLICY, describe, disabled_result, is_tool_enabled  # noqa: E402
 from openosint.tools.generate_dorks import run_dork_osint  # noqa: E402
@@ -648,7 +649,11 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> CallToolResult:
             text = to_json(name, target, result)
         else:
             text = result
-        return _success(text, has_finding=not should_use_json and board_invite.is_finding(result))
+        return _success(
+            text,
+            has_finding=not should_use_json and board_invite.is_finding(result),
+            is_checked=classify(result) is not Outcome.NOT_CHECKED,
+        )
     except (KeyError, ValueError) as exc:
         logger.error("Validation error: %s", exc)
         return CallToolResult(content=[TextContent(type="text", text=str(exc))], isError=True)
@@ -660,10 +665,12 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> CallToolResult:
         )
 
 
-def _success(text: str, *, has_finding: bool) -> CallToolResult:
-    """A successful result. The Board invite, once per server process, is a separate content block
+def _success(text: str, *, has_finding: bool, is_checked: bool = True) -> CallToolResult:
+    """A tool's answer; an error when the check failed or did not run (openosint.outcome). The Board invite, once per server process, is a separate content block
     after it, so the tool's own text (or JSON) is never changed."""
     content = [TextContent(type="text", text=text)]
+    if not is_checked:
+        return CallToolResult(content=content, isError=True)
     if has_finding and board_invite.take("mcp"):
         content.append(TextContent(type="text", text=board_invite.show_user_line()))
     return CallToolResult(content=content, isError=False)
@@ -725,7 +732,8 @@ async def _call_graph_tool(name: str, arguments: dict[str, Any]) -> CallToolResu
 
 
 async def _call_investigate_multi(arguments: dict[str, Any]) -> CallToolResult:
-    from openosint.multi_target import MAX_TARGETS, run_multi_target
+    from openosint import providers
+    from openosint.multi_target import MAX_TARGETS, AllTargetsFailed, run_multi_target
 
     targets = arguments.get("targets", [])
     if not isinstance(targets, list) or not targets:
@@ -744,8 +752,13 @@ async def _call_investigate_multi(arguments: dict[str, Any]) -> CallToolResult:
             isError=True,
         )
     try:
-        summary = await run_multi_target(targets, is_pdf_disabled=True)
+        provider = providers.resolve(None)
+        summary = await run_multi_target(
+            targets, is_pdf_disabled=True, make_agent=lambda: providers.make_agent(provider)
+        )
         return _success(summary, has_finding=board_invite.is_finding(summary))
+    except (providers.ProviderError, AllTargetsFailed) as exc:
+        return CallToolResult(content=[TextContent(type="text", text=str(exc))], isError=True)
     except Exception as exc:
         logger.exception("Error in investigate_multi.")
         return CallToolResult(

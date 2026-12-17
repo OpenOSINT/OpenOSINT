@@ -24,7 +24,13 @@ OpenOSINT needs **Python 3.10 or newer**. It starts with no API keys and no `.en
 | From source | `git clone https://github.com/OpenOSINT/OpenOSINT.git`, then `pip install -e .` inside it |
 | Docker | `docker compose up --build` from a source checkout; the web UI is then at `http://localhost:8080` |
 
-With Docker, one-off commands run as `docker compose run --rm openosint email target@example.com --json`. Reports go to `./reports/`; the graph database and session history live in the `openosint-data` volume.
+With Docker, run a one-off command like this:
+
+```bash
+docker compose run --rm openosint openosint --json dns example.com
+```
+
+Reports go to `./reports/`; the graph database and session history live in the `openosint-data` volume.
 
 ## Optional extras
 
@@ -50,7 +56,7 @@ Four tools call a separate program, which must be on your `PATH`. They are noisy
 | `search_domain` | sublist3r | `pip install sublist3r` |
 | `search_phone` | phoneinfoga | see its project page |
 
-The Docker image already includes holehe, sherlock and sublist3r.
+The Docker image already includes holehe, sherlock and sublist3r, and the `graph`, `ollama` and `openai` extras.
 
 ## Check that it works
 

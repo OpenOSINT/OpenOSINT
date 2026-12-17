@@ -38,6 +38,7 @@ from openosint.brightdata_response import (
 )
 from openosint.settings_catalog import missing_from, missing_keys_message
 from openosint.tools.exceptions import OSINTError
+from openosint.utils import network_reason
 from openosint.tools.generate_dorks import _DORK_TEMPLATES
 
 logger = logging.getLogger(__name__)
@@ -75,7 +76,7 @@ def _fetch_serp(url: str, api_key: str, zone: str, timeout: int) -> dict:
             timeout=timeout,
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying Bright Data SERP: {exc}{status_hint(exc)}") from exc
+        raise OSINTError(f"Network error querying Bright Data SERP: {network_reason(exc)}{status_hint(exc)}") from exc
 
     error = classify(
         response, api_key=api_key, zone=zone, zone_env="BRIGHTDATA_SERP_ZONE", product="SERP API"
@@ -230,7 +231,7 @@ async def run_dorks_live_osint(
             failure_labels.append(_failure_label(exc))
             if isinstance(exc, SerpFetchError) and exc.status_code == _FORBIDDEN_STATUS:
                 auth_failure_seen = True
-            logger.warning("Dork %r failed: %s", query, exc)
+            logger.info("Dork %r failed: %s", query, exc)
             logger.debug("Dork %r failure detail", query, exc_info=True)
             if getattr(exc, "stop_batch", False):
                 stop_message = str(exc)  # every further dork would fail the same way
@@ -240,7 +241,7 @@ async def run_dorks_live_osint(
         except Exception as exc:
             error_count += 1
             failure_labels.append(_failure_label(exc))
-            logger.warning("Dork %r failed: %s", query, exc)
+            logger.info("Dork %r failed: %s", query, exc)
             logger.debug("Dork %r failure detail", query, exc_info=True)
             lines.append(f"    (internal error: {exc})")
             lines.append("")

@@ -131,6 +131,7 @@ CATALOG = {
         "rdap_error": "Il servizio di consultazione dei dati di registrazione ha restituito un errore.",
         "unexpected_error": "Un errore imprevisto ha interrotto la verifica.",
         "check_failed": "La verifica non è stata completata.",
+        "dkim_skipped": "DKIM non è stato controllato: questa esecuzione non ha contattato il dominio.",
         "recursive_fallback": "I server DNS del dominio non hanno risposto: alcuni record sono stati letti tramite un resolver pubblico e potrebbero non essere aggiornati da qualche ora.",
     },
     "severity": {"critical": "Critico", "high": "Alto", "medium": "Medio", "low": "Basso", "info": "Informativo"},

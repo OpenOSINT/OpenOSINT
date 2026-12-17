@@ -231,6 +231,11 @@
 <pre><code class="language-bash">docker compose up --build
 </code></pre>
 <p>The container publishes <code>127.0.0.1:8080</code> only. A browser reaches the container over the Docker network, so it cannot save keys by default. Set the keys in your compose environment or <code>.env</code>, or set <code>OPENOSINT_SETUP_TOKEN</code> to a long random string and enter it in the UI's key panel.</p>
+<p>To use <a href="https://ollama.com">Ollama</a> on the same computer, put this line in <code>.env</code> next to <code>docker-compose.yml</code>. Inside the container <code>localhost</code> is the container itself.</p>
+<pre><code class="language-bash">OLLAMA_HOST=http://host.docker.internal:11434
+</code></pre>
+<p>On Linux, Ollama must also listen on the Docker bridge address, not only on <code>127.0.0.1</code> (its own <code>OLLAMA_HOST</code> setting).</p>
+<p>The image serves these documentation pages at <code>http://localhost:8080/docs/</code>, without the videos. A <code>pip</code> install does not include them.</p>
 <h2 id="files-it-writes">Files it writes</h2>
 <p>The graph database and session history live in the data directory. The web UI writes no reports; CLI and REPL reports go to <code>./reports/</code>.</p>
       <nav class="pager" aria-label="Previous and next page"><a class="prev" href="/docs/mcp/" rel="prev"><small>Previous</small>MCP server</a><a class="next" href="/docs/configuration/" rel="next"><small>Next</small>Configuration</a>

@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import logging
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import anthropic
@@ -46,6 +46,7 @@ from openosint.tools.search_virustotal import run_virustotal_osint
 from openosint.tools.search_whois import run_whois_osint
 from openosint.tools.search_footprint import run_footprint_osint
 from openosint.pivot import investigate_graph_for_agent
+from openosint.checks_report import Check, finalize, target_of
 from openosint.tool_policy import (
     ToolBudget,
     current_budget,
@@ -561,13 +562,14 @@ INVESTIGATION STRATEGY:
 REPORTING:
 After completing the investigation write a structured report:
 ## Summary
-## Online Presence
-## Data Breaches (if any)
+## one section per tool that returned something, named after what it found
 ## Conclusion & Recommendations
+Do not write a section about anything you did not look up. OpenOSINT adds the list of checks itself.
 
 CRITICAL RULES:
 - NEVER invent, guess, or fabricate information not returned by tools.
 - If a tool returns no results, report exactly that.
+- A tool that failed or was not run is NOT "nothing found". Say that it was not checked.
 - Be honest about ambiguity — if multiple people share the name, say so.
 - Never ask the user for API keys or credentials, and never decline a tool call on the assumption that a credential is missing — call the tool and report whatever error it returns.
 - For general questions or chat, respond normally without calling tools."""
@@ -654,7 +656,9 @@ def _capped_response(
 
 
 class _BudgetedRun:
-    """Mixin: ``run()`` gives each user request its own tool-call budget (or a shared one)."""
+    """Mixin: ``run()`` gives each user request its own tool-call budget (or a shared one) and adds the checks."""
+
+    _checks: list[Check] = []  # replaced, never mutated
 
     async def run(
         self,
@@ -682,7 +686,10 @@ class _BudgetedRun:
             Final text response and list of tool calls made.
         """
         with use_budget(budget or ToolBudget()):
-            return await self._run(prompt, on_tool_call)  # type: ignore[attr-defined]
+            response = await self._run(prompt, on_tool_call)  # type: ignore[attr-defined]
+        # The checks of the whole conversation: a later turn may sum up earlier results.
+        self._checks = [*self._checks, *(Check(c.name, target_of(c.input), c.result) for c in response.tool_calls)]
+        return replace(response, content=finalize(response.content, self._checks)) if response.content else response
 
 
 async def _process_tool_turn(
@@ -775,6 +782,7 @@ class OpenOSINTAgent(_BudgetedRun):
     def clear_history(self) -> None:
         """Reset conversation memory."""
         self.history = []
+        self._checks = []
 
     async def _run(self, prompt: str, on_tool_call: Any = None) -> AgentResponse:
         self.history.append({"role": "user", "content": prompt})
@@ -875,6 +883,7 @@ class OllamaAgent(_BudgetedRun):
     def clear_history(self) -> None:
         """Reset conversation memory."""
         self.history = []
+        self._checks = []
 
     async def _run(self, prompt: str, on_tool_call: Any = None) -> AgentResponse:
         try:
@@ -945,6 +954,11 @@ class OllamaAgent(_BudgetedRun):
                         "  ollama pull llama3.2  # pull a model first\n\n"
                         "Then retry:  openosint --provider ollama"
                     ),
+                )
+            if getattr(exc, "status_code", None) == 404:
+                return AgentResponse(
+                    content="",
+                    error=f"The model '{self.model}' is not installed in Ollama. Install it with: ollama pull {self.model}",
                 )
             logger.exception("Unexpected error in Ollama agent loop.")
             return AgentResponse(content="", error=err_str)
@@ -1031,6 +1045,7 @@ class OpenAICompatibleAgent(_BudgetedRun):
     def clear_history(self) -> None:
         """Reset conversation memory."""
         self.history = []
+        self._checks = []
 
     async def _run(self, prompt: str, on_tool_call: Any = None) -> AgentResponse:
         try:

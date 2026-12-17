@@ -36,17 +36,23 @@ def fetch_whois_data(domain: str) -> object:
     """
     try:
         import whois  # type: ignore
+        from whois.exceptions import WhoisDomainNotFoundError
     except ImportError as exc:
         raise OSINTError("python-whois is not installed. Run: pip install python-whois") from exc
 
     try:
         return whois.whois(domain)
+    except WhoisDomainNotFoundError:
+        return None
     except Exception as exc:
         raise ToolExecutionError(f"WHOIS query failed for '{domain}': {exc}") from exc
 
 
 def _format_whois_results(data: object, domain: str) -> str:
     """Return a structured string describing WHOIS registration data."""
+    if data is None:
+        return f"No WHOIS record exists for '{domain}': the registry says it is not registered."
+
     fields = {
         "Domain": getattr(data, "domain_name", None),
         "Registrar": getattr(data, "registrar", None),
@@ -68,7 +74,9 @@ def _format_whois_results(data: object, domain: str) -> str:
             val = val[0] if len(val) == 1 else ", ".join(str(v) for v in val[:3])
         lines.append(f"[+] {key}: {val}")
 
-    return "\n".join(lines) if len(lines) > 1 else f"No WHOIS data found for '{domain}'."
+    if len(lines) == 1:
+        raise ToolExecutionError(f"the WHOIS server sent no usable data for '{domain}'. This does not show that it is unregistered.")
+    return "\n".join(lines)
 
 
 async def run_whois_osint(
@@ -107,7 +115,7 @@ async def run_whois_osint(
         logger.warning("WHOIS lookup timed out for: %s", domain)
         return f"Scan error: WHOIS lookup timed out after {timeout_seconds}s."
     except OSINTError as exc:
-        logger.warning("WHOIS lookup failed: %s", exc)
+        logger.info("WHOIS lookup failed: %s", exc)
         return f"Scan error: {exc}"
     except Exception as exc:
         logger.exception("Unexpected error during WHOIS lookup.")

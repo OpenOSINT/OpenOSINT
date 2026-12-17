@@ -18,6 +18,7 @@ import requests
 from openosint.settings_catalog import missing_from, missing_keys_message
 from openosint.proxy import get_requests_proxies
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
+from openosint.utils import network_reason
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +51,7 @@ def _fetch_hibp_breaches(email: str, timeout_seconds: int, api_key: str) -> list
             proxies=get_requests_proxies(),
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying HIBP: {exc}") from exc
+        raise OSINTError(f"Network error querying HIBP: {network_reason(exc)}") from exc
 
     if response.status_code == 404:
         return []
@@ -112,7 +113,7 @@ async def run_breach_osint(
         logger.info("Breach check complete for: %s", email)
         return result
     except OSINTError as exc:
-        logger.warning("Breach check failed: %s", exc)
+        logger.info("Breach check failed: %s", exc)
         return f"Scan error: {exc}"
     except Exception as exc:
         logger.exception("Unexpected error during breach check.")

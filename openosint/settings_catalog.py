@@ -184,7 +184,7 @@ def setting(key: str) -> SettingKey | None:
 def _key_url(entry: SettingKey) -> str:
     """Where to get the key; without campaign parameters in investigation-only mode."""
     url = resolve(entry.url)
-    return url.split("?utm_")[0] if investigation_only.is_on() else url
+    return investigation_only.plain_url(url) if investigation_only.is_on() else url
 
 
 def public_catalog() -> list[dict]:

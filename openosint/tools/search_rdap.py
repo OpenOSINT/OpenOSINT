@@ -25,6 +25,7 @@ import requests
 
 from openosint.proxy import get_requests_proxies
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
+from openosint.utils import network_reason
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +64,7 @@ def fetch_rdap_bootstrap(timeout_seconds: int = _DEFAULT_TIMEOUT) -> dict[str, l
     try:
         response = requests.get(_IANA_BOOTSTRAP_URL, timeout=timeout_seconds, proxies=get_requests_proxies())
     except requests.RequestException as exc:
-        raise OSINTError(f"Failed to fetch IANA RDAP bootstrap registry: {exc}") from exc
+        raise OSINTError(f"Failed to fetch IANA RDAP bootstrap registry: {network_reason(exc)}") from exc
 
     if response.status_code != 200:
         raise ToolExecutionError(f"IANA RDAP bootstrap registry returned HTTP {response.status_code}.")
@@ -119,7 +120,7 @@ def fetch_rdap_data(domain: str, bootstrap: dict[str, list[str]], timeout_second
                 proxies=get_requests_proxies(),
             )
         except requests.RequestException as exc:
-            last_exc = OSINTError(f"Network error querying RDAP for '{domain}': {exc}")
+            last_exc = OSINTError(f"Network error querying RDAP for '{domain}': {network_reason(exc)}")
             continue
 
         if response.status_code == 404:
@@ -215,8 +216,10 @@ async def run_rdap_osint(domain: str, timeout_seconds: int = _DEFAULT_RUN_TIMEOU
         return f"Invalid domain: '{domain.strip()}'. Enter a domain such as example.com."
     try:
         info = await asyncio.to_thread(_lookup, target, timeout_seconds)
+    except RDAPNotFound:
+        return f"No RDAP record exists for '{target}': the registry says it is not registered."
     except OSINTError as exc:
-        logger.warning("RDAP lookup failed for %s: %s", target, exc)
+        logger.info("RDAP lookup failed for %s: %s", target, exc)
         return f"Scan error: {exc}"
     except Exception as exc:  # defensive: tools must return text, never raise
         logger.exception("Unexpected error during RDAP lookup.")

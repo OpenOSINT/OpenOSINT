@@ -128,7 +128,7 @@ async def run_shodan_osint(query: str, timeout_seconds: int = _DEFAULT_TIMEOUT, 
         logger.warning("Shodan API error: %s", exc)
         return f"Scan error: Shodan API error: {exc}"
     except OSINTError as exc:
-        logger.warning("Shodan scan failed: %s", exc)
+        logger.info("Shodan scan failed: %s", exc)
         return f"Scan error: {exc}"
     except Exception as exc:
         logger.exception("Unexpected error during Shodan lookup.")

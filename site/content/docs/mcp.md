@@ -76,6 +76,10 @@ Read the [noise table](/docs/safety/) before you do.
 
 The server does not cap how many tools your client calls. Only `investigate_multi`, which runs several targets at once, shares one budget of %%MAX_CALLS_MULTI%% calls by default.
 
+## The AI provider of `investigate_multi`
+
+Your client runs its own model, but `investigate_multi` starts one agent per target and needs a provider of its own. Choose it with `OPENOSINT_PROVIDER` (`anthropic`, `ollama` or `openai`) in the `env` block. Without it, the server uses the only provider that is configured (`ANTHROPIC_API_KEY`, `OLLAMA_HOST` or `OPENAI_BASE_URL`). With none, or with several, it stops and says so, and sends nothing.
+
 ## Pin a version
 
 ```bash

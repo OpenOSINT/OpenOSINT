@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 
@@ -88,14 +89,48 @@ def test_hides_invite_referrals_sponsors_and_campaign_parameters(on, capsys):
     assert brightdata.referral_link() == "https://brightdata.com"
     assert brightdata.disclosure() == ""
     assert not [entry["url"] for entry in settings_catalog.public_catalog() if "utm_" in entry["url"] or "sid1" in entry["url"]]
-    assert repl._featured_integrations_line() == ""
+    assert "IP2Location.io" in repl._featured_integrations_line()
     repl._print_banner("ollama", "m")
     assert "star it" not in capsys.readouterr().err
 
 
-async def test_web_shows_no_sponsors_and_fetches_no_tiles(on, monkeypatch):
+@pytest.mark.parametrize("url", ["https://a.example/p?utm_source=x&id=3&utm_campaign=y", "https://a.example/p?id=3&sid1=z"])
+def test_plain_url_drops_only_tracking(url):
+    assert investigation_only.plain_url(url) == "https://a.example/p?id=3"
+
+
+def test_sponsors_command_keeps_names_and_drops_tracking(on, capsys):
+    from openosint.cli import _handle_sponsors
+
+    _handle_sponsors()
+    out = capsys.readouterr().out
+    assert "IP2Location.io" in out and "TestMu AI" in out
+    assert "utm_" not in out and "go.openosint.tech" not in out
+
+
+def test_sponsor_data_is_unchanged_when_off():
+    from openosint.sponsors import _SPONSORS_FILE, load_sponsors
+
+    assert load_sponsors() == json.loads(_SPONSORS_FILE.read_text(encoding="utf-8"))
+
+
+async def test_web_hides_the_star_prompt(on):
+    assert (await _get("/api/health")).json()["investigation_only"] is True
+    page = (await _get("/")).text
+    prompt = page[: page.index('title="Star on GitHub"')]
+    assert 'x-show="!investigationOnly"' in prompt[prompt.rindex("<a "):]
+
+
+async def test_enter_sends_in_the_web_chat():
+    page = (await _get("/")).text
+    assert "keydown.enter.exact" not in page  # Alpine has no .exact: the handler would never run
+
+
+async def test_web_keeps_sponsor_names_with_plain_links_and_fetches_no_tiles(on, monkeypatch):
     monkeypatch.setattr(ws, "_fetch_tile", lambda url: pytest.fail(f"requested {url}"))
-    assert (await _get("/api/sponsors")).json()["sponsors"] == []
+    sponsors = (await _get("/api/sponsors")).json()["sponsors"]
+    assert [x["name"] for x in sponsors] == ["IP2Location.io", "TestMu AI"]
+    assert not [x["url"] for x in sponsors if "utm_" in x["url"]]
     assert (await _get("/api/health")).json()["board_invite"] is None
     tile = await _get("/api/tiles/1/0/0")
     assert (tile.status_code, tile.content) == (200, ws._BLANK_TILE)
@@ -104,7 +139,7 @@ async def test_web_shows_no_sponsors_and_fetches_no_tiles(on, monkeypatch):
 @pytest.mark.skipif(os.name == "nt", reason="needs a #! console script")
 async def test_holehe_runs_without_its_update_check(on, fake_tools):
     result = await search_email.run_email_osint("a@example.com")
-    assert "[+] example.com a@example.com --only-used" in result
+    assert "[+] example.com a@example.com --no-color --no-clear" in result
     assert not fake_tools.exists()
 
 
@@ -120,7 +155,7 @@ async def test_sherlock_runs_without_its_update_check_and_with_local_data(on, fa
 async def test_switch_unset_runs_both_tools_as_before(fake_tools):
     assert "[+] example.com" in await search_email.run_email_osint("a@example.com")
     assert fake_tools.exists()
-    assert "--local" not in await search_username.run_username_osint("someone")
+    assert "--local" in await search_username.run_username_osint("someone")  # the site list is never downloaded
 
 
 async def test_refuses_when_the_update_check_cannot_be_skipped(on, tmp_path, monkeypatch):

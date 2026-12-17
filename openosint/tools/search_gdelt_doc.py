@@ -19,6 +19,7 @@ import logging
 import requests
 
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
+from openosint.utils import network_reason
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +75,7 @@ def fetch_gdelt_doc_data(
     except requests.Timeout as exc:
         raise OSINTError(f"GDELT DOC API timed out after {timeout_seconds}s.") from exc
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying GDELT DOC API: {exc}") from exc
+        raise OSINTError(f"Network error querying GDELT DOC API: {network_reason(exc)}") from exc
 
     if response.status_code != 200:
         raise ToolExecutionError(f"GDELT DOC API returned HTTP {response.status_code}.")

@@ -88,8 +88,6 @@ PROMPT_STYLE = Style.from_dict(
 
 def _featured_integrations_line() -> str:
     """Return a dim banner line listing featured sponsor names, or empty string."""
-    if investigation_only.is_on():
-        return ""
     try:
         from openosint.sponsors import get_featured
 

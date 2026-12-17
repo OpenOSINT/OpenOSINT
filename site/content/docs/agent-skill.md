@@ -39,7 +39,7 @@ Copy `skills/osint/` and `skills/exposure/` from the [repository](https://github
 | Skill | Use it for | What it runs |
 |---|---|---|
 | `osint` | Recon on a domain, IP address or organization | `exposure`, `dns`, `rdap`, `whois`, `dorks`, `gdelt` and `ip` as the target needs, then a Markdown report |
-| `exposure` | "How exposed is this domain?" | `openosint exposure DOMAIN`: an A to F grade for email authentication, TLS, registration and security headers |
+| `exposure` | "How exposed is this domain?" | `openosint exposure DOMAIN`: email authentication and registration, then, once you allow contact with the domain, TLS, security headers and an A to F grade |
 
 Both call the [CLI](/docs/cli/) with `--json` through `uvx --from openosint==%%VERSION%% openosint ...`, so they work on any agent without an MCP server. When the `openosint` MCP server is already connected, the `osint` skill uses its tools instead; they return the same data.
 
@@ -55,7 +55,7 @@ The skills hold the agent to these rules:
 4. **Summaries are leads, not proof.** The agent reports what a tool returned, and shows errors and empty results as such.
 5. **A missing key is named, not skipped.** The agent tells you which variable to set. See [Configuration](/docs/configuration/).
 
-One thing still contacts the target: the `exposure` TLS and header checks make a connection on port 443. For zero contact, ask for `exposure DOMAIN --checks email,registration` (DNS and registry only, not graded). More in [Safety](/docs/safety/).
+The `exposure` TLS and header checks connect to the domain on port 443. The skill runs only the passive checks (DNS and registry) first, and the others after you say yes; the grade needs both.
 
 ## Troubleshooting
 

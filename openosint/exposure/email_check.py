@@ -200,24 +200,8 @@ def _dmarc_findings(host: str, registrable: str, has_mail: bool, zone: AuthZone)
     return out, [Passed("dmarc_present", data(policy=tags.get("p", "none").lower(), source=source))]
 
 
-def run(domain: str, registrable: str, dns_config: DnsConfig = DnsConfig()) -> CheckResult:  # noqa: B008 - frozen
-    zone = AuthZone(registrable, lambda name, rtype, timeout: _resolve(name, rtype, timeout, dns_config))  # late-bound: patchable
-    mx = _mx(domain, zone)
-    findings, passed, notes, note_codes = [], [], [], []
-    if not mx:
-        findings.append(finding("mx_missing", CAT, "No MX record", "no MX records",
-                                "If the domain should receive mail, add MX records; otherwise publish a null MX.",
-                                ev=ev("mx_missing")))
-    else:
-        passed.append(Passed("mx_present", data(n=len(mx))))
-    spf_findings, spf_passed, unverified = _spf_findings(domain, has_mail=bool(mx), zone=zone)
-    dmarc_findings, dmarc_passed = _dmarc_findings(domain, registrable, has_mail=bool(mx), zone=zone)
-    findings += spf_findings + dmarc_findings
-    passed += spf_passed + dmarc_passed
-    if unverified:  # SPF include lookup failed twice: only the lookup-count evaluation is unverified
-        notes.append(f"SPF lookup count not verified: no answer for include {', '.join(unverified)}")
-        note_codes.append("timeout")
-    # Always probed here (DNS-only, info-only, never scored); search_dns keeps its own active-tools gate.
+def _dkim_findings(domain: str, zone: AuthZone) -> tuple[list, list]:
+    findings, passed = [], []
     found, wildcard, unknown = _probe_dkim(domain, zone)
     if found:
         selectors = ", ".join(dict.fromkeys(r.split(":", 1)[0] for r in found))
@@ -234,6 +218,35 @@ def run(domain: str, registrable: str, dns_config: DnsConfig = DnsConfig()) -> C
             "dkim_not_found_common_selectors", CAT, "DKIM not found on common selectors (best-effort, not conclusive)",
             why, "Confirm DKIM signing is enabled; a custom selector would not be found by this check.",
             ev=ev("dkim_wildcard" if wildcard else "dkim_none")))
+    return findings, passed
+
+
+def run(domain: str, registrable: str, dns_config: DnsConfig = DnsConfig()) -> CheckResult:  # noqa: B008 - frozen
+    zone = AuthZone(registrable, lambda name, rtype, timeout: _resolve(name, rtype, timeout, dns_config),
+                    passive=dns_config.passive)  # late-bound: patchable
+    mx = _mx(domain, zone)
+    findings, passed, notes, note_codes = [], [], [], []
+    if not mx:
+        findings.append(finding("mx_missing", CAT, "No MX record", "no MX records",
+                                "If the domain should receive mail, add MX records; otherwise publish a null MX.",
+                                ev=ev("mx_missing")))
+    else:
+        passed.append(Passed("mx_present", data(n=len(mx))))
+    spf_findings, spf_passed, unverified = _spf_findings(domain, has_mail=bool(mx), zone=zone)
+    dmarc_findings, dmarc_passed = _dmarc_findings(domain, registrable, has_mail=bool(mx), zone=zone)
+    findings += spf_findings + dmarc_findings
+    passed += spf_passed + dmarc_passed
+    if unverified:  # SPF include lookup failed twice: only the lookup-count evaluation is unverified
+        notes.append(f"SPF lookup count not verified: no answer for include {', '.join(unverified)}")
+        note_codes.append("timeout")
+    # Info-only, never scored. Selector probes are enumeration, so the passive run leaves them out, like search_dns.
+    if dns_config.passive:
+        notes.append("DKIM not checked: probing selectors needs --allow-active")
+        note_codes.append("dkim_skipped")
+    else:
+        dkim_findings, dkim_passed = _dkim_findings(domain, zone)
+        findings += dkim_findings
+        passed += dkim_passed
     fallback = [f"{lk.rtype} {lk.name}" for lk in zone.lookups if lk.dns_source == SRC_FALLBACK]
     if fallback:  # the zone's own nameservers did not answer: say so, the values came from a resolver cache
         shown = ", ".join(fallback[:3]) + (f" (+{len(fallback) - 3} more)" if len(fallback) > 3 else "")
