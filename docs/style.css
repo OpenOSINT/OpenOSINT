@@ -266,6 +266,11 @@ pre.wrap-code { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: visi
 .posts strong { font-size: 21px; font-weight: 500; line-height: 1.25; }
 .posts a:hover strong { color: var(--accent); }
 .posts .more { font-size: 13px; font-weight: 600; letter-spacing: .08em; color: var(--accent); }
+.paper { align-items: center; }
+.paper > picture { flex: 0 1 300px; }
+.paper img { display: block; width: 100%; height: auto; border: 1px solid var(--line); }
+.paper h2 { margin: 0 0 12px; font-size: clamp(26px, 3vw, 34px); font-weight: 400; line-height: 1.15; color: var(--ink); }
+.paper p { margin: 0; max-width: var(--prose); color: var(--body); }
 .head-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px; }
 .head-row .label { margin-bottom: 24px; }
 

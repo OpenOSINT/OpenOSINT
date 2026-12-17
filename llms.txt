@@ -69,6 +69,7 @@ holehe, sherlock, sublist3r, phoneinfoga — must be present in PATH
 - [Entity graph](https://openosint.tech/docs/entity-graph/) — chat graph view and the optional graph store
 - [Troubleshooting](https://openosint.tech/docs/troubleshooting/) — common errors and fixes
 - [Tools reference](https://openosint.tech/tools/) — every tool, its noise level and the key it needs
+- [White paper: Intelligence on the Record](https://openosint.tech/papers/openosint-intelligence-on-the-record.pdf) — how OpenOSINT turns public records into sourced case files that an investigator can check, line by line (PDF, 7 pages)
 
 ## Hosted version
 The engine is open source; two hosted products are built on it:

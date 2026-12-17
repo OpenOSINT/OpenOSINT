@@ -71,6 +71,7 @@ FOOTER_GROUPS = [
     {"title": "Project", "links": [
         {"label": "Docs", "href": "/docs/"},
         {"label": "Blog", "href": "/blog/"},
+        {"label": "White paper", "href": "/papers/openosint-intelligence-on-the-record.pdf"},
         {"label": "GitHub", "href": REPO_URL},
         {"label": "Sponsors", "href": "/sponsors.html"},
         {"label": "Commercial", "href": "/commercial/"},
