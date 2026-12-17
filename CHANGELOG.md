@@ -16,6 +16,7 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 - The website's analytics script loads on openosint.tech only. Pages served from a clone or a Docker install at `/docs/` no longer load it.
+- The law-enforcement and defence pages, and their PDF briefs, list the update checks holehe and sherlock make when active tools are on.
 
 ## [2.41.0] — 2026-12-14
 
