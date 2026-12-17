@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from pathlib import Path
 
+from openosint import investigation_only
 from openosint.proxy import get_sherlock_proxy_args
 from openosint.tool_policy import requires_active
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
@@ -21,6 +23,7 @@ logger = logging.getLogger(__name__)
 _BINARY = "sherlock"
 _DEFAULT_TIMEOUT = 180  # overall subprocess timeout for the CLI-invoking run_username_osint() below
 _INSTALL_HINT = "Install it with: uv tool install sherlock-project (or: pip install sherlock-project)"
+_SKIPPED_CHECK = "A problem occurred while checking for an update"
 _PER_SITE_TIMEOUT = "3"  # seconds per site, passed to sherlock --timeout (CLI path)
 
 # Per-HTTP-request timeout passed to sherlock's own sherlock() call (library path,
@@ -34,13 +37,23 @@ _DEFAULT_SITE_REQUEST_TIMEOUT_SECONDS = 10
 
 async def _run_sherlock(username: str, timeout_seconds: int) -> str:
     """Execute sherlock against username and return raw stdout."""
+    args = [username, "--print-found", "--timeout", _PER_SITE_TIMEOUT, *get_sherlock_proxy_args()]
+    is_contained = investigation_only.is_on()
+    if is_contained:
+        args = [*args, "--local"]  # the installed site list, not the one on GitHub
+    binary, args = investigation_only.command(_BINARY, args)
     result = await run_subprocess(
-        binary=_BINARY,
-        args=[username, "--print-found", "--timeout", _PER_SITE_TIMEOUT, *get_sherlock_proxy_args()],
+        binary=binary,
+        args=args,
         timeout_seconds=timeout_seconds,
         install_hint=_INSTALL_HINT,
     )
-    return result.stdout
+    if not is_contained:
+        return result.stdout
+    if result.return_code != 0:
+        raise ToolExecutionError(f"sherlock exited with code {result.return_code}: {result.stderr}")
+    # The skipped update check leaves one line of noise behind.
+    return "\n".join(line for line in result.stdout.splitlines() if not line.startswith(_SKIPPED_CHECK))
 
 
 def _format_username_results(raw: str, username: str) -> str:
@@ -110,7 +123,13 @@ def build_sherlock_site_data() -> dict:
         raise OSINTError("sherlock-project is not installed. Run: pip install sherlock-project") from exc
 
     try:
-        sites = SitesInformation()
+        if investigation_only.is_on():
+            import sherlock_project
+
+            local = Path(sherlock_project.__file__).parent / "resources" / "data.json"
+            sites = SitesInformation(str(local), honor_exclusions=False)
+        else:
+            sites = SitesInformation()
     except Exception as exc:
         raise OSINTError(f"Failed to load sherlock site catalog: {exc}") from exc
 

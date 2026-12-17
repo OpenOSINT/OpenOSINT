@@ -32,7 +32,12 @@ REQUIRED_ICON_LINKS = {
     ("apple-touch-icon", "/apple-touch-icon.png"),
     ("manifest", "/site.webmanifest"),
 }
-BEACON_HOST = "static.cloudflareinsights.com"  # Cloudflare Web Analytics beacon, the one allowed third-party script
+# The Cloudflare Web Analytics loader in site/layouts/base.html. It must sit behind the hostname guard, so a page
+# served from a clone, a Docker install or a file loads nothing; a plain <script src> counts as a third-party resource.
+BEACON_RE = re.compile(
+    r"""if \(location\.hostname === "openosint\.tech"\) \{[^}]*?static\.cloudflareinsights\.com/beacon\.min\.js"""
+    r"""[^}]*?data-cf-beacon", '([^']*)'"""
+)
 MAX_TITLE = 60
 MAX_DESCRIPTION = 155
 EXTERNAL_TIMEOUT_SECONDS = 15
@@ -82,9 +87,6 @@ class PageInfo(HTMLParser):
             self.links.append(a["href"])
         elif tag == "script" and a.get("type") == "application/ld+json":
             self._ld_buffer = []
-        if tag == "script" and BEACON_HOST in a.get("src", "") and a.get("data-cf-beacon"):
-            self.beacons += 1
-            self.beacon_tokens.append(a["data-cf-beacon"])
         if tag in RESOURCE_TAGS and a.get("src"):
             self.resources.append(a["src"])
         if a.get("srcset"):
@@ -127,7 +129,10 @@ def is_redirect_stub(text: str) -> bool:
 
 def parse(path: Path) -> PageInfo:
     info = PageInfo()
-    info.feed(path.read_text(encoding="utf-8"))
+    text = path.read_text(encoding="utf-8")
+    info.feed(text)
+    info.beacon_tokens = BEACON_RE.findall(text)
+    info.beacons = len(info.beacon_tokens)
     return info
 
 
@@ -213,13 +218,13 @@ def check_pages(pages: dict[Path, PageInfo]) -> list[str]:
 
 
 def is_third_party(url: str) -> bool:
-    """True for a loaded resource (not a link) on a host other than this site or the one allowed beacon host.
+    """True for a loaded resource (not a link) on a host other than this site.
 
-    The site loads nothing from third parties except the Cloudflare Web Analytics beacon: fonts, logos, badges and
-    scripts are self-hosted (the audience includes police and public agencies).
+    Fonts, logos, badges and scripts are self-hosted (the audience includes police and public agencies). The one
+    exception, the analytics beacon, loads on openosint.tech only and is checked through BEACON_RE.
     """
     host = urlparse(url).hostname or ""
-    return bool(host) and host != BEACON_HOST and host != SITE_HOST and not host.endswith("." + SITE_HOST)
+    return bool(host) and host != SITE_HOST and not host.endswith("." + SITE_HOST)
 
 
 def check_links(pages: dict[Path, PageInfo]) -> list[str]:

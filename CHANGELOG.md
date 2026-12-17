@@ -9,6 +9,14 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- `OPENOSINT_INVESTIGATION_ONLY=1`, in the environment or in `config.env`, switches off every contact and link that is not part of an investigation: the Investigator Board note, referral and campaign parameters, sponsor lines, the GitHub star line, the Globe view's satellite background, and the update checks of holehe and sherlock (sherlock then uses its installed site list). Where an update check cannot be skipped, the search refuses to run. Off by default.
+- `docs/self-hosting-for-public-bodies.md`: every host OpenOSINT can contact, where data is stored, and the limits.
+- `publiccode.yml` (standard 0.8.0), in English and Italian.
+
+### Changed
+- The website's analytics script loads on openosint.tech only. Pages served from a clone or a Docker install at `/docs/` no longer load it.
+
 ## [2.41.0] — 2026-12-14
 
 ### Added

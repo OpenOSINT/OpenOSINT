@@ -370,6 +370,11 @@
 <td>off</td>
 <td><code>1</code> hides the one-time note about the hosted Investigator Board shown after a successful investigation, in every interface. Set it in the environment or in <code>config.env</code>. It is already off with Ollama, and with an OpenAI-compatible endpoint whose address is localhost, a loopback or private address, a <code>.local</code> or <code>.internal</code> name, or any host that is not a well-known hosted API (the list is <code>HOSTED_MODEL_HOSTS</code> in <code>openosint/board_invite.py</code>; api.openai.com is on it). The same rule applies in the web UI.</td>
 </tr>
+<tr>
+<td><code>OPENOSINT_INVESTIGATION_ONLY</code></td>
+<td>off</td>
+<td><code>1</code> switches off every contact and link that is not part of an investigation: the Investigator Board note, referral and campaign parameters, sponsor lines, the Globe view's satellite background, and the update checks of holehe and sherlock (sherlock then uses the site list it was installed with). If an update check cannot be skipped, that search refuses to run. It does not cover phoneinfoga, whose traffic has not been verified. Set it in the environment or in <code>config.env</code>. In releases after 2.41.0.</td>
+</tr>
 </tbody>
 </table></div>
 <p>A real environment variable always wins over a saved value, and the web UI says so when that happens.</p>
@@ -454,6 +459,14 @@ document.querySelectorAll("pre").forEach(function (pre) {
   pre.appendChild(b);
 });
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}'></script>
+<script>
+// Analytics on the public site only: a clone, a Docker install or a saved copy of this page loads nothing.
+if (location.hostname === "openosint.tech") {
+  var cf = document.createElement("script");
+  cf.type = "module"; cf.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  cf.setAttribute("data-cf-beacon", '{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}');
+  document.body.appendChild(cf);
+}
+</script>
 </body>
 </html>

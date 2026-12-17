@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 
+from openosint import investigation_only
 from openosint.proxy import get_subprocess_env
 from openosint.tool_policy import requires_active
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
@@ -24,9 +25,10 @@ _INSTALL_HINT = "Install it with: uv tool install holehe (or: pip install holehe
 
 async def _run_holehe(email: str, timeout_seconds: int) -> str:
     """Execute holehe against email and return raw stdout."""
+    binary, args = investigation_only.command(_BINARY, [email, "--only-used"])
     result = await run_subprocess(
-        binary=_BINARY,
-        args=[email, "--only-used"],
+        binary=binary,
+        args=args,
         timeout_seconds=timeout_seconds,
         install_hint=_INSTALL_HINT,
         env=get_subprocess_env(),

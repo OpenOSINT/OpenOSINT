@@ -31,7 +31,7 @@ from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.text import Text
 
-from openosint import __version__, board_invite
+from openosint import __version__, board_invite, investigation_only
 from openosint.settings_catalog import KEY_REQUIRED_TAG
 from openosint.tool_policy import active_enabled, max_tool_calls
 from openosint.agent import OllamaAgent, OpenAICompatibleAgent, OpenOSINTAgent
@@ -88,6 +88,8 @@ PROMPT_STYLE = Style.from_dict(
 
 def _featured_integrations_line() -> str:
     """Return a dim banner line listing featured sponsor names, or empty string."""
+    if investigation_only.is_on():
+        return ""
     try:
         from openosint.sponsors import get_featured
 
@@ -134,6 +136,8 @@ def _print_banner(provider: str, model: str) -> None:
     console.print(
         "  Type a target or question. [dim]'help'[/] for commands. [dim]'exit'[/] to quit.\n"
     )
+    if investigation_only.is_on():
+        return
     Console(stderr=True).print(
         "[yellow]⭐[/] [dim]If OpenOSINT is useful, star it → https://github.com/OpenOSINT/OpenOSINT[/]"
     )

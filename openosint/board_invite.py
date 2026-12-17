@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 from urllib.parse import urlsplit
 
+from openosint import investigation_only
 from openosint.settings_catalog import KEY_REQUIRED_TAG, SHOW_USER_TAG
 
 BOARD_URL = "https://app.openosint.tech"
@@ -87,7 +88,7 @@ def is_hosted_endpoint(base_url: str | None) -> bool:
 
 
 def is_enabled(provider: str | None = None, base_url: str | None = None) -> bool:
-    if os.environ.get(OPT_OUT_ENV, "").strip().lower() in _TRUTHY:
+    if investigation_only.is_on() or os.environ.get(OPT_OUT_ENV, "").strip().lower() in _TRUTHY:
         return False
     provider = (provider or "").lower()
     if provider == OPENAI_COMPATIBLE:

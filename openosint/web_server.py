@@ -49,7 +49,7 @@ from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from openosint.agent import default_anthropic_model
-from openosint import board_invite
+from openosint import board_invite, investigation_only
 from openosint.brightdata import LINK_PLACEHOLDER, resolve, set_surface
 from openosint.env import load_env_or_exit
 from openosint.tools.generate_dorks import run_dork_osint
@@ -1922,6 +1922,8 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
 
     @app.get("/api/sponsors")
     async def list_sponsors():
+        if investigation_only.is_on():
+            return {"status": "ok", "sponsors": []}
         from openosint.sponsors import SponsorsFileMissing, SponsorsValidationError, load_sponsors
 
         try:
@@ -1942,6 +1944,8 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
     async def get_tile(z: int, x: int, y: int, request: Request):
         if z < 0 or z > _TILE_MAX_ZOOM or x < 0 or x >= 2**z or y < 0 or y >= 2**z:
             return Response(status_code=404)
+        if investigation_only.is_on():  # no request to EOX: the globe draws without imagery
+            return Response(content=_BLANK_TILE, media_type="image/gif")
 
         cache_key = (z, x, y)
         cached = _tile_cache_get(cache_key)

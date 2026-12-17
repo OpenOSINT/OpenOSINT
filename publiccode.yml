@@ -1,0 +1,99 @@
+publiccodeYmlVersion: "0.8.0"
+
+name: OpenOSINT
+url: "https://github.com/OpenOSINT/OpenOSINT.git"
+landingURL: "https://openosint.tech/"
+
+platforms:
+  - linux
+  - mac
+  - windows
+  - web
+
+categories:
+  - data-collection
+  - it-security
+
+developmentStatus: stable
+softwareType: "standalone/other"
+
+intendedAudience:
+  scope:
+    - security
+    - research
+    - defence
+
+description:
+  en:
+    shortDescription: >
+      Research on public sources about domains, IP addresses, usernames and
+      email addresses, run on your own computer.
+    longDescription: >
+      OpenOSINT is a general-purpose tool for research on public sources. It
+      runs on your own computer as a command-line program, a local web
+      interface or a server for AI clients that support the Model Context
+      Protocol. You type a domain, an IP address, an email address, a username
+      or a name, and it queries public sources such as DNS, RDAP, WHOIS and
+      news archives, then shows what each source returned. An AI model, remote
+      or local, can choose and chain the lookups. The software gathers and
+      presents information; a person draws the conclusions.
+
+
+      By default it runs in passive mode: tools that contact the target, or
+      many sites at once, stay off until you enable them. Some sources need
+      your own API key. The searches need internet access, so it does not work
+      on an air-gapped network. The project holds no security certification and
+      is not accredited for classified networks. It is maintained by one
+      person.
+    documentation: "https://openosint.tech/docs/"
+    features:
+      - DNS, RDAP and WHOIS lookups without an API key
+      - Passive mode by default
+      - Can use a local AI model through Ollama
+      - Command line, local web interface and MCP server
+      - Report on what a domain exposes to the internet
+  it:
+    shortDescription: >
+      Ricerca su fonti pubbliche per domini, indirizzi IP, nomi utente e
+      indirizzi email, eseguita sul proprio computer.
+    longDescription: >
+      OpenOSINT è uno strumento generico per la ricerca su fonti pubbliche. Si
+      esegue sul proprio computer come programma a riga di comando, come
+      interfaccia web locale o come server per i client di intelligenza
+      artificiale che supportano il Model Context Protocol. Si inserisce un
+      dominio, un indirizzo IP, un indirizzo email, un nome utente o un nome e
+      il programma interroga fonti pubbliche come DNS, RDAP, WHOIS e archivi di
+      notizie, poi mostra che cosa ha restituito ciascuna fonte. Un modello di
+      intelligenza artificiale, remoto o locale, può scegliere e concatenare le
+      ricerche. Il software raccoglie e presenta le informazioni; le
+      conclusioni spettano a una persona.
+
+
+      Per impostazione predefinita funziona in modalità passiva: gli strumenti
+      che contattano l'obiettivo, o molti siti insieme, restano disattivati
+      finché non vengono abilitati. Alcune fonti richiedono una propria chiave
+      API. Le ricerche richiedono l'accesso a internet, quindi non funziona su
+      una rete isolata. Il progetto non ha certificazioni di sicurezza e non è
+      accreditato per reti classificate. È mantenuto da una sola persona.
+    documentation: "https://openosint.tech/docs/"
+    features:
+      - Ricerche DNS, RDAP e WHOIS senza chiave API
+      - Modalità passiva per impostazione predefinita
+      - Può usare un modello di intelligenza artificiale locale tramite Ollama
+      - Riga di comando, interfaccia web locale e server MCP
+      - Rapporto su ciò che un dominio espone su internet
+
+legal:
+  license: MIT
+  mainCopyrightOwner: OpenOSINT
+
+maintenance:
+  type: community
+  contacts:
+    - name: Tommaso Bertocchi
+      email: commercial@openosint.tech
+
+localisation:
+  localisationReady: false
+  availableLanguages:
+    - en

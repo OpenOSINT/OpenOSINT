@@ -106,6 +106,14 @@ document.querySelectorAll("pre").forEach(function (pre) {
 {%- for src in page.scripts %}
 <script src="{{ src }}" defer></script>
 {%- endfor %}
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "{{ site.cf_analytics_token }}"}'></script>
+<script>
+// Analytics on the public site only: a clone, a Docker install or a saved copy of this page loads nothing.
+if (location.hostname === "openosint.tech") {
+  var cf = document.createElement("script");
+  cf.type = "module"; cf.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  cf.setAttribute("data-cf-beacon", '{"token": "{{ site.cf_analytics_token }}"}');
+  document.body.appendChild(cf);
+}
+</script>
 </body>
 </html>

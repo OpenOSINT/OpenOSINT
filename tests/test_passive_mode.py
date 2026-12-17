@@ -115,6 +115,15 @@ def test_default_is_passive():
     assert tp.is_tool_enabled(PASSIVE_TOOL)
 
 
+@pytest.mark.parametrize("investigation_only", ["", "1"])
+def test_active_tools_are_off_by_default(monkeypatch, investigation_only):
+    """Every non-passive tool needs the opt-in, with or without OPENOSINT_INVESTIGATION_ONLY."""
+    monkeypatch.delenv(tp.ENV_ALLOW_ACTIVE, raising=False)
+    monkeypatch.setenv("OPENOSINT_INVESTIGATION_ONLY", investigation_only)
+    assert {"search_email", "search_username", "search_domain", "search_phone", "scrape_url"} <= set(NON_PASSIVE)
+    assert [name for name in NON_PASSIVE if tp.is_tool_enabled(name)] == []
+
+
 def test_unknown_tool_is_never_enabled(active):
     assert not tp.is_tool_enabled("brand_new_tool")
 
