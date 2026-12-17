@@ -50,6 +50,7 @@ NAV = [
     {"label": "Open source", "href": REPO_URL, "section": "", "external": True},
     {"label": "Investigator Board", "href": HOSTED_URL, "section": "", "external": True},
     {"label": "Law enforcement", "href": "/law-enforcement/", "section": "law-enforcement", "external": False},
+    {"label": "Defence", "href": "/defence/", "section": "defence", "external": False},
     {"label": "Tools", "href": "/tools/", "section": "tools", "external": False},
     {"label": "Blog", "href": "/blog/", "section": "blog", "external": False},
     {"label": "Docs", "href": "/docs/", "section": "docs", "external": False},
@@ -59,6 +60,7 @@ FOOTER_GROUPS = [
         {"label": "Open source", "href": REPO_URL},
         {"label": "Investigator Board", "href": HOSTED_URL},
         {"label": "Law enforcement", "href": "/law-enforcement/"},
+        {"label": "Defence", "href": "/defence/"},
         {"label": "Tools", "href": "/tools/"},
     ]},
     {"title": "Trust", "links": [
@@ -77,7 +79,7 @@ FOOTER_GROUPS = [
         {"label": "Commercial", "href": "/commercial/"},
         {"label": "Contact", "href": CONTACT},
     ]},
-    {"title": "Guides", "links": GUIDES, "skip_section": "law-enforcement"},
+    {"title": "Guides", "links": GUIDES, "skip_sections": ("law-enforcement", "defence")},
 ]
 # (post url, image name in docs/assets/img/home/, alt text describing the photo)
 FEATURED_POSTS = [

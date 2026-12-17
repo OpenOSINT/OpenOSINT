@@ -1,11 +1,11 @@
 #!/usr/bin/env python
-"""Build the one-page law-enforcement brief (PDF) from the /law-enforcement/ page.
+"""Build the one-page PDF briefs for /law-enforcement/ and /defence/ from those pages.
 
-    python scripts/build_le_brief.py
+    python scripts/build_briefs.py
 
-The text comes from the elements marked data-brief="..." in site/content/pages/law-enforcement.html,
-so the brief says what the page says. Needs reportlab (pip install -e ".[pdf]").
-Fails if the brief no longer fits on one page.
+The text comes from the elements marked data-brief="..." in site/content/pages/<page>.html,
+so each brief says what its page says. Needs reportlab (pip install -e ".[pdf]").
+Fails if a brief no longer fits on one page.
 """
 
 from __future__ import annotations
@@ -13,18 +13,55 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PAGE = ROOT / "site" / "content" / "pages" / "law-enforcement.html"
-OUT = ROOT / "docs" / "law-enforcement" / "openosint-law-enforcement-brief.pdf"
-PAGE_URL = "https://openosint.tech/law-enforcement/"
 EMAIL = "commercial@openosint.tech"
 SECURITY_URL = "https://github.com/OpenOSINT/OpenOSINT/blob/main/SECURITY.md"
 ACCENT = "#1a5dab"
 VOID_TAGS = {"br", "img", "input", "meta", "link", "hr", "source"}
 REQUIRED_KEYS = ("what", "self-hosted", "hosted", "access", "case", "leaves")
+
+
+@dataclass(frozen=True)
+class Brief:
+    slug: str
+    heading: str
+    pdf_title: str
+    hosted_label: str
+    access_contact: str
+
+    @property
+    def page(self) -> Path:
+        return ROOT / "site" / "content" / "pages" / f"{self.slug}.html"
+
+    @property
+    def out(self) -> Path:
+        return ROOT / "docs" / self.slug / f"openosint-{self.slug}-brief.pdf"
+
+    @property
+    def url(self) -> str:
+        return f"https://openosint.tech/{self.slug}/"
+
+
+BRIEFS = (
+    Brief(
+        slug="law-enforcement",
+        heading="OpenOSINT for law enforcement and public agencies",
+        pdf_title="OpenOSINT for law enforcement: one-page brief",
+        hosted_label="B. Hosted Investigator Board.",
+        access_contact=f"Agency access: {EMAIL}, subject “Law enforcement access”",
+    ),
+    Brief(
+        slug="defence",
+        heading="OpenOSINT for defence and armed forces",
+        pdf_title="OpenOSINT for defence: one-page brief",
+        hosted_label="B. Hosted Investigator Board, for training only.",
+        access_contact=f"Defence access: {EMAIL}, subject “Defence access”",
+    ),
+)
 
 
 class BriefParser(HTMLParser):
@@ -61,12 +98,12 @@ class BriefParser(HTMLParser):
             self._parts.append(data)
 
 
-def extract(html: str) -> dict[str, list[str]]:
+def extract(brief: Brief) -> dict[str, list[str]]:
     parser = BriefParser()
-    parser.feed(html)
+    parser.feed(brief.page.read_text(encoding="utf-8"))
     missing = [k for k in REQUIRED_KEYS if k not in parser.blocks]
     if missing:
-        raise SystemExit(f"build_le_brief: no data-brief element for {missing} in {PAGE}")
+        raise SystemExit(f"build_briefs: no data-brief element for {missing} in {brief.page}")
     return parser.blocks
 
 
@@ -78,7 +115,7 @@ def fingerprint(blocks: dict[str, list[str]]) -> str:
     return "brief-sha256:" + hashlib.sha256(json.dumps(blocks, sort_keys=True).encode()).hexdigest()
 
 
-def build(blocks: dict[str, list[str]], out: Path) -> int:
+def build(brief: Brief, blocks: dict[str, list[str]], out: Path) -> int:
     """Write the PDF and return its page count."""
     from xml.sax.saxutils import escape
 
@@ -104,19 +141,21 @@ def build(blocks: dict[str, list[str]], out: Path) -> int:
         return ListFlowable([ListItem(para(t), leftIndent=12) for t in items], bulletType="bullet",
                             start="•", leftIndent=12, bulletFontSize=8)
 
+    limits = [f"{title}: {text}" for title, text in zip(blocks.get("not-title", []), blocks.get("not", []), strict=True)]
     story = [
-        para("OpenOSINT for law enforcement and public agencies", h1),
-        para(f"One-page brief · {PAGE_URL}", sub),
+        para(brief.heading, h1),
+        para(f"One-page brief · {brief.url}", sub),
         para("What it is", h2), *[para(t) for t in blocks["what"]],
         para("Two ways to run it", h2),
         Paragraph("<b>A. Self-hosted.</b> " + escape(blocks["self-hosted"][0]), body),
-        Paragraph("<b>B. Hosted Investigator Board.</b> " + escape(blocks["hosted"][0]), body),
+        Paragraph(f"<b>{brief.hosted_label}</b> " + escape(blocks["hosted"][0]), body),
         bullets(blocks["access"]),
         para("Case data on the hosted board", h2), *[para(t) for t in blocks["case"]],
+        *([para("What it is not", h2), bullets(limits)] if limits else []),
         para("What leaves your network", h2), *[para(t) for t in blocks["leaves"]],
         para("Contact", h2),
         bullets([
-            f"Agency access: {EMAIL}, subject “Law enforcement access”",
+            brief.access_contact,
             f"Instructor access: {EMAIL}, subject “Instructor access”",
             f"Security reports: {SECURITY_URL}",
             "Responsible: Tommaso Bertocchi, Trieste, Italy",
@@ -126,19 +165,22 @@ def build(blocks: dict[str, list[str]], out: Path) -> int:
     ]
     out.parent.mkdir(parents=True, exist_ok=True)
     doc = SimpleDocTemplate(str(out), pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm,
-                            bottomMargin=16 * mm, title="OpenOSINT for law enforcement: one-page brief",
-                            author="Tommaso Bertocchi", subject=PAGE_URL, keywords=fingerprint(blocks))
+                            bottomMargin=16 * mm, title=brief.pdf_title,
+                            author="Tommaso Bertocchi", subject=brief.url, keywords=fingerprint(blocks))
     doc.build(story)
     return doc.page
 
 
 def main() -> int:
-    pages = build(extract(PAGE.read_text(encoding="utf-8")), OUT)
-    if pages != 1:
-        print(f"build_le_brief: the brief runs to {pages} pages; shorten the data-brief text", file=sys.stderr)
-        return 1
-    print(f"wrote {OUT.relative_to(ROOT)}")
-    return 0
+    failed = False
+    for brief in BRIEFS:
+        pages = build(brief, extract(brief), brief.out)
+        if pages != 1:
+            print(f"build_briefs: {brief.slug} runs to {pages} pages; shorten its data-brief text", file=sys.stderr)
+            failed = True
+        else:
+            print(f"wrote {brief.out.relative_to(ROOT)}")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

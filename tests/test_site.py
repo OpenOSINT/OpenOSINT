@@ -30,15 +30,17 @@ def test_site_checks_pass_on_the_committed_site():
     assert check_site.run_checks() == []
 
 
-def test_law_enforcement_brief_is_one_page_and_matches_the_page(tmp_path):
+@pytest.mark.parametrize("slug", ["law-enforcement", "defence"])
+def test_brief_is_one_page_and_matches_its_page(slug, tmp_path):
     pytest.importorskip("reportlab")  # pdf extra
-    import build_le_brief
+    import build_briefs
 
-    blocks = build_le_brief.extract(build_le_brief.PAGE.read_text())
-    assert build_le_brief.build(blocks, tmp_path / "brief.pdf") == 1
+    brief = next(b for b in build_briefs.BRIEFS if b.slug == slug)
+    blocks = build_briefs.extract(brief)
+    assert build_briefs.build(brief, blocks, tmp_path / "brief.pdf") == 1
     # Compares the page text the PDF was built from, not PDF bytes (they vary by reportlab version).
-    # Rebuild with: python scripts/build_le_brief.py
-    assert build_le_brief.fingerprint(blocks).encode() in build_le_brief.OUT.read_bytes()
+    # Rebuild with: python scripts/build_briefs.py
+    assert build_briefs.fingerprint(blocks).encode() in brief.out.read_bytes()
 
 
 def test_docs_show_the_current_version():
