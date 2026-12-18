@@ -14,6 +14,7 @@ from openosint.checks_report import Check, checks_from_text, finalize
 from openosint.playbooks import runner
 
 NONE_RUN = "No checks were run"
+IN_PROGRESS = "Checks in progress"
 AI_LABEL = "written by an AI model"
 DNS_OK = "[DNS] Domain: example.com\n[DNS] A: 192.0.2.1\n[DNS] DKIM not checked: x"
 DNS_PARTIAL = (
@@ -98,7 +99,8 @@ class TestEveryPath:
         first_text = next(i for i, e in enumerate(events) if e["type"] == "text")
         before = [e for e in events[:first_text] if e["type"] == "checks"]
         assert before and AI_LABEL in before[-1]["content"]
-        assert ("## Checks" if calls else NONE_RUN) in before[-1]["content"]
+        assert calls or IN_PROGRESS in before[0]["content"]
+        assert ("## Checks" if calls else NONE_RUN) in [e for e in events if e["type"] == "checks"][-1]["content"]
 
     def test_browser_loop_endpoint(self, text, calls):
         body = {"calls": [{"tool": c.name, "input": "example.com", "output": c.result} for c in calls], "text": text}
@@ -150,6 +152,28 @@ async def test_list_follows_each_tool_at_once_and_text_streams_by_sentence():
     texts = [(n, e["content"]) for n, e in seen if e["type"] == "text"]
     assert texts[0] == (2, "It resolves. ") and len(texts) >= 3  # released while later pieces are still to come
     assert "".join(t for _, t in texts) == "It resolves. It uses one address. And more"
+
+
+@pytest.mark.parametrize("ending", ["done", "error"])
+@pytest.mark.parametrize("tools", [0, 1, 2])
+async def test_no_checks_were_run_is_only_said_when_the_turn_has_ended(tools, ending):
+    position = []
+
+    async def events():
+        yield {"type": "text", "content": "Let me look. "}
+        for _ in range(tools):
+            position.append("running")
+            yield {"type": "tool_start", "tool": "search_dns", "input": "example.com"}
+            yield {"type": "tool_result", "tool": "search_dns", "output": DNS_OK, "elapsed": 0}
+            yield {"type": "text", "content": "One more. "}
+        position.append("ended")
+        yield {"type": ending, "message": "x"}
+
+    shown = [(position[-1:], e["content"]) async for e in ws._with_checks(events(), []) if e["type"] == "checks"]
+    assert all(at == ["ended"] for at, text in shown if NONE_RUN in text)
+    assert (NONE_RUN in shown[-1][1]) is (tools == 0) and IN_PROGRESS not in shown[-1][1]
+    assert IN_PROGRESS in shown[0][1]
+    assert sum(IN_PROGRESS in text for _, text in shown) == 1 + tools  # before the first tool, and while each one runs
 
 
 async def test_list_survives_an_error_in_the_stream():

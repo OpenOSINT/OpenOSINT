@@ -17,6 +17,7 @@ from openosint.tool_policy import TOOL_POLICY, is_tool_enabled
 HEADING = "## Checks"
 _NOTE = "*Written by OpenOSINT, not by the model. A check that failed or did not run says nothing about the target.*"
 NONE_RUN = "**No checks were run.**"
+IN_PROGRESS = "*Checks in progress.*"
 _LABEL_START = "*The text below was written by an AI model and can be wrong."
 _LABEL = f"{_LABEL_START} The checks list above is the authoritative part.*"
 _LABEL_NO_LIST = f"{_LABEL_START}*"
@@ -253,8 +254,13 @@ def section(checks: list[Check]) -> str:
     return "\n".join([HEADING, _NOTE, "", *list_lines({**groups, "Not run": not_run})])
 
 
-def preamble(checks: list[Check]) -> str:
-    """Everything that goes before the model's text: the list, then who wrote the rest."""
+def preamble(checks: list[Check], in_progress: bool = False) -> str:
+    """Everything that goes before the model's text: the list, then who wrote the rest.
+
+    *in_progress*: a tool is running, or may still run. Only a finished turn can say that nothing ran.
+    """
+    if in_progress:
+        return f"{IN_PROGRESS}\n\n{_LABEL_NO_LIST}\n\n"
     return f"{section(checks)}\n\n{_LABEL if checks else _LABEL_NO_LIST}\n\n"
 
 

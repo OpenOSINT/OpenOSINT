@@ -239,7 +239,7 @@
 <h2 id="ai-provider">AI provider</h2>
 <p>The chat follows the rule of the command line: <code>OPENOSINT_PROVIDER</code> first, also over a key typed in the browser; otherwise the only provider that is configured. With several (<code>ANTHROPIC_API_KEY</code>, <code>OPENAI_BASE_URL</code>, <code>OLLAMA_HOST</code>) and no choice, it stops, says so and sends nothing. With none, it looks for Ollama on <code>localhost:11434</code>.</p>
 <h2 id="reading-an-answer">Reading an answer</h2>
-<p>The box at the top lists the checks that found something, found nothing, failed or did not run. Code writes it and updates it as tools finish. The text below is written by an AI model and can be wrong; see <a href="/docs/safety/">Safety</a>.</p>
+<p>The box at the top lists the checks that found something, found nothing, failed or did not run. Code writes it and updates it as tools finish; until then it says "Checks in progress". The text below is written by an AI model and can be wrong; see <a href="/docs/safety/">Safety</a>.</p>
 <h2 id="files-it-writes">Files it writes</h2>
 <p>The graph database and session history live in the data directory. The web UI writes no reports; CLI and REPL reports go to <code>./reports/</code>.</p>
       <nav class="pager" aria-label="Previous and next page"><a class="prev" href="/docs/mcp/" rel="prev"><small>Previous</small>MCP server</a><a class="next" href="/docs/configuration/" rel="next"><small>Next</small>Configuration</a>

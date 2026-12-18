@@ -117,7 +117,7 @@ async def test_web_chat_filters_the_stream():
     seen = [e async for e in ws._with_checks(events(), [])]
     text = "".join(e["content"] for e in seen if e["type"] == "text")
     assert "breaches found" not in text and "It resolves." in text
-    assert "## Checks" in next(e["content"] for e in seen if e["type"] == "checks")
+    assert "## Checks" in [e["content"] for e in seen if e["type"] == "checks"][-1]
     assert seen[-1] == {"type": "done"}
     json.dumps(seen)
 

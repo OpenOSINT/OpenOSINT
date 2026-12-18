@@ -83,7 +83,7 @@ The chat follows the rule of the command line: `OPENOSINT_PROVIDER` first, also 
 
 ## Reading an answer
 
-The box at the top lists the checks that found something, found nothing, failed or did not run. Code writes it and updates it as tools finish. The text below is written by an AI model and can be wrong; see [Safety](/docs/safety/).
+The box at the top lists the checks that found something, found nothing, failed or did not run. Code writes it and updates it as tools finish; until then it says "Checks in progress". The text below is written by an AI model and can be wrong; see [Safety](/docs/safety/).
 
 ## Files it writes
 

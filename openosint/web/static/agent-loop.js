@@ -48,12 +48,12 @@ async function _fetchPolicy() {
 }
 
 // The list of checks and the filtered text, both made by the server's code.
-async function _fetchChecks(calls, history, text) {
+async function _fetchChecks(calls, history, text, inProgress) {
   const base = (window.OPENOSINT_CONFIG?.proxyBaseUrl || '').replace(/\/$/, '');
   const resp = await fetch(`${base}/api/checks`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ calls, history, text }),
+    body: JSON.stringify({ calls, history, text, in_progress: inProgress }),
   });
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   return resp.json();
@@ -237,10 +237,11 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
   // rounds are bounded by the call cap too.
   const { maxToolCalls } = policy;
   const ran = [];
-  // Emits the list, then the text. Without the list, the text is not shown.
-  const report = async (text = '') => {
+  // Emits the list, then the text. Without the list, the text is not shown. Only a finished turn
+  // (inProgress false) can say that no checks were run.
+  const report = async (text = '', inProgress = false) => {
     try {
-      const { checks, text: shown } = await _fetchChecks(ran, history, text);
+      const { checks, text: shown } = await _fetchChecks(ran, history, text, inProgress);
       onEvent({ type: 'checks', content: checks });
       if (shown) onEvent({ type: 'text', content: shown });
       return true;
@@ -263,12 +264,13 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
     try {
       response = await adapter.chat(messages, toolDefs, outerSignal);
     } catch (err) {
-      if (err.name === 'AbortError') { onEvent({ type: 'done' }); return; }
-      onEvent({ type: 'error', message: err.message });
+      await report();
+      onEvent(err.name === 'AbortError' ? { type: 'done' } : { type: 'error', message: err.message });
       return;
     }
 
-    if (response.text && !(await report(response.text))) return;
+    const isLast = !response.toolCalls?.length;
+    if ((response.text || isLast) && !(await report(response.text || '', !isLast && !ran.length))) return;
 
     if (!response.toolCalls?.length) {
       onEvent({ type: 'done' });
@@ -277,6 +279,7 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
 
     for (const call of response.toolCalls) {
       if (toolCallsUsed >= maxToolCalls) {
+        await report();
         onEvent({
           type: 'max_tool_calls',
           limit: maxToolCalls,
@@ -291,6 +294,7 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
         Object.values(call.input || {}).find(v => typeof v === 'string') ||
         '';
 
+      if (!(await report('', true))) return;
       // tool_start fires immediately — triggers spinner in the UI.
       onEvent({ type: 'tool_start', tool: call.name, input: String(inputValue) });
 

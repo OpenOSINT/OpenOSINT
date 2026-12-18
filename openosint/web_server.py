@@ -1149,6 +1149,7 @@ class ChecksRequest(BaseModel):
     calls: list[RanTool] = Field(default=[], max_length=500)
     history: list[dict] = Field(default=[], max_length=1000)
     text: str = Field(default="", max_length=1_000_000)
+    in_progress: bool = False  # a tool is running, or the turn goes on
 
 
 class OpenAITestRequest(BaseModel):
@@ -1263,19 +1264,20 @@ def _model_history(history: list[dict]) -> list[dict]:
 async def _with_checks(events: AsyncIterator[dict], history: list[dict]) -> AsyncIterator[dict]:
     """Put the code-written list of checks before the streamed text, and filter the text.
 
-    A ``checks`` event follows every tool result and precedes the first text. Each one replaces the one
-    before it. Text passes on sentence by sentence, so a sentence is complete when it is judged.
+    A ``checks`` event precedes the first text, marks a running tool ("Checks in progress") and follows
+    every tool result. Each one replaces the one before it. "No checks were run" is only said at the end
+    of the turn. Text passes on sentence by sentence, so a sentence is complete when it is judged.
     """
     checks = _earlier_checks(history)
     claims = ClaimFilter(checks)
     pending = ""  # what the running tool was asked
-    has_list = False
+    shown = ""  # the list as the reader sees it now
     async for event in events:
         kind = event.get("type")
         if kind == "text":
-            if not has_list:
-                has_list = True
-                yield {"type": "checks", "content": preamble(checks)}
+            if not shown:
+                shown = preamble(checks, in_progress=not checks)
+                yield {"type": "checks", "content": shown}
             text = claims.feed(event.get("content") or "")
             if text:
                 yield {**event, "content": text}
@@ -1285,16 +1287,18 @@ async def _with_checks(events: AsyncIterator[dict], history: list[dict]) -> Asyn
             text = claims.flush()
             if text:
                 yield {"type": "text", "content": text}
+            shown = preamble(checks, in_progress=True)
+            yield {"type": "checks", "content": shown}
         elif kind == "tool_result":
             checks.append(Check(event.get("tool", ""), target_of(pending), event.get("output") or ""))
-            has_list = True
+            shown = preamble(checks)
             yield event
-            yield {"type": "checks", "content": preamble(checks)}
+            yield {"type": "checks", "content": shown}
             continue
         elif kind in ("done", "error"):
-            if not has_list:
-                has_list = True
-                yield {"type": "checks", "content": preamble(checks)}
+            if shown != preamble(checks):
+                shown = preamble(checks)
+                yield {"type": "checks", "content": shown}
             text = claims.finish()
             if text:
                 yield {"type": "text", "content": text}
@@ -2437,7 +2441,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
     async def checks_for_browser_loop(req: ChecksRequest):
         ran = [Check(c.tool, target_of(c.input), c.output) for c in req.calls]
         checks = [*_earlier_checks(req.history), *ran]
-        return {"checks": preamble(checks), "text": filtered(req.text, checks)}
+        return {"checks": preamble(checks, in_progress=req.in_progress), "text": filtered(req.text, checks)}
 
     # ------------------------------------------------------------------
     # POST /api/setup  — save API keys to .env
