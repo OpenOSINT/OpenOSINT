@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
-import shutil
+
+import json
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.node_version import needs_node
 from tests.test_outcome_matrix import ENTRY, PROVIDERS, _browser, _visible, setup, stand_in, web_url  # noqa: F401
 
 from openosint import agent, mcp_server, multi_target
 from openosint import web_server as ws
 
 CRASHES = ["boom", "No module named 'x'", "No users found", "[DNS] Domain: example.com", ""]
-needs_node = pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 
 
 def _crash(text):
@@ -106,7 +107,7 @@ async def test_a_crash_is_a_failed_check_in_the_other_paths(monkeypatch, setup, 
     _assert_failed((await mcp_server.call_tool("investigate_multi", {"targets": ["example.com"]})).content[0].text)
     stand_in.steps = ["tool", "text"]
     body = _local().post("/api/chat", json={"message": "example.com"}).text
-    _assert_failed(body.replace("\\n", "\n"))
+    _assert_failed(_visible([json.loads(line[6:]) for line in body.splitlines() if line.startswith("data: ")]))
     assert '"outcome": "not_checked"' in body  # what the page shows on the tool's card
 
 

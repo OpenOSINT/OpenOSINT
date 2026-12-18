@@ -10,7 +10,6 @@ import asyncio
 import base64
 import json
 import re
-import shutil
 import subprocess
 import threading
 import time
@@ -20,6 +19,7 @@ from pathlib import Path
 import pytest
 import uvicorn
 from fastapi.testclient import TestClient
+from tests.node_version import needs_node
 from tests.model_stand_in import FAKE_KEY, StandIn
 
 from openosint import agent, mcp_server, multi_target, providers, repl
@@ -199,7 +199,7 @@ class TestMatrix:
                 history = [{"role": "user", "content": "example.com"}, {"role": "assistant", "content": _visible(events)}]
         _assert_reads_well(_visible(events), outcome)
 
-    @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+    @needs_node
     @pytest.mark.parametrize("outcome", OUTCOMES)
     def test_web_browser_key(self, setup, stand_in, web_url, provider, outcome):
         setup(provider, outcome)

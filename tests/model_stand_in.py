@@ -23,6 +23,9 @@ class StandIn:
             def log_message(self, *args):
                 pass
 
+            def do_GET(self):  # /api/tags: the page asks whether Ollama is there
+                self._send(200, "application/json", '{"models": []}')
+
             def do_POST(self):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 outer.requests.append(body)

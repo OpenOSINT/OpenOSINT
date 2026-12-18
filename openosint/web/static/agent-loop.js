@@ -6,7 +6,8 @@
  * adapterSettings: { provider, apiKey, baseUrl, model }
  * toolKeys:        { [ENV_VAR_NAME]: "value", ... }  — tool API keys from sessionStorage
  * onEvent:         function({ type, ... }) — same shape as the server SSE events:
- *   { type: 'checks',         content }            — list written by code; replaces the one before it
+ *   { type: 'checks',         content, if_lost }   — list written by code; replaces the one before it.
+ *                                                    if_lost: the list to show when nothing more arrives
  *   { type: 'text',           content }
  *   { type: 'tool_start',     tool, input }
  *   { type: 'tool_result',    tool, output, elapsed, isError, isDemo }
@@ -66,7 +67,7 @@ const _withoutList = text => {
   if (at >= 0) return text.slice(at).replace(/^[^\n]*\n*/, '');
   return text
     .replace(/^## Checks\n\*[^\n]*\n\n(?:- \*\*[^\n]*(?:\n|$))+(?:\n\*Earlier checks[^\n]*)?\s*/, '')
-    .replace(/^\*\*No (?:new )?checks were run[^\n]*\s*/, '');
+    .replace(/^\*\*(?:No (?:new )?checks were run|The connection broke before the list)[^\n]*\s*/, '');
 };
 
 /**
@@ -251,13 +252,13 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
   let hasText = false, lostText = false;
   // Emits the list, then the text. Without the list, the text is not shown. The states are those of
   // POST /api/checks; only a finished turn (answered, stopped) can say that no checks were run.
-  const report = async (state, text = '') => {
+  const report = async (state, text = '', started) => {
     try {
-      const request = { calls: ran, history, text, state, has_text: hasText, lost_text: lostText };
-      const { checks, text: shown, has_text: has } = await _fetchChecks(request);
+      const request = { calls: ran, history, text, state, has_text: hasText, lost_text: lostText, started };
+      const { checks, text: shown, has_text: has, if_lost } = await _fetchChecks(request);
       hasText = has;
       lostText = lostText || (!!text.trim() && !shown);
-      onEvent({ type: 'checks', content: checks });
+      onEvent({ type: 'checks', content: checks, if_lost });
       if (shown) onEvent({ type: 'text', content: shown });
       return true;
     } catch (err) {
@@ -310,7 +311,7 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
         Object.values(call.input || {}).find(v => typeof v === 'string') ||
         '';
 
-      if (!(await report('running'))) return;
+      if (!(await report('running', '', { tool: call.name, input: String(inputValue) }))) return;
       // tool_start fires immediately — triggers spinner in the UI.
       onEvent({ type: 'tool_start', tool: call.name, input: String(inputValue) });
 

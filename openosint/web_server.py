@@ -59,6 +59,7 @@ from openosint.checks_report import (
     checks_from_text,
     failure_line,
     filtered,
+    lost,
     narrative_of,
     preamble,
     target_of,
@@ -1171,6 +1172,7 @@ class ChecksRequest(BaseModel):
     state: Literal["running", "waiting", "answered", "stopped"] = "answered"
     has_text: bool = False  # the page already shows text of this answer
     lost_text: bool = False  # the filter removed text of this answer
+    started: RanTool | None = None  # the tool about to run; the reply then has "if_lost"
 
 
 class OpenAITestRequest(BaseModel):
@@ -1295,6 +1297,11 @@ def _model_failed(why: str) -> dict:
     return {"type": "error", "message": failure_line(why).replace("**", "")}
 
 
+def _if_lost(started: Check, ran: list[Check], earlier: list[Check], has_text: bool) -> str:
+    """The list to show when nothing more arrives. Sent before a tool runs: once the server is gone, nobody can write it."""
+    return preamble([*ran, started], earlier, has_text=has_text)
+
+
 async def _until_end(events: AsyncIterator[dict]) -> AsyncIterator[dict]:
     """Pass events on; an exception, or a stream that just stops, becomes the error event that ends the turn."""
     kind = ""
@@ -1314,13 +1321,15 @@ async def _with_checks(events: AsyncIterator[dict], history: list[dict]) -> Asyn
 
     A ``checks`` event precedes the first text, marks a running tool ("Checks in progress") and follows
     every tool result. Each one replaces the one before it. "No checks were run" is only said at the end
-    of the turn. Text passes on sentence by sentence, so a sentence is complete when it is judged.
+    of the turn. Before a tool runs, the event also has ``if_lost``: the list for a page that gets nothing
+    more, with that tool as not completed. Text passes on sentence by sentence, so a sentence is complete when it is judged.
     """
     earlier = _earlier_checks(history)
     ran: list[Check] = []
     known = list(earlier)  # shared with the filter
     claims = ClaimFilter(known)
     pending = ""  # what the running tool was asked
+    started: Check | None = None  # the running tool
     shown = ""  # the list as the reader sees it now
     wrote = has_text = False  # the model sent text; some of it passed the filter
     async for event in _until_end(events):
@@ -1342,10 +1351,12 @@ async def _with_checks(events: AsyncIterator[dict], history: list[dict]) -> Asyn
                 has_text = has_text or bool(text.strip())
                 yield {"type": "text", "content": text}
             shown = preamble(ran, earlier, in_progress=True)
-            yield {"type": "checks", "content": shown}
+            started = lost(event.get("tool", ""), pending)
+            yield {"type": "checks", "content": shown, "if_lost": _if_lost(started, ran, earlier, has_text)}
         elif kind == "tool_result":
             check = Check(event.get("tool", ""), target_of(pending), event.get("output") or "")
             event = {**event, "outcome": check.outcome.value}
+            started = None
             ran.append(check)
             known.append(check)
             shown = preamble(ran, earlier)
@@ -1353,6 +1364,9 @@ async def _with_checks(events: AsyncIterator[dict], history: list[dict]) -> Asyn
             yield {"type": "checks", "content": shown}
             continue
         elif kind in ("done", "error"):
+            if started:  # the stream broke while it ran
+                ran.append(started)
+                known.append(started)
             text = claims.finish()
             has_text = has_text or bool(text.strip())
             final = preamble(ran, earlier, has_text=has_text)
@@ -2520,6 +2534,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             "checks": preamble(
                 ran, earlier, in_progress=req.state == "running", has_text=has_text or req.state == "waiting"
             ),
+            "if_lost": _if_lost(lost(req.started.tool, req.started.input), ran, earlier, has_text) if req.started else "",
             "text": text,
             "has_text": has_text,
         }

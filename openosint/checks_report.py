@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from openosint.outcome import NOT_CHECKED_LINE, Outcome, classify, not_checked_parts
 from openosint.tool_policy import TOOL_POLICY, is_tool_enabled
@@ -22,10 +22,13 @@ from openosint.tool_policy import TOOL_POLICY, is_tool_enabled
 IP2LOCATION_FIELDS = ("is_proxy", "is_vpn", "is_tor", "is_data_center", "threat")
 
 HEADING = "## Checks"
+_NOT_COMPLETED = "Not completed"  # a line of its own, only when there is such a check
 _NOTE = "*Written by OpenOSINT, not by the model. A check that failed or did not run says nothing about the target.*"
 NONE_RUN = "**No checks were run.**"
 _EARLIER = "Earlier checks in this conversation are listed above."
 NO_NEW = f"**No new checks were run for this message.** {_EARLIER}"
+# The page writes this when the connection broke before it heard of any check (web/index.html, _remember).
+LIST_LOST = "**The connection broke before the list of checks was ready.**"
 NO_TEXT = "**The AI model returned no text.**"
 ALL_REMOVED = "**The AI model's text is not shown: every sentence claimed an absence that no check supports.**"
 IN_PROGRESS = "*Checks in progress.*"
@@ -45,6 +48,7 @@ class Check:
     target: str
     result: str = ""
     known_outcome: Outcome | None = None  # set when read back from an earlier answer
+    is_lost: bool = False  # it started, and its result never came back
 
     @property
     def outcome(self) -> Outcome:
@@ -262,6 +266,11 @@ def group_check(entry: str, outcome: Outcome, failed_parts: list[str]) -> dict[s
     return {name: [f"{entry}, incomplete"], "Failed": [f"{entry}: {reasons}"]}
 
 
+def lost(tool: str, tool_input: object) -> Check:
+    """A check that started and gave no result, because the connection or the stream broke."""
+    return Check(tool, target_of(tool_input), known_outcome=Outcome.NOT_CHECKED, is_lost=True)
+
+
 def section(checks: list[Check], earlier: list[Check] | tuple[Check, ...] = ()) -> str:
     """What code knows about the checks of one message, or one line when there were none.
 
@@ -270,8 +279,10 @@ def section(checks: list[Check], earlier: list[Check] | tuple[Check, ...] = ()) 
     """
     if not checks:
         return NO_NEW if earlier else NONE_RUN
-    placed = [group_check(_entry(c), c.outcome, c.failed_parts) for c in checks]
+    placed = [group_check(_entry(c), c.outcome, c.failed_parts) for c in checks if not c.is_lost]
     groups = {name: [e for p in placed for e in p.get(name, [])] for name in ("Found", "Nothing found", "Failed")}
+    if any(c.is_lost for c in checks):
+        groups[_NOT_COMPLETED] = [_entry(c) for c in checks if c.is_lost]
     ran = {c.tool for c in (*earlier, *checks)}
     idle = [t for t in TOOL_POLICY if t not in ran and t not in _NOT_LOOKUPS]
     not_run = [t if is_tool_enabled(t) else f"{t} (off in passive mode)" for t in idle]
@@ -313,7 +324,7 @@ def finalize(content: str, checks: list[Check], earlier: list[Check] | tuple[Che
 
 _LEADING_SECTION_RE = re.compile(
     rf"(?:{re.escape(HEADING)}\n{re.escape(_NOTE)}\n\n(?:- \*\*.*(?:\n|$))+(?:\n\*{re.escape(_EARLIER)}\*)?"
-    rf"|{re.escape(NONE_RUN)}|{re.escape(NO_NEW)})\s*"
+    rf"|{re.escape(NONE_RUN)}|{re.escape(NO_NEW)}|{re.escape(LIST_LOST)})\s*"
 )
 
 
@@ -339,15 +350,17 @@ def _read_entry(entry: str, outcome: Outcome, failures: dict[tuple[str, str], st
 
 def checks_from_text(text: str) -> list[Check]:
     """The checks listed in an earlier answer (the web chat only gets the conversation back as text)."""
-    found: list[Check] = []
+    # What ran is not known, so a later message cannot say that nothing did.
+    found: list[Check] = [lost("", "")] if text.startswith(LIST_LOST) else []
     for part in text.split(HEADING)[1:]:
-        lines = {name: re.search(rf"^- \*\*{name}:\*\* (.*)$", part, re.MULTILINE) for name in ("Found", "Nothing found", "Failed")}
+        lines = {name: re.search(rf"^- \*\*{name}:\*\* (.*)$", part, re.MULTILINE) for name in ("Found", "Nothing found", "Failed", _NOT_COMPLETED)}
         entries = {name: match[1].split("; ") if match else [] for name, match in lines.items()}
         partial = [m for e in entries["Failed"] if (m := _ENTRY_RE.fullmatch(e.strip())) and m[3]]
         failures = {(m[1], m[2]): m[3] for m in partial}
         whole = [e for e in entries["Failed"] if e not in {m[0] for m in partial}]
         for names, outcome in ((entries["Found"], Outcome.FOUND), (entries["Nothing found"], Outcome.NOT_FOUND), (whole, Outcome.NOT_CHECKED)):
             found += [c for e in names if (c := _read_entry(e, outcome, failures))]
+        found += [replace(c, is_lost=True) for e in entries[_NOT_COMPLETED] if (c := _read_entry(e, Outcome.NOT_CHECKED, {}))]
     return found
 
 

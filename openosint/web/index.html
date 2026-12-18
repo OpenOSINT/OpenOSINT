@@ -1295,7 +1295,7 @@ document.addEventListener('alpine:init', () => {
 
       const onEvent = (evt) => {
         if (evt.type === 'checks') {
-          this._showChecks(msgIdx, evt.content);
+          this._showChecks(msgIdx, evt.content, evt.if_lost);
 
         } else if (evt.type === 'text') {
           const parts = this.messages[msgIdx].parts;
@@ -1415,6 +1415,7 @@ document.addEventListener('alpine:init', () => {
       };
 
       let fullText = '';
+      let isOver = false;  // the server said that the answer is complete
       try {
         const resp = await fetch('/api/chat', {
           method: 'POST',
@@ -1440,7 +1441,6 @@ document.addEventListener('alpine:init', () => {
         const decoder = new TextDecoder();
         let buffer = '';
         let curText = null;
-        let gotEvent = false;
 
         const flushText = () => { if (curText) { curText.streaming = false; curText = null; } };
 
@@ -1458,10 +1458,10 @@ document.addEventListener('alpine:init', () => {
             if (!raw) continue;
             let evt;
             try { evt = JSON.parse(raw); } catch (e) { console.warn('SSE parse error:', line, e); continue; }
-            gotEvent = true;
+            isOver = ['done', 'error', 'max_rounds', 'max_tool_calls'].includes(evt.type);
 
             if (evt.type === 'checks') {
-              this._showChecks(msgIdx, evt.content);
+              this._showChecks(msgIdx, evt.content, evt.if_lost);
 
             } else if (evt.type === 'text') {
               if (!curText) {
@@ -1543,30 +1543,33 @@ document.addEventListener('alpine:init', () => {
       } catch (err) {
         this.messages[msgIdx].parts.push({ type: 'text', content: `Connection error: ${err.message}`, streaming: false, failed: true });
       }
-      this._remember(msgIdx, fullText);
+      this._remember(msgIdx, fullText, !isOver);
     },
 
     // The list of checks written by code: pinned above the model's text, replaced as tools finish.
-    _showChecks(msgIdx, content) {
+    // ifLost comes before a tool runs: the list for when the connection breaks and nothing newer arrives.
+    _showChecks(msgIdx, content, ifLost = '') {
       const parts = this.messages[msgIdx].parts;
       const shown = parts.find(p => p.type === 'checks');
       const isList = !content.startsWith('*Checks in progress.*');
-      if (shown) { shown.content = content; if (isList) shown.lastList = content; }
-      else parts.unshift({ type: 'checks', content, lastList: isList ? content : '' });
+      const last = isList ? content : ifLost;
+      if (shown) { shown.content = content; if (last) shown.lastList = last; }
+      else parts.unshift({ type: 'checks', content, lastList: last });
       this.scrollToBottom();
     },
 
     // Kept for every answer, also without text, so that a later message still knows which checks ran.
-    _remember(msgIdx, text) {
+    // isLost: the connection broke, perhaps before the page heard of a tool. The server knows this line too.
+    _remember(msgIdx, text, isLost = false) {
+      const unknown = '**The connection broke before the list of checks was ready.**\n\n';
       const parts = this.messages[msgIdx].parts;
       for (const p of parts.filter(p => p.type === 'tool' && p.status === 'running')) {
         p.status = 'error';
         p.output = 'The connection broke while this check was running, so it did not complete.';
       }
+      if (isLost && !parts.some(p => p.type === 'checks')) parts.unshift({ type: 'checks', content: unknown, lastList: unknown });
       const shown = parts.find(p => p.type === 'checks');
-      if (shown && shown.content !== shown.lastList) {  // the connection broke while a tool was running
-        shown.content = shown.lastList || '**The connection broke before the list of checks was ready.**\n\n';
-      }
+      if (shown && shown.content !== shown.lastList) shown.content = shown.lastList || unknown;  // it broke while a tool ran
       const list = shown?.content || '';
       const entry = window._historyEntry(list, text, parts.filter(p => p.type === 'tool'));
       if (entry) this.chatHistory.push({ role: 'assistant', content: entry });

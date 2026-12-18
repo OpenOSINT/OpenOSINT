@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -15,6 +14,7 @@ from openosint import agent, model_errors, repl
 from openosint import web_server as ws
 from openosint.agent import AgentResponse, OllamaAgent, OpenOSINTAgent, ToolCall
 from openosint.checks_report import ALL_REMOVED, Check, finalize, narrative_of
+from tests.node_version import needs_node
 from tests.model_stand_in import FAKE_KEY, StandIn
 
 ROOT = Path(__file__).parent.parent
@@ -172,7 +172,7 @@ async def test_an_empty_answer_does_not_leave_an_empty_message_for_the_provider(
     assert all(m["content"] for m in stand_in.requests[-1]["messages"])
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+@needs_node
 def test_a_reply_that_is_not_json_is_not_quoted_by_the_browser():
     script = (
         "globalThis.window={}; const {createAdapter} = await import('../openosint/web/static/adapters.js');"
@@ -198,7 +198,7 @@ async def test_text_the_filter_removed_is_explained_in_the_web_chat():
     assert client.post("/api/checks", json={"calls": [call], "text": FALSE_CLAIM}).json()["text"] == ALL_REMOVED
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+@needs_node
 @pytest.mark.parametrize("ending", ["error", "done"])
 async def test_the_message_after_a_failed_one_still_knows_the_checks(ending):
     """The page's own history rule, run in Node: an answer without text keeps its list."""

@@ -196,8 +196,6 @@ Found in our own tests of December 2026 and not yet fixed:
 - The Shodan lookup does not end at its own time limit if the source never answers.
 - Without a network, the email search prints holehe's whole Python traceback as the reason.
 - The checks list can name the wrong target for tools with several arguments, such as `search_footprint (3)`.
-- Web chat with a key set on the server: when the connection breaks while a tool runs, the list of checks still names that
-  tool under "Not run". If it was the first tool, the next message says "No checks were run".
 - Links to this document from the website work only once the version that contains it is published.
 
 Minor:
