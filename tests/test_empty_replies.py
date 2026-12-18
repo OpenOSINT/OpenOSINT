@@ -8,8 +8,8 @@ import types
 import pytest
 
 from openosint.checks_report import Check, checks_from_text, finalize
-from openosint.outcome import Outcome, classify
-from openosint.tools import search_abuseipdb, search_breach, search_github, search_shodan, search_virustotal
+from openosint.outcome import Outcome, classify, not_checked_parts
+from openosint.tools import search_abuseipdb, search_breach, search_github, search_ip2location, search_shodan, search_virustotal
 
 
 class Reply:
@@ -149,3 +149,46 @@ async def test_shodan_answers_are_unchanged(monkeypatch):
     assert classify(await search_shodan.run_shodan_osint("nginx", api_key="x")) is Outcome.NOT_FOUND
     _shodan(monkeypatch, {"ip_str": "192.0.2.1", "data": [{"port": 443}]})
     assert "Open ports: 443" in await search_shodan.run_shodan_osint("192.0.2.1", api_key="x")
+
+
+# -- a reply that says it is not complete ------------------------------------------
+
+
+@pytest.mark.parametrize("body", [{"total_count": 0, "incomplete_results": True, "items": []}, {"total_count": 3, "items": []}])
+async def test_github_search_that_did_not_finish_is_not_nothing_found(monkeypatch, body):
+    _github(monkeypatch, {"/search/": body, "/users/": None})
+    out = await search_github.run_github_osint("SonoTommy")
+    assert classify(out) is Outcome.NOT_CHECKED and "did not finish" in out and "No users" not in out
+
+
+async def test_github_search_that_did_not_finish_shows_what_it_has(monkeypatch):
+    body = {"total_count": 1, "incomplete_results": True, "items": [{"login": "SonoTommy"}]}
+    _github(monkeypatch, {"/search/": body, "/users/": None})
+    out = await search_github.run_github_osint("SonoTommy")
+    assert classify(out) is Outcome.FOUND and "SonoTommy" in out and not_checked_parts(out)
+
+
+def test_shodan_matches_that_were_not_sent_are_not_nothing_found():
+    with pytest.raises(search_shodan.OSINTError):
+        search_shodan._format_search({"total": 7, "matches": []}, "x")
+
+
+@pytest.mark.parametrize("stats", [{"harmless": 60}, {"malicious": 0, "suspicious": 0, "harmless": 0, "undetected": 0}])
+async def test_virustotal_incomplete_counts_are_not_zero_detections(monkeypatch, stats):
+    _answer(monkeypatch, search_virustotal, {"data": {"attributes": {"last_analysis_stats": stats}}})
+    out = await search_virustotal.run_virustotal_osint("openosint.tech", api_key="x")
+    assert "[not checked] scan results" in out and "Malicious" not in out
+
+
+def test_virustotal_analysis_still_running_is_not_a_result():
+    stats = {"malicious": 0, "suspicious": 0, "harmless": 3, "undetected": 0}
+    running = {"data": {"attributes": {"status": "in-progress", "stats": stats}}}
+    done = {"data": {"attributes": {"status": "completed", "stats": stats}}}
+    assert not_checked_parts(search_virustotal._format_url_analysis(running, "https://openosint.tech"))
+    assert "Malicious: 0" in search_virustotal._format_url_analysis(done, "https://openosint.tech")
+
+
+@pytest.mark.parametrize("body", [{}, [], None])
+async def test_ip2location_says_the_reply_was_empty(monkeypatch, body):
+    monkeypatch.setattr(search_ip2location, "_fetch_ip2location_data", lambda *a: body)
+    assert _is_failed(await search_ip2location.run_ip2location_osint("192.0.2.1", api_key="x"))

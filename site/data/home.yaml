@@ -1,3 +1,3 @@
 title: OpenOSINT
 seo_title: "OpenOSINT: the OSINT toolkit for AI agents"
-description: "The OSINT toolkit for AI agents: Agent Skill, MCP server and CLI. Passive by default, no API keys to start, every finding cites its tool call."
+description: "The OSINT toolkit for AI agents: Agent Skill, MCP server and CLI. Passive by default, no API keys to start. The skill asks agents to cite their tool calls."

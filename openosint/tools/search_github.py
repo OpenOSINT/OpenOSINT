@@ -30,6 +30,7 @@ _MAX_REPOS = 10
 _COMMIT_REPOS_SAMPLE = 3
 _COMMITS_PER_REPO = 5
 _EMPTY_REPLY = "GitHub returned an empty or unexpected reply, so nothing is known about this query."
+_UNFINISHED = "GitHub did not finish the search, so there can be matches it did not send."
 
 
 def _build_headers(token: str | None) -> dict[str, str]:
@@ -102,7 +103,8 @@ async def _discover_emails(
     return emails, failed
 
 
-async def _search_users(session: aiohttp.ClientSession, query: str) -> list[dict]:
+async def _search_users(session: aiohttp.ClientSession, query: str) -> tuple[list[dict], bool]:
+    """(matches, whether GitHub finished the search)."""
     data = await _get(
         session,
         f"{_API_BASE}/search/users",
@@ -110,7 +112,10 @@ async def _search_users(session: aiohttp.ClientSession, query: str) -> list[dict
     )
     if not isinstance(data, dict) or not isinstance(data.get("items"), list):
         raise ToolExecutionError(_EMPTY_REPLY)
-    return data["items"]
+    is_complete = not data.get("incomplete_results") and bool(data["items"] or not data.get("total_count"))
+    if not data["items"] and not is_complete:
+        raise ToolExecutionError(_UNFINISHED)
+    return data["items"], is_complete
 
 
 def _format_profile(user: dict, repos: list[dict] | None, emails: set[str], failed_repos: int = 0) -> str:
@@ -168,7 +173,7 @@ async def run_github_osint(query: str, timeout_seconds: int = _DEFAULT_TIMEOUT, 
                 emails, failed_repos = await _discover_emails(session, query, repos or [])
                 return _format_profile(user, repos, emails, failed_repos)
 
-            users = await _search_users(session, query)
+            users, is_complete = await _search_users(session, query)
             if not users:
                 return f"[GitHub] No users found for query: '{query}'."
 
@@ -177,6 +182,8 @@ async def run_github_osint(query: str, timeout_seconds: int = _DEFAULT_TIMEOUT, 
                 lines.append(
                     f"  • {u.get('login')} — {u.get('html_url')} (type: {u.get('type', '?')})"
                 )
+            if not is_complete:
+                lines.append(f"{NOT_CHECKED_LINE} other matches: {_UNFINISHED}")
             return "\n".join(lines)
 
     except asyncio.TimeoutError:

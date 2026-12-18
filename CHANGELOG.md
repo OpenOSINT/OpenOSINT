@@ -26,6 +26,12 @@ Everything below applies with `OPENOSINT_INVESTIGATION_ONLY` off, unless it says
 - An empty or unexpected reply with status 200 is a failed check. In 2.41.0 and earlier it read as an answer: "No breaches found" in the breach search, "Malicious: 0" in VirusTotal, "Abuse Confidence Score: 0%" in AbuseIPDB, "No users found" in GitHub and "No Shodan results found" in Shodan.
 - **A failed AI request could show the provider's raw reply to the user. This is in 2.41.0 and earlier.** The reply can repeat parts of the request. It could appear in the REPL, in `multi` and its saved reports, in MCP results and in the web chat. Fixed: the message gives a short reason in our own words, without the provider's text.
 - A tool that crashes is listed as a failed check. Before, it ended the answer and was not listed.
+- Web chat with a key typed in the browser: a crashed tool, or a lookup refused by the local limit of 30 per minute, is a failed check. It was listed as "Found", or as "Nothing found" when the error began with "No". The server now decides the status and sends it with the result; the page no longer works it out from the text. The card of a failed check says "error", also with a key set on the server.
+- GitHub: a search that GitHub did not finish (`incomplete_results`), or that counts matches without sending them, is no longer "No users found". Without matches the check failed; with some, they are shown with a `[not checked]` line. Shodan results that are counted but not sent are a failed check.
+- VirusTotal: scan counts that are missing in part, are all zero, or belong to a URL scan that has not finished are reported as not checked, not as "Malicious: 0". An empty reply from IP2Location is a failed check.
+- **A user name or password inside a URL setting (`OPENAI_BASE_URL`, `OLLAMA_HOST`, `OPENOSINT_PROXY_URL`) could be written to the log. This is in 2.41.0 and earlier.** The command line logged it with `--verbose`; the MCP server, which now uses these settings, would have logged it by default. It is replaced by `***`. The shell's `config` command, the message that Ollama is not running, `/api/health`, `/api/chat/test` and `/api/openai/test` no longer show it either. If you used such a URL, check old logs and change the password.
+- An answer that the AI provider cut off says so in its last line: "This answer was cut off by the AI provider."
+- Web chat: when the connection to the server breaks while a tool runs, its card says that the check did not complete. It stayed "running".
 - Web chat: the list stays when the connection or the stream breaks, and a later message still knows the checks of an answer that had no text. A tool without its API key no longer stays marked "running".
 - Web chat: with several AI providers configured and none chosen, the header says so. It said "Not configured", and the first-run card appeared.
 - "Not registered" (RDAP, WHOIS) and "no record" (VirusTotal) are answers, no longer errors. WHOIS recognises it for some endings only, such as .com; for others it reports an error.
@@ -53,7 +59,7 @@ Everything below applies with `OPENOSINT_INVESTIGATION_ONLY` off, unless it says
 - `exposure` describes the full e-mail check as "asks the domain's name servers"; before, as "passive".
 - The REPL's `save` command also saves the list of checks of an answer that failed.
 - The agent skills say that the pinned release 2.41.0 asks the domain's own name servers in the e-mail check.
-- Documents: claims that were too strong are corrected, among them "every finding cites the call that produced it". Five dated blog posts carry a correction.
+- Documents: claims that were too strong are corrected, among them "every finding cites the call that produced it". It was also in the home page's search description, its link-preview text and the preview image. Five dated blog posts carry a correction.
 - The Docker image includes the Ollama and OpenAI clients and the documentation pages, so it is larger. `docker-compose.yml` adds `host.docker.internal`, so that the container can reach a model server on the same computer.
 - The Investigator Board note no longer appears after a result that is a failure or a refused input.
 - Failed lookups are logged at level info in most tools, no longer as warnings; the library's own error text is at level debug.
@@ -77,9 +83,20 @@ Everything below applies with `OPENOSINT_INVESTIGATION_ONLY` off, unless it says
 - Network errors have shorter texts, and malformed input returns "Scan error: Invalid …" before any request. **Code that matches the old wording will stop matching.**
 - `run_username_osint_structured()` raises `InvalidInput` (an `OSINTError`) for a malformed name and `ToolExecutionError` when no site answered. `build_sherlock_site_data()` reads the installed list and downloads nothing.
 - `format_tool_result()` and `to_json()` add `outcome` and fill `error`. `RecordSet` has a new last field, `failed`. `compute_email_security_grade()` can return `"unknown"`.
+- `POST /api/run/{tool}` adds `outcome` to every reply, and a crash reads "Internal error: ...". `POST /api/checks` expects that `outcome` with each call; a call without it counts as failed. `tool_result` events of `/api/chat` have it too.
 - `run_exposure()`: `passive=False` is new and the default behaviour is unchanged. The reason code `dkim_skipped` is new.
 - `/api/chat`: a new event `checks` carries the list. It comes before the first text, says "Checks in progress" while a tool runs, and follows each tool result; each one replaces the one before. "No checks were run" is only sent when the turn has ended. An answer without text ends with a `text` event that says so; a failed model gives an `error` event that starts with "The AI model failed:". Text arrives sentence by sentence. `model` is now empty by default and means the configured provider; `ollama_host` and `ollama_model` default to the server's settings. `POST /api/checks` is new. `/api/health` returns `ai_backend: "none"` when several providers are configured and none is chosen (before: the first one), and adds `investigation_only`, `provider` and `configured_providers`, `/api/policy` adds `provider`, and `/api/chat/test` can add `message`.
 - Private functions with a new return type: `search_dns._query` (can be `None`), `search_github._discover_emails` (a pair), `_format_email_results`, `_format_username_results` and `_format_domain_results` (can raise).
+
+### Known limits
+More are in `docs/self-hosting-for-public-bodies.md`.
+- Web chat with a key set on the server: when the connection breaks while a tool runs, the list of checks still names that tool under "Not run", and after a first tool the next message says "No checks were run".
+- Notices in an RDAP reply that data was left out are not read.
+- Censys, Shodan, GitHub and `search_paste` show the first results only.
+- The "FLAGGED" line of `search_ip2location` ignores `is_spammer` and `is_botnet`; their values are shown.
+- With Anthropic, the shell, `multi` and MCP do not show the text of an answer that reached the length limit; they say why.
+- The `DeprecationWarning` of `run_multi_target(api_key=...)` is not shown by default.
+- The tests of the browser code fail with Node 18. They pass with Node 22.
 
 ## [2.41.0] — 2026-12-14
 

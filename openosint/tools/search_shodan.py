@@ -71,6 +71,8 @@ def _format_search(results: dict, query: str) -> str:
     _require_list(results, "matches")
     total = results.get("total", 0)
     matches = results.get("matches", [])
+    if not matches and total:
+        raise OSINTError(f"Shodan counts {total} results but sent none of them.")
     if not matches:
         return f"No Shodan results found for '{query}'."
     lines = [f"Shodan search results for '{query}' ({total} total, showing {len(matches)}):\n"]

@@ -1495,7 +1495,7 @@ document.addEventListener('alpine:init', () => {
                 if (parts[i].type === 'tool' && parts[i].tool === evt.tool && parts[i].status === 'running') {
                   parts[i].output = evt.output || '';
                   parts[i].elapsed = evt.elapsed;
-                  parts[i].status = 'done';
+                  parts[i].status = evt.outcome === 'not_checked' ? 'error' : 'done';
                   break;
                 }
               }
@@ -1559,6 +1559,10 @@ document.addEventListener('alpine:init', () => {
     // Kept for every answer, also without text, so that a later message still knows which checks ran.
     _remember(msgIdx, text) {
       const parts = this.messages[msgIdx].parts;
+      for (const p of parts.filter(p => p.type === 'tool' && p.status === 'running')) {
+        p.status = 'error';
+        p.output = 'The connection broke while this check was running, so it did not complete.';
+      }
       const shown = parts.find(p => p.type === 'checks');
       if (shown && shown.content !== shown.lastList) {  // the connection broke while a tool was running
         shown.content = shown.lastList || '**The connection broke before the list of checks was ready.**\n\n';

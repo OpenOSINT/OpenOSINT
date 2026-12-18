@@ -63,7 +63,7 @@ from openosint.checks_report import (
     preamble,
     target_of,
 )
-from openosint.model_errors import reason, status_reason
+from openosint.model_errors import CUT_OFF, is_cut_off, reason, safe_url, status_reason
 from openosint.env import load_env_or_exit
 from openosint.local_docs import LocalDocs
 from openosint.local_docs import not_included as docs_not_included
@@ -115,6 +115,8 @@ from openosint.settings_catalog import (
     parse_key_required,
     public_catalog,
 )
+from openosint.outcome import Outcome, classify
+from openosint.url_credentials import hide_in_logs
 from openosint.utils import find_binary
 logger = logging.getLogger(__name__)
 
@@ -1155,6 +1157,7 @@ class RanTool(BaseModel):
     tool: str = Field(max_length=100)
     input: str = Field(default="", max_length=10_000)
     output: str = Field(default="", max_length=5_000_000)
+    outcome: Outcome = Outcome.NOT_CHECKED  # as /api/run gave it; without one there was no answer
 
 
 class ChecksRequest(BaseModel):
@@ -1269,6 +1272,12 @@ async def _with_key_prompts(events: AsyncIterator[dict]) -> AsyncIterator[dict]:
             }
 
 
+def _given_check(call: RanTool) -> Check:
+    """A check of the browser's loop, with the status /api/run gave it, whatever its text looks like."""
+    is_same = call.outcome is classify(call.output)
+    return Check(call.tool, target_of(call.input), call.output, known_outcome=None if is_same else call.outcome)
+
+
 def _earlier_checks(history: list[dict]) -> list[Check]:
     """Earlier answers come back from the browser as text; the checks they list still count."""
     return [c for m in history if m.get("role") == "assistant" for c in checks_from_text(str(m.get("content", "")))]
@@ -1336,6 +1345,7 @@ async def _with_checks(events: AsyncIterator[dict], history: list[dict]) -> Asyn
             yield {"type": "checks", "content": shown}
         elif kind == "tool_result":
             check = Check(event.get("tool", ""), target_of(pending), event.get("output") or "")
+            event = {**event, "outcome": check.outcome.value}
             ran.append(check)
             known.append(check)
             shown = preamble(ran, earlier)
@@ -1478,7 +1488,7 @@ async def _stream_claude(messages: list[dict]) -> AsyncIterator[dict]:
                         current_tool_json = ""
 
                 final_msg = await stream.get_final_message()
-                stop_reason = final_msg.stop_reason or "end_turn"
+                stop_reason = final_msg.stop_reason  # None: the stream closed before its end
 
         except Exception as exc:
             logger.debug("Provider error.", exc_info=True)
@@ -1489,6 +1499,8 @@ async def _stream_claude(messages: list[dict]) -> AsyncIterator[dict]:
             yield {"type": "error", "message": budget.message()}
             return
 
+        if stop_reason is None or is_cut_off(stop_reason):
+            yield {"type": "text", "content": f"\n\n{CUT_OFF}"}
         if stop_reason != "tool_use" or not pending_tool_results:
             break
 
@@ -1560,6 +1572,8 @@ async def _stream_ollama(
             yield {"type": "text", "content": content}
 
         if not tool_calls:
+            if is_cut_off(data.get("done_reason")):
+                yield {"type": "text", "content": f"\n\n{CUT_OFF}"}
             break
 
         tool_results_for_next = []
@@ -1672,6 +1686,8 @@ async def _stream_openai(
             yield {"type": "text", "content": content}
 
         if not tool_calls:
+            if is_cut_off(choices[0].get("finish_reason")):
+                yield {"type": "text", "content": f"\n\n{CUT_OFF}"}
             break
 
         tool_results_for_next = []
@@ -1920,7 +1936,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             # Several names and no OPENOSINT_PROVIDER: the chat stops until one is chosen.
             "configured_providers": providers.configured_names(),
             "provider": os.environ.get(providers.ENV, "").strip().lower() or None,
-            "ollama_host": ollama_host,
+            "ollama_host": ollama_host and safe_url(ollama_host),
             "ollama_reachable": ollama_reachable,
             # The Board invite card (null when OPENOSINT_NO_BOARD_INVITE is set); the page shows it.
             "board_invite": board_invite.web_config(),
@@ -2112,6 +2128,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
                 {
                     "status": "error",
                     "output": f"Unknown tool: {tool_name}",
+                    "outcome": Outcome.NOT_CHECKED.value,
                     "tool": tool_name,
                     "elapsed": 0,
                 },
@@ -2123,6 +2140,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
                 {
                     "status": "disabled_in_passive_mode",
                     "output": disabled_result(tool_name),
+                    "outcome": Outcome.NOT_CHECKED.value,
                     "tool": tool_name,
                     "elapsed": 0,
                 },
@@ -2137,6 +2155,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
                     {
                         "status": "error",
                         "output": "Rate limit exceeded. Please wait before retrying.",
+                        "outcome": Outcome.NOT_CHECKED.value,
                         "tool": tool_name,
                         "elapsed": 0,
                     },
@@ -2154,6 +2173,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
                 {
                     "status": "error",
                     "output": "Breach-data lookups are disabled: " + restriction_reason,
+                    "outcome": Outcome.NOT_CHECKED.value,
                     "tool": tool_name,
                     "elapsed": 0,
                 },
@@ -2206,6 +2226,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
                         "links": key_links(missing),
                         "tool": tool_name,
                         "error": error_message,
+                        "outcome": Outcome.NOT_CHECKED.value,
                         "elapsed": 0,
                     }
                 )
@@ -2216,11 +2237,18 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             extra = {"bbox": req.bbox} if tool_name == "search_gdelt_geo" and req.bbox else {}
             result = await _RUNNERS[tool_name](req.input, req.timeout, req.api_keys or {}, **extra)
             elapsed = round(time.monotonic() - start, 2)
-            return {"status": "ok", "output": result, "tool": tool_name, "elapsed": elapsed}
+            outcome = classify(result).value
+            return {"status": "ok", "output": result, "outcome": outcome, "tool": tool_name, "elapsed": elapsed}
         except Exception as exc:
             elapsed = round(time.monotonic() - start, 2)
             return JSONResponse(
-                {"status": "error", "output": str(exc), "tool": tool_name, "elapsed": elapsed},
+                {
+                    "status": "error",
+                    "output": f"Internal error: {exc}",
+                    "outcome": Outcome.NOT_CHECKED.value,
+                    "tool": tool_name,
+                    "elapsed": elapsed,
+                },
                 status_code=500,
             )
 
@@ -2331,7 +2359,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
                 "openai_reachable": probe["reachable"],
                 "openai_auth_ok": probe["auth_ok"],
                 "openai_status_code": probe["status_code"],
-                "openai_base_url": openai_base,
+                "openai_base_url": safe_url(openai_base),
             }
 
         ollama_host = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
@@ -2382,7 +2410,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         if not base_url:
             return {"status": "ok", "reachable": False, "auth_ok": False, "status_code": None}
         probe = await _probe_openai_endpoint(base_url, api_key)
-        return {"status": "ok", **probe, "openai_base_url": base_url.rstrip("/")}
+        return {"status": "ok", **probe, "openai_base_url": safe_url(base_url.rstrip("/"))}
 
     # ------------------------------------------------------------------
     # POST /api/chat  — AI chat with tool_use, SSE streaming
@@ -2444,7 +2472,9 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         elif backend == "ollama":
             default_ollama = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
             is_named = "ollama_host" in req.model_fields_set and req.ollama_host  # not the field's default
-            if is_named and req.ollama_host.rstrip("/") != default_ollama.rstrip("/"):
+            # The page sends back the address it got from /api/health, which has no login.
+            own = {default_ollama.rstrip("/"), safe_url(default_ollama).rstrip("/")}
+            if is_named and req.ollama_host.rstrip("/") not in own:
                 if not _byo_backend_enabled():
                     _reject_client_backend()
                 ollama_host = await _validate_outbound_base_url(req.ollama_host)
@@ -2480,7 +2510,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
 
     @app.post("/api/checks")
     async def checks_for_browser_loop(req: ChecksRequest):
-        ran = [Check(c.tool, target_of(c.input), c.output) for c in req.calls]
+        ran = [_given_check(c) for c in req.calls]
         earlier = _earlier_checks(req.history)
         text = filtered(req.text, [*earlier, *ran])
         has_text = req.has_text or bool(text)
@@ -2890,6 +2920,7 @@ async def serve_async(
     if on_started is not None:
         on_started()
     config = uvicorn.Config(app, host=host, port=port, log_level="warning", loop="none")
+    hide_in_logs("uvicorn", "uvicorn.access")  # uvicorn sets up its own handlers
     server = uvicorn.Server(config)
     await server.serve(sockets=[sock])
 

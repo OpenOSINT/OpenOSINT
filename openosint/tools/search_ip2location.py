@@ -68,6 +68,11 @@ def _fetch_ip2location_data(ip: str, api_key: str, timeout: int) -> dict:
     return response.json()
 
 
+def _require_answer(data: object) -> None:
+    if not isinstance(data, dict) or not data:
+        raise ToolExecutionError("IP2Location returned an empty or unexpected reply, so nothing is known about this address.")
+
+
 def _security_lines(data: dict) -> list[str]:
     """Proxy and threat fields under the source's own names and values. A field it did not send is never a "no"."""
     proxy = data.get("proxy") if isinstance(data.get("proxy"), dict) else {}
@@ -160,6 +165,7 @@ async def run_ip2location_osint(
     logger.info("Starting IP2Location lookup for: %s", ip)
     try:
         data = await asyncio.to_thread(_fetch_ip2location_data, ip, resolved_key, timeout_seconds)
+        _require_answer(data)
         result = _format_ip2location_results(data, ip)
         logger.info("IP2Location lookup complete for: %s", ip)
         return result

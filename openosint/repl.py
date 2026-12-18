@@ -33,6 +33,7 @@ from rich.text import Text
 
 from openosint import __version__, board_invite, investigation_only
 from openosint.checks_report import NO_TEXT, failure_line, narrative_of
+from openosint.model_errors import safe_url
 from openosint.settings_catalog import KEY_REQUIRED_TAG
 from openosint.tool_policy import active_enabled, max_tool_calls
 from openosint.agent import OllamaAgent, OpenAICompatibleAgent, OpenOSINTAgent
@@ -256,9 +257,9 @@ def _print_config(
     if provider == "anthropic":
         rows.append(f"[bold]API Key:[/]  {masked}")
     elif provider == "openai":
-        rows.append(f"[bold]Endpoint:[/] {openai_base_url}")
+        rows.append(f"[bold]Endpoint:[/] {safe_url(openai_base_url)}")
     else:
-        rows.append(f"[bold]Ollama:[/]   {ollama_host}")
+        rows.append(f"[bold]Ollama:[/]   {safe_url(ollama_host)}")
     rows += [
         "[bold]Reports:[/]  ./reports/",
         f"[bold]PDF:[/]      {'disabled' if is_pdf_disabled else 'enabled'}",

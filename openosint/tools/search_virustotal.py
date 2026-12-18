@@ -93,11 +93,15 @@ def _attributes(data: object) -> dict:
     return attrs
 
 
+_COUNTS = ("malicious", "suspicious", "harmless", "undetected")
+
+
 def _append_stats(lines: list[str], raw: dict | None) -> None:
-    if not raw:
-        lines.append(f"{NOT_CHECKED_LINE} scan results: VirusTotal did not send them.")
+    # All zeros: no engine has looked at it. That is not "0 detections".
+    if not raw or "malicious" not in raw or not any(raw.get(n) for n in _COUNTS):
+        lines.append(f"{NOT_CHECKED_LINE} scan results: VirusTotal did not send them, or has not finished the scan.")
         return
-    stats = {name: raw.get(name, 0) for name in ("malicious", "suspicious", "harmless", "undetected")}
+    stats = {name: raw.get(name, 0) for name in _COUNTS}
     lines.append(f"[VirusTotal] Malicious: {stats['malicious']}")
     lines.append(f"[VirusTotal] Suspicious: {stats['suspicious']}")
     lines.append(f"[VirusTotal] Harmless: {stats['harmless']}")
@@ -151,7 +155,8 @@ def _format_url_analysis(data: dict, target_url: str) -> str:
     lines = ["[VirusTotal] Type: url"]
     lines.append(f"[VirusTotal] Final URL: {target_url}")
     # The analysis endpoint uses "stats"; fall back to "last_analysis_stats"
-    _append_stats(lines, attrs.get("stats") or attrs.get("last_analysis_stats"))
+    is_running = attrs.get("status") in ("queued", "in-progress")
+    _append_stats(lines, None if is_running else attrs.get("stats") or attrs.get("last_analysis_stats"))
     return "\n".join(lines)
 
 

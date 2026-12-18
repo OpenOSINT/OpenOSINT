@@ -21,6 +21,7 @@ from cloud.routes import dashboard, enrich, usage, waitlist
 from cloud.routes import keys as keys_route
 from cloud.routes import oauth as oauth_routes
 from cloud.routes.mcp_gateway import create_mcp_asgi_app
+from openosint.url_credentials import hide_in_logs
 
 # Only the public site and local dev need browser cross-origin access —
 # every other route here is called server-to-server (curl, MCP client) or
@@ -35,6 +36,7 @@ _CORS_ALLOWED_ORIGINS = [
 logging.basicConfig(
     level=logging.INFO, format="[%(levelname)s] %(name)s: %(message)s", force=True
 )  # force: FastMCP's __init__ (imported above) installs a width-cropping RichHandler first
+hide_in_logs()
 
 # openosint.tools.* loggers are shared with the CLI/MCP/web UI and interpolate
 # the raw query target directly into their messages by design, for local

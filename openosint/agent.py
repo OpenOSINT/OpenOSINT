@@ -47,7 +47,7 @@ from openosint.tools.search_whois import run_whois_osint
 from openosint.tools.search_footprint import run_footprint_osint
 from openosint.pivot import investigate_graph_for_agent
 from openosint.checks_report import Check, finalize, section, target_of
-from openosint.model_errors import reason, safe_url
+from openosint.model_errors import CUT_OFF, is_cut_off, reason, safe_url
 from openosint.tool_policy import (
     ToolBudget,
     current_budget,
@@ -671,6 +671,11 @@ def _capped_response(
     return AgentResponse(content=content, limit_reached=True)
 
 
+def _marked(text: str, stop_reason: str | None) -> str:
+    """*text*, with a last line when the provider cut the answer off."""
+    return f"{text}\n\n{CUT_OFF}".strip() if is_cut_off(stop_reason) else text
+
+
 _NO_ANSWER = "(no answer)"  # kept in the history: providers refuse an empty assistant message
 
 
@@ -955,7 +960,7 @@ class OllamaAgent(_BudgetedRun):
                 if not msg.tool_calls:
                     text = msg.content or ""
                     self.history.append({"role": "assistant", "content": text or _NO_ANSWER})
-                    return AgentResponse(content=text)
+                    return AgentResponse(content=_marked(text, getattr(response, "done_reason", None)))
                 await _process_ollama_tool_turn(messages, tool_calls, on_tool_call, msg)
                 if budget.denied:
                     return _capped_response(budget, msg.content or "", self.history)
@@ -1115,7 +1120,7 @@ class OpenAICompatibleAgent(_BudgetedRun):
                 if not msg.tool_calls:
                     text = msg.content or ""
                     self.history.append({"role": "assistant", "content": text or _NO_ANSWER})
-                    return AgentResponse(content=text)
+                    return AgentResponse(content=_marked(text, getattr(response.choices[0], "finish_reason", None)))
                 await _process_openai_tool_turn(messages, tool_calls, on_tool_call, msg)
                 if budget.denied:
                     return _capped_response(budget, msg.content or "", self.history)

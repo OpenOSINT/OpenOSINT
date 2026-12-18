@@ -4,6 +4,7 @@
  * Each adapter exposes:
  *   chat(messages, tools, signal?)
  *     → Promise<{ text: string|null, toolCalls: [{id, name, input}], stopReason: string }>
+ *     The text of an answer that the provider cut off ends with CUT_OFF.
  *
  *   appendToolResult(messages, call, content)
  *     → new messages array (immutable — never mutates original)
@@ -40,6 +41,12 @@ async function _statusReason(resp) {
   const other = resp.status >= 500 ? 'the provider had an internal error' : 'the provider gave an unexpected reply';
   return `${known || _BY_STATUS[resp.status] || other} (HTTP ${resp.status})`;
 }
+
+// Keep in step with openosint/model_errors.py.
+const CUT_OFF = '⚠ This answer was cut off by the AI provider.';
+const _CUT_OFF_REASONS = ['max_tokens', 'length', 'model_context_window_exceeded'];
+const _marked = (text, toolCalls, reason) =>
+  !toolCalls.length && _CUT_OFF_REASONS.includes(reason) ? `${text || ''}\n\n${CUT_OFF}`.trim() : text;
 
 async function _json(resp) {
   try { return await resp.json(); } catch { throw new Error('the provider gave an unexpected reply'); }
@@ -88,7 +95,7 @@ class AnthropicAdapter {
       .filter(b => b.type === 'tool_use')
       .map(b => ({ id: b.id, name: b.name, input: b.input || {}, _rawContent: data.content }));
 
-    return { text, toolCalls, stopReason: data.stop_reason || 'end_turn', _rawContent: data.content };
+    return { text: _marked(text, toolCalls, data.stop_reason), toolCalls, stopReason: data.stop_reason || 'end_turn', _rawContent: data.content };
   }
 
   appendToolResult(messages, call, content) {
@@ -171,7 +178,7 @@ class OpenAIAdapter {
       return { id: tc.id || String(Math.random()), name: tc.function?.name || '', input, _rawCalls: rawCalls };
     });
 
-    return { text, toolCalls, stopReason: toolCalls.length ? 'tool_use' : 'end_turn' };
+    return { text: _marked(text, toolCalls, choices[0].finish_reason), toolCalls, stopReason: toolCalls.length ? 'tool_use' : 'end_turn' };
   }
 
   appendToolResult(messages, call, content) {
@@ -249,7 +256,7 @@ class OllamaAdapter {
       return { id: `ollama-${i}`, name: tc.function?.name || '', input };
     });
 
-    return { text, toolCalls, stopReason: toolCalls.length ? 'tool_use' : 'end_turn' };
+    return { text: _marked(text, toolCalls, data.done_reason), toolCalls, stopReason: toolCalls.length ? 'tool_use' : 'end_turn' };
   }
 
   appendToolResult(messages, call, content) {

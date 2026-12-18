@@ -9,7 +9,7 @@
  *   { type: 'checks',         content }            — list written by code; replaces the one before it
  *   { type: 'text',           content }
  *   { type: 'tool_start',     tool, input }
- *   { type: 'tool_result',    tool, output, elapsed, isDemo }
+ *   { type: 'tool_result',    tool, output, elapsed, isError, isDemo }
  *   { type: 'tool_demo_badge',tool }
  *   { type: 'key_required',   tool, missing_keys, how_to_get, links }
  *   { type: 'max_rounds' }
@@ -152,6 +152,10 @@ function _keysForTool(tool, allToolKeys) {
 // Type-A proxy call with per-tool AbortController
 // ---------------------------------------------------------------------------
 
+// The status of a check is the server's word, never read from the text here. No valid status: no answer.
+const _NOT_CHECKED = 'not_checked';
+const _outcome = data => (['found', 'not_found'].includes(data?.outcome) ? data.outcome : _NOT_CHECKED);
+
 async function _callTypeA(tool, inputValue, toolKeys, outerSignal) {
   const base = (window.OPENOSINT_CONFIG?.proxyBaseUrl || '').replace(/\/$/, '');
   const apiKeys = _keysForTool(tool, toolKeys);
@@ -173,32 +177,26 @@ async function _callTypeA(tool, inputValue, toolKeys, outerSignal) {
     });
   } catch (err) {
     clearTimeout(timer);
-    if (err.name === 'AbortError') return { output: 'Tool call timed out or was cancelled.', isError: true };
-    return { output: `Network error calling ${tool.name}: ${err.message}`, isError: true };
+    if (err.name === 'AbortError') return { output: 'Tool call timed out or was cancelled.', outcome: _NOT_CHECKED };
+    return { output: `Network error calling ${tool.name}: ${err.message}`, outcome: _NOT_CHECKED };
   } finally {
     clearTimeout(timer);
   }
 
   const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
 
-  if (resp.status === 429) {
-    return { output: 'Rate limit exceeded — please wait before retrying.', isError: true, elapsed };
-  }
-
   let data;
   try { data = await resp.json(); } catch {
-    return { output: `Malformed response from proxy (HTTP ${resp.status})`, isError: true, elapsed };
+    return { output: `Malformed response from proxy (HTTP ${resp.status})`, outcome: _NOT_CHECKED, elapsed };
   }
 
-  if (data.key_required) {
+  if (data?.key_required) {
     return { keyRequired: true, missingKeys: data.missing_keys || [], howToGet: data.how_to_get || {}, links: data.links || [], elapsed };
   }
 
-  if (data.status === 'error') {
-    return { output: data.output || data.error || 'Tool returned an error.', isError: true, elapsed };
-  }
-
-  return { output: data.output || '', elapsed: data.elapsed ?? elapsed };
+  const outcome = _outcome(data);
+  const output = data?.output || data?.error || (outcome === _NOT_CHECKED ? 'The tool returned no answer.' : '');
+  return { output, outcome, elapsed: data?.elapsed ?? elapsed };
 }
 
 // ---------------------------------------------------------------------------
@@ -317,6 +315,7 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
       onEvent({ type: 'tool_start', tool: call.name, input: String(inputValue) });
 
       let resultText;
+      let outcome = _NOT_CHECKED;
 
       if (tool && tool.enabled === false) {
         // The model asked for a tool this mode doesn't offer: say so, don't run it.
@@ -339,7 +338,7 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
         if (result.keyRequired) {
           const output = 'Error: an API key is missing';
           onEvent({ type: 'tool_result', tool: call.name, output, elapsed: result.elapsed ?? 0, isError: true });
-          ran.push({ tool: call.name, input: String(inputValue), output });
+          ran.push({ tool: call.name, input: String(inputValue), output, outcome });
           await report('stopped');
           onEvent({
             type: 'key_required',
@@ -352,16 +351,17 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
         }
 
         resultText = result.output || '';
+        outcome = result.outcome;
         onEvent({
           type: 'tool_result',
           tool: call.name,
           output: resultText,
           elapsed: result.elapsed ?? 0,
-          isError: result.isError || false,
+          isError: outcome === _NOT_CHECKED,
         });
       }
 
-      ran.push({ tool: call.name, input: String(inputValue), output: resultText });
+      ran.push({ tool: call.name, input: String(inputValue), output: resultText, outcome });
       if (!(await report('waiting'))) return;
 
       // Feed the result back into the conversation (provider-specific

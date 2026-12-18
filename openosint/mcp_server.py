@@ -67,8 +67,15 @@ from openosint.tools.search_username import run_username_osint  # noqa: E402
 from openosint.tools.search_virustotal import run_virustotal_osint  # noqa: E402
 from openosint.tools.search_whois import run_whois_osint  # noqa: E402
 from openosint.tools.search_footprint import run_footprint_osint  # noqa: E402
+from openosint.url_credentials import hide_in_logs  # noqa: E402
 
-logging.basicConfig(level=logging.INFO, format="[MCP] %(levelname)s: %(message)s")
+
+def _configure_logging() -> None:
+    logging.basicConfig(level=logging.INFO, format="[MCP] %(levelname)s: %(message)s")
+    hide_in_logs()
+
+
+_configure_logging()
 app = Server("openosint")
 
 _JSON_PROP = {

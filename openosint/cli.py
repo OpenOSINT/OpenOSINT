@@ -33,6 +33,7 @@ import sys  # noqa: E402
 
 from openosint import board_invite  # noqa: E402
 from openosint.board_invite import is_finding  # noqa: E402
+from openosint.model_errors import safe_url  # noqa: E402
 from openosint.outcome import Outcome, classify  # noqa: E402
 from openosint.json_output import format_tool_result  # noqa: E402
 from openosint.proxy import (  # noqa: E402
@@ -68,6 +69,7 @@ from openosint.tools.search_paste import run_paste_osint  # noqa: E402
 from openosint.tools.search_shodan import run_shodan_osint  # noqa: E402
 from openosint.tools.search_username import run_username_osint  # noqa: E402
 from openosint.tools.search_virustotal import run_virustotal_osint  # noqa: E402
+from openosint.url_credentials import hide, hide_in_logs  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -102,6 +104,7 @@ def _check_ollama_server(host: str) -> bool:
 def _configure_logging(verbose: bool) -> None:
     level = logging.DEBUG if verbose else logging.WARNING
     logging.basicConfig(level=level, format="[%(levelname)s] %(name)s: %(message)s")
+    hide_in_logs()
 
 
 # ---------------------------------------------------------------------------
@@ -1225,7 +1228,7 @@ def _handle_proxy_test() -> None:
         exit_ip = response.json().get("ip", "unknown")
         print(f"[+] Exit IP: {exit_ip}")
     except requests.RequestException as exc:
-        print(f"[!] Proxy test failed: {exc}", file=sys.stderr)
+        print(f"[!] Proxy test failed: {hide(str(exc))}", file=sys.stderr)
         sys.exit(1)
 
 
@@ -1417,7 +1420,7 @@ async def _async_main() -> None:
             ollama_host = getattr(args, "ollama_host", "http://localhost:11434")
             if not _check_ollama_server(ollama_host):
                 print(
-                    f"[ERROR] Ollama server is not running at {ollama_host}.",
+                    f"[ERROR] Ollama server is not running at {safe_url(ollama_host)}.",
                     file=sys.stderr,
                 )
                 print(

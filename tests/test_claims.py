@@ -11,7 +11,8 @@ ROOT = Path(__file__).parent.parent
 PUBLIC = [ROOT / "README.md", ROOT / "llms.txt", ROOT / "docs/llms.txt", ROOT / "publiccode.yml",
           *(ROOT / "site/content/docs").glob("*.md"), *(ROOT / "site/content/pages").glob("*.html"),
           *(ROOT / "site/content/partials").glob("*.html"), *(ROOT / "site/layouts").glob("*.html"),
-          *(ROOT / "docs").glob("*.md"), *(ROOT / "docs/integrations").glob("*.md")]
+          ROOT / "scripts/render_social_card.py",
+          *(ROOT / "site/data").glob("*.yaml"), *(ROOT / "docs").glob("*.md"), *(ROOT / "docs/integrations").glob("*.md")]
 TOO_STRONG = [
     r"every finding (cites|shown)", r"never as .{0,3}nothing found", r"every sentence that names that record",
     r"can never enable (active tools|them)", r"never (sends|transmits) it anywhere", r"Threat: clean", r"Proxy: No\b",
@@ -23,6 +24,13 @@ def test_a_claim_that_was_too_strong_stays_out(pattern):
     allowed = "site/content/docs/agent-skill.md"  # quotes the skill's rule as a rule
     found = [str(p.relative_to(ROOT)) for p in PUBLIC if re.search(pattern, p.read_text(encoding="utf-8"), re.I)]
     assert [p for p in found if p != allowed] == []
+
+
+def test_search_descriptions_and_link_previews_do_not_claim_it_either():
+    """They are in the built pages' <meta> tags, which a reader of the page does not see."""
+    tags = {str(p.relative_to(ROOT)): re.findall(r"<meta [^>]*>", p.read_text(encoding="utf-8")) for p in (ROOT / "docs").rglob("*.html")}
+    assert any('name="description"' in t for t in tags["docs/index.html"])
+    assert [(p, t) for p, found in tags.items() for t in found if any(re.search(x, t, re.I) for x in TOO_STRONG)] == []
 
 
 @pytest.mark.parametrize("name", ["site/content/docs/safety.md", "docs/self-hosting-for-public-bodies.md", "CHANGELOG.md"])

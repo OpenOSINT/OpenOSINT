@@ -25,6 +25,16 @@ _KNOWN = (
 )
 
 
+# Last line of an answer that the provider ended before the model did. Keep in step with web/static/adapters.js.
+CUT_OFF = "⚠ This answer was cut off by the AI provider."
+_CUT_OFF_REASONS = ("max_tokens", "length", "model_context_window_exceeded")
+
+
+def is_cut_off(stop_reason: str | None) -> bool:
+    """*stop_reason*: as the provider names it."""
+    return stop_reason in _CUT_OFF_REASONS
+
+
 def status_reason(status: int, body: str = "") -> str:
     """*body* is only searched for known phrases, never shown."""
     known = next((ours for theirs, ours in _KNOWN if theirs in body.lower()), "")
