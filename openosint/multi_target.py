@@ -13,12 +13,14 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import warnings
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from openosint.agent import AgentResponse
+from openosint.checks_report import narrative_of, preamble, section
 from openosint.tool_policy import ENV_MAX_CALLS, ENV_MAX_CALLS_MULTI, ToolBudget, max_tool_calls_multi
 
 logger = logging.getLogger(__name__)
@@ -64,7 +66,7 @@ async def _investigate_one(
     logger.info("Multi-target: investigating %s", target)
     response = await agent.run(prompt=f"Investigate: {target}", budget=budget)
 
-    if response.content and "##" in response.content and len(response.content) > 300:
+    if response.content and "##" in (narrative := narrative_of(response.content)) and len(narrative) > 300:
         safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in target)
         path = reports_dir / f"{date_prefix}_{safe}_report.md"
         path.write_text(response.content, encoding="utf-8")
@@ -87,9 +89,11 @@ def _build_summary(results: list[tuple[str, AgentResponse]], date_prefix: str) -
         lines.append(f"## {target}")
         lines.append("")
         if response.error:
-            lines.append(f"**Error:** {response.error}")
+            lines += [response.checks or section([]), "", f"**Error:** {response.error}"]
         elif response.content:
-            content = response.content
+            content = narrative_of(response.content)
+            head = response.content.removesuffix(content) if content != response.content else preamble([])
+            lines += [head.strip(), ""]
             summary_start = content.find("## Summary")
             conclusion_start = content.find("## Conclusion")
             if summary_start != -1:
@@ -101,7 +105,7 @@ def _build_summary(results: list[tuple[str, AgentResponse]], date_prefix: str) -
                     excerpt += "…"
                 lines.append(excerpt)
         else:
-            lines.append("**Error:** the model returned no text, so there is no result for this target.")
+            lines += [response.checks or section([]), "", "**Error:** the model returned no text, so there is no result for this target."]
         lines.append("")
         lines.append("---")
         lines.append("")
@@ -113,11 +117,26 @@ def _build_summary(results: list[tuple[str, AgentResponse]], date_prefix: str) -
 # ---------------------------------------------------------------------------
 
 
+def _default_agent(api_key: str | None) -> Callable[[], Any]:
+    """The agent for callers that do not choose one. OPENOSINT_PROVIDER wins over an Anthropic key."""
+    from openosint import providers
+
+    if api_key:
+        warnings.warn(
+            "run_multi_target(api_key=...) is deprecated: pass make_agent, see openosint.providers.",
+            DeprecationWarning,
+            stacklevel=3,
+        )
+    name = providers.from_env() or (providers.ANTHROPIC if api_key else providers.resolve(None))
+    return lambda: providers.make_agent(name, api_key=api_key)
+
+
 async def run_multi_target(
     targets: list[str],
+    api_key: str | None = None,
     is_pdf_disabled: bool = False,
     *,
-    make_agent: Callable[[], Any],
+    make_agent: Callable[[], Any] | None = None,
 ) -> str:
     """
     Investigate targets in parallel using asyncio.gather().
@@ -127,11 +146,14 @@ async def run_multi_target(
     targets:
         List of OSINT targets (emails, usernames, domains, IPs, names).
         Maximum ``MAX_TARGETS`` entries.
+    api_key:
+        Deprecated. An Anthropic API key, used when *make_agent* is not given and OPENOSINT_PROVIDER
+        does not name another provider.
     is_pdf_disabled:
         When True, skip PDF generation for the summary report.
     make_agent:
         Builds one agent per target (see openosint.providers). Called once before anything runs,
-        so a missing provider stops the whole run.
+        so a missing provider stops the whole run. Without it, the configured provider is used.
 
     Returns
     -------
@@ -141,7 +163,9 @@ async def run_multi_target(
     Raises
     ------
     ValueError
-        If more than ``MAX_TARGETS`` targets are supplied.
+        If more than ``MAX_TARGETS`` targets are supplied, or no AI provider can be used.
+    AllTargetsFailed
+        If no target was investigated; its text is the summary.
     """
     if len(targets) > MAX_TARGETS:
         raise ValueError(
@@ -151,6 +175,7 @@ async def run_multi_target(
     if not targets:
         return "No targets provided."
 
+    make_agent = make_agent or _default_agent(api_key)
     make_agent()
     reports_dir = Path("reports")
     reports_dir.mkdir(exist_ok=True)

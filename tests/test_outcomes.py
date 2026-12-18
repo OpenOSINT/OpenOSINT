@@ -326,3 +326,28 @@ async def test_sherlock_format_mismatches_are_not_answers(monkeypatch):
         "[-] GitHub: Illegal Username Format For This Site!\n[-] GitLab: Error Connecting "
     ))
     assert classify(await search_username.run_username_osint("someone")) is Outcome.NOT_CHECKED
+
+
+SUBLIST3R_OFFLINE = (
+    "[-] Enumerating subdomains now for example.com\n"
+    "HTTPSConnectionPool(host='www.example.com', port=443): Max retries exceeded (NameResolutionError: Failed to resolve)\n"
+    "Error: could not reach api.example.com\n"
+)
+
+
+@pytest.mark.parametrize("raw,names", [
+    (SUBLIST3R_OFFLINE, []),
+    (SUBLIST3R_OFFLINE + "www.example.com\na.example.com<BR>b.example.com\nexample.com.evil.org\nnotexample.com\n",
+     ["www.example.com", "a.example.com", "b.example.com"]),
+])
+async def test_sublist3r_error_text_is_never_a_subdomain(monkeypatch, raw, names):
+    from openosint.tools import search_domain
+
+    async def fake(domain, timeout_seconds):
+        return raw
+
+    monkeypatch.setattr(search_domain, "_run_sublist3r", fake)
+    monkeypatch.setenv("OPENOSINT_ALLOW_ACTIVE", "1")
+    out = await search_domain.run_domain_osint("example.com")
+    assert [ln[4:] for ln in out.splitlines() if ln.startswith("[+] ")] == names
+    assert out.startswith("Scan error") is (not names)

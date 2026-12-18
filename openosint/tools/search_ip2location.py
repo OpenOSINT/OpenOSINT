@@ -13,6 +13,7 @@ Sponsored integration.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import re
@@ -20,6 +21,7 @@ import re
 import requests
 
 from openosint.settings_catalog import missing_keys_message
+from openosint.outcome import NOT_CHECKED_LINE
 from openosint.proxy import get_requests_proxies
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
 from openosint.utils import network_reason
@@ -65,6 +67,21 @@ def _fetch_ip2location_data(ip: str, api_key: str, timeout: int) -> dict:
     return response.json()
 
 
+def _security_lines(data: dict) -> list[str]:
+    """Proxy and threat fields under the source's own names and values. A field it did not send is never a "no"."""
+    proxy = data.get("proxy") if isinstance(data.get("proxy"), dict) else {}
+    top = {name: data[name] for name in ("is_proxy", "fraud_score") if data.get(name) is not None}
+    fields = {**top, **{f"proxy.{name}": value for name, value in proxy.items()}}
+    lines = [f"[IP2Location] {name}: {v if isinstance(v, str) else json.dumps(v)}" for name, v in fields.items()]
+    if top.get("is_proxy") is True or any(proxy.get(name) is True for name in ("is_proxy", "is_vpn", "is_tor")):
+        lines.append("⚠️  FLAGGED: the source reports a proxy, VPN or Tor address")
+    missing = [] if "is_proxy" in top or "is_proxy" in proxy else ["is_proxy"]
+    missing += [] if proxy else ["VPN, Tor, data center and threat details"]
+    if missing:
+        lines.append(f"{NOT_CHECKED_LINE} {' and '.join(missing)}: the source did not send them (they depend on the API plan).")
+    return lines
+
+
 def _format_ip2location_results(data: dict, ip: str) -> str:
     lines = [
         f"[IP2Location] IP: {data.get('ip', ip)}",
@@ -108,33 +125,7 @@ def _format_ip2location_results(data: dict, ip: str) -> str:
     if asn:
         lines.append(f"[IP2Location] ASN: {asn}")
 
-    # Proxy/VPN/Tor/Datacenter detection from the Security Plan
-    proxy_data = data.get("is_proxy", None)
-    vpn_data = data.get("proxy", {})
-
-    is_proxy = False
-    is_vpn = False
-    is_tor = False
-    is_datacenter = False
-    threat = "clean"
-
-    if isinstance(vpn_data, dict):
-        is_proxy = bool(vpn_data.get("is_proxy", False))
-        is_vpn = bool(vpn_data.get("is_vpn", False))
-        is_tor = bool(vpn_data.get("is_tor", False))
-        is_datacenter = bool(vpn_data.get("is_datacenter", False))
-        threat = vpn_data.get("threat", "clean") or "clean"
-    elif proxy_data is not None:
-        is_proxy = bool(proxy_data)
-
-    lines.append(f"[IP2Location] Proxy: {'Yes' if is_proxy else 'No'}")
-    lines.append(f"[IP2Location] VPN: {'Yes' if is_vpn else 'No'}")
-    lines.append(f"[IP2Location] TOR: {'Yes' if is_tor else 'No'}")
-    lines.append(f"[IP2Location] Datacenter: {'Yes' if is_datacenter else 'No'}")
-    lines.append(f"[IP2Location] Threat: {threat}")
-
-    if is_proxy or is_vpn or is_tor:
-        lines.append("⚠️  FLAGGED: VPN/Proxy/Tor detected")
+    lines += _security_lines(data)
 
     return "\n".join(lines)
 

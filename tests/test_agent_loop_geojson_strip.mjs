@@ -55,6 +55,8 @@ globalThis.fetch = async (url, opts) => {
     return { ok: true, json: async () => TOOL_CATALOG };
   }
 
+  if (u.includes('/api/policy')) return { ok: true, json: async () => ({ max_tool_calls: 15, provider: null }) };
+  if (u.includes('/api/checks')) { const b = JSON.parse(opts.body); return { ok: true, json: async () => ({ checks: 'LIST', text: b.text }) }; }
   if (u.includes('/api/run/search_gdelt_geo')) {
     return { ok: true, json: async () => ({ status: 'ok', output: GDELT_OUTPUT, elapsed: 1.2 }) };
   }

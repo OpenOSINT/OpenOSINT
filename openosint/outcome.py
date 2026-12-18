@@ -22,7 +22,7 @@ class Outcome(str, Enum):
 
 _NOT_CHECKED_PREFIXES = (
     "scan error", "internal error", "network error", "connection error", "tool error", "tool call",
-    "error:", "unknown tool", "invalid ", "domain cannot be empty", NOT_CHECKED_LINE,
+    "error:", "unknown tool", "[demo data", "invalid ", "domain cannot be empty", NOT_CHECKED_LINE,
 )
 _NOT_CHECKED_MARKERS = ("[key_required]", '"disabled_in_passive_mode"')
 _NOT_FOUND_PREFIXES = ("no ", "[github] no users found")
@@ -37,6 +37,12 @@ def classify(result: str | None) -> Outcome:
     if lowered.startswith(_NOT_FOUND_PREFIXES) or (first.startswith("domain '") and first.endswith("does not exist.")):
         return Outcome.NOT_FOUND
     return Outcome.FOUND
+
+
+def not_checked_parts(result: str | None) -> list[str]:
+    """The parts of a result that gave no answer, as the tool words them."""
+    lines = (line.strip() for line in (result or "").splitlines())
+    return [line.removeprefix(NOT_CHECKED_LINE).strip() for line in lines if line.startswith(NOT_CHECKED_LINE)]
 
 
 def failure_text(result: str | None) -> str:

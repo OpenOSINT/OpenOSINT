@@ -41,17 +41,15 @@ async def _run_sublist3r(domain: str, timeout_seconds: int) -> str:
 def _format_domain_results(raw: str, domain: str) -> str:
     """Return a structured string suitable for CLI display and LLM consumption."""
     blocked = sorted(set(_BLOCKED_RE.findall(raw)))
-    lines = [
-        line.strip()
-        for line in strip_promotions(raw).splitlines()
-        if line.strip() and domain in line and not line.startswith("[")
-    ]
+    # sublist3r mixes error texts with the names, and joins some names with <BR>.
+    candidates = (name.strip().lower() for name in re.split(r"<BR>|\n", strip_promotions(raw), flags=re.IGNORECASE))
+    lines = [name for name in candidates if validate.is_subdomain(name, domain)]
     credit = attribution_line("sublist3r")
     note = f"{', '.join(blocked)} blocked the request. " if blocked else ""
     if not lines:
         # sublist3r prints the same empty output when its sources have nothing and when they fail.
         raise ToolExecutionError(
-            f"sublist3r returned nothing for '{domain}'. {note}It does not say which sources failed, "
+            f"sublist3r returned no subdomain for '{domain}'. {note}It does not say which sources failed, "
             "so this does not show that there are none."
         )
     return (

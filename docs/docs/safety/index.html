@@ -400,7 +400,8 @@
 <ul>
 <li><strong>Passive is not private.</strong> Every service you query sees your search, and usually your API key or IP address. Treat lookups on Shodan, Have I Been Pwned, VirusTotal, Bright Data and similar services as visible to those providers.</li>
 <li><strong>Authorization.</strong> Investigate only targets you are permitted to. Local laws on personal data differ; the legal and operational responsibility is yours. Read the <a href="https://github.com/OpenOSINT/OpenOSINT/blob/main/DISCLAIMER.md">disclaimer</a>.</li>
-<li><strong>Failed is not absent.</strong> A check that failed or did not run is shown as "not checked", never as "nothing found". Every answer written by a model ends with a list of the checks that ran, failed or did not run; code writes that list, and removes sentences that claim an absence no check supports. The removal works on patterns, mainly English, so trust the list over the prose.</li>
+<li><strong>Failed is not absent.</strong> A check that failed or did not run is shown as "not checked", never as "nothing found". Every answer written by a model starts with a list of the checks that ran, failed or did not run, or with "No checks were run". Code writes that list, and it is the authoritative part.</li>
+<li><strong>The text after the list is written by an AI model and can be wrong.</strong> It is labelled as such. A filter drops some sentences that claim an absence no check supports, but many get through: 10 of 25 in our English test, 14 of 25 in Italian, 20 of 25 in Spanish. Do not rely on it.</li>
 <li><strong>Verify the output.</strong> Tool results are real; the AI's reading of them is not proof. Check a finding at its source before you act on it.</li>
 <li><strong>Stored personal data.</strong> The optional <a href="/docs/entity-graph/">entity graph</a> keeps data on your disk. You are its controller.</li>
 </ul>

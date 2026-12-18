@@ -6,6 +6,7 @@
  * adapterSettings: { provider, apiKey, baseUrl, model }
  * toolKeys:        { [ENV_VAR_NAME]: "value", ... }  — tool API keys from sessionStorage
  * onEvent:         function({ type, ... }) — same shape as the server SSE events:
+ *   { type: 'checks',         content }            — list written by code; replaces the one before it
  *   { type: 'text',           content }
  *   { type: 'tool_start',     tool, input }
  *   { type: 'tool_result',    tool, output, elapsed, isDemo }
@@ -37,16 +38,32 @@ async function _fetchToolCatalog() {
   return resp.json();
 }
 
-async function _fetchMaxToolCalls() {
-  try {
-    const base = (window.OPENOSINT_CONFIG?.proxyBaseUrl || '').replace(/\/$/, '');
-    const resp = await fetch(`${base}/api/policy`);
-    const n = resp.ok ? (await resp.json()).max_tool_calls : NaN;
-    return Number.isInteger(n) && n >= 1 ? n : DEFAULT_MAX_TOOL_CALLS;
-  } catch {
-    return DEFAULT_MAX_TOOL_CALLS;
-  }
+// Throws when the server does not answer: without its settings we cannot know that this provider is allowed.
+async function _fetchPolicy() {
+  const base = (window.OPENOSINT_CONFIG?.proxyBaseUrl || '').replace(/\/$/, '');
+  const resp = await fetch(`${base}/api/policy`);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const { max_tool_calls: n, provider } = await resp.json();
+  return { maxToolCalls: Number.isInteger(n) && n >= 1 ? n : DEFAULT_MAX_TOOL_CALLS, provider };
 }
+
+// The list of checks and the filtered text, both made by the server's code.
+async function _fetchChecks(calls, history, text) {
+  const base = (window.OPENOSINT_CONFIG?.proxyBaseUrl || '').replace(/\/$/, '');
+  const resp = await fetch(`${base}/api/checks`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ calls, history, text }),
+  });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return resp.json();
+}
+
+// Code writes this line before the model's text; the model must not see earlier lists, or it imitates them.
+const _withoutList = text => {
+  const at = text.indexOf('*The text below was written by an AI model');
+  return at < 0 ? text : text.slice(at).replace(/^[^\n]*\n*/, '');
+};
 
 // ---------------------------------------------------------------------------
 // Type-B demo stubs — obviously fake, static, clearly labeled
@@ -187,6 +204,18 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
   const toolDefs = _buildToolDefs(catalog);
   const toolMap = Object.fromEntries(catalog.map(t => [t.name, t]));
 
+  let policy;
+  try {
+    policy = await _fetchPolicy();
+  } catch (err) {
+    onEvent({ type: 'error', message: `Cannot read the server's settings: ${err.message}. Nothing was sent.` });
+    return;
+  }
+  if (policy.provider && policy.provider !== adapterSettings.provider) {
+    onEvent({ type: 'error', message: `OPENOSINT_PROVIDER is set to ${policy.provider}, so nothing was sent to ${adapterSettings.provider}. Change the provider in Settings.` });
+    return;
+  }
+
   let adapter;
   try {
     adapter = createAdapter(adapterSettings.provider, adapterSettings);
@@ -199,14 +228,27 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
   let messages = [];
   for (const h of history) {
     if ((h.role === 'user' || h.role === 'assistant') && h.content) {
-      messages.push({ role: h.role, content: h.content });
+      messages.push({ role: h.role, content: h.role === 'assistant' ? _withoutList(h.content) : h.content });
     }
   }
   messages.push({ role: 'user', content: message });
 
   // One budget per user message. Every round makes at least one call, so
   // rounds are bounded by the call cap too.
-  const maxToolCalls = await _fetchMaxToolCalls();
+  const { maxToolCalls } = policy;
+  const ran = [];
+  // Emits the list, then the text. Without the list, the text is not shown.
+  const report = async (text = '') => {
+    try {
+      const { checks, text: shown } = await _fetchChecks(ran, history, text);
+      onEvent({ type: 'checks', content: checks });
+      if (shown) onEvent({ type: 'text', content: shown });
+      return true;
+    } catch (err) {
+      onEvent({ type: 'error', message: `The list of checks could not be made (${err.message}), so the model's answer is not shown.` });
+      return false;
+    }
+  };
   let toolCallsUsed = 0;
   let rounds = 0;
 
@@ -226,9 +268,7 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
       return;
     }
 
-    if (response.text) {
-      onEvent({ type: 'text', content: response.text });
-    }
+    if (response.text && !(await report(response.text))) return;
 
     if (!response.toolCalls?.length) {
       onEvent({ type: 'done' });
@@ -275,6 +315,8 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
         const result = await _callTypeA(tool, inputValue, toolKeys, outerSignal);
 
         if (result.keyRequired) {
+          ran.push({ tool: call.name, input: String(inputValue), output: 'Error: an API key is missing' });
+          await report();
           onEvent({
             type: 'key_required',
             tool: call.name,
@@ -294,6 +336,9 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
           isError: result.isError || false,
         });
       }
+
+      ran.push({ tool: call.name, input: String(inputValue), output: resultText });
+      if (!(await report())) return;
 
       // Feed the result back into the conversation (provider-specific
       // format). Strip any geojson fence first — the provider gets resent

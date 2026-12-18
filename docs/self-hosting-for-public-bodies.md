@@ -25,9 +25,11 @@ of the wrapped programs can contact other hosts. Check the version you deploy.
   MCP server are Python programs that run locally. No account or licence key is needed.
 - Lookups go from your machine straight to each source. Nothing passes through a server of the project.
 - The AI model is your choice: Anthropic's API, any OpenAI-compatible endpoint, or a local model through
-  Ollama. With a remote model, your prompts and the lookup results are sent to that provider. `multi` and the
-  MCP tool `investigate_multi` use the same choice (`--provider` or `OPENOSINT_PROVIDER`); with no provider, or
-  with several and no choice, they stop and send nothing. In 2.41.0 and earlier they always used Anthropic.
+  Ollama. With a remote model, your prompts and the lookup results are sent to that provider. `multi`, the
+  MCP tool `investigate_multi` and the web chat use the same choice (`OPENOSINT_PROVIDER`, or `--provider` on the
+  command line). With several providers and no choice they stop and send nothing. With `OPENOSINT_PROVIDER=ollama`
+  nothing goes to Anthropic, even if a key is set or typed in the browser. In 2.41.0 and earlier, `multi` and
+  `investigate_multi` always used Anthropic.
   Direct commands such as `openosint dns example.com` use no AI model.
 - We found no telemetry, analytics, error reporting or update check in OpenOSINT's own code or traffic.
 
@@ -92,7 +94,7 @@ These commands contact a host because you run them:
 
 The AI provider you configure is contacted for each request to the assistant: `api.anthropic.com`, your
 OpenAI-compatible endpoint, or your Ollama host. With none configured, the web interface looks for Ollama on
-`localhost:11434`; the command line stops.
+`localhost:11434`; `multi` and `investigate_multi` stop, and the interactive shell asks for an Anthropic key.
 
 Without a terminal, `exposure` does not ask: it runs the passive parts only and says what it skipped. In 2.41.0 and
 earlier it contacted the domain without asking.
@@ -135,9 +137,18 @@ It does **not**:
 
 ### How results are worded
 
-A check that failed or did not run is reported as not checked, never as "nothing found". In answers written by an AI
-model, code adds the list of checks that ran, failed or did not run, and removes sentences that claim an absence no
-check supports. That removal uses patterns, mainly English, and can miss a sentence: rely on the list.
+Every answer and report written with an AI model has two parts:
+
+1. **The checks list.** Code writes it from the lookups that really happened: found, nothing found, failed, not run.
+   When one part of a lookup fails, such as SPF in a DNS check, that part is listed as failed. With no lookup at all, it
+   says "No checks were run". **This is the authoritative part.**
+2. **The text.** An AI model writes it, and it is labelled as such. It can be wrong. It can say "no breaches were found"
+   when nobody looked.
+
+A filter drops sentences that claim an absence no check supports, but it is not reliable. In our test with 25 false
+sentences per language, these got through: **10 in English, 14 in Italian, 20 in Spanish**. Other languages were not
+measured. When an SPF or DMARC lookup failed, every sentence that names that record is dropped, in any language; a
+sentence that only hints at it can still get through. Never rely on the text alone for an absence.
 
 Reports from the self-hosted tool do not keep a source URL and a time for each fact.
 
@@ -167,6 +178,35 @@ the folder is the `openosint-data` volume and reports go to `./reports`.
 - It has no user accounts or central audit log. Anyone who can reach the web interface can use it, so keep
   it on the loopback address or behind your own access control.
 - It does not verify what a source says. It gathers and presents; a person draws the conclusions.
+
+## Known limits
+
+Found in our own tests of December 2026 and not yet fixed:
+
+- The filter for the AI model's text does not recognise claims that name a source, such as "No Shodan results were
+  found", when that tool had no key.
+- An answer in an unexpected format counts as clean for VirusTotal, AbuseIPDB, the breach search, GitHub and Shodan:
+  an empty object with status 200 reads as "0 reports" or "no breaches found".
+- `openosint exposure` and `openosint playbook` exit with 0 also when every check failed, or the target is invalid.
+- The Shodan lookup does not end at its own time limit if the source never answers.
+- Without a network, the email search prints holehe's whole Python traceback as the reason.
+- The checks list can name the wrong target for tools with several arguments, such as `search_footprint (3)`.
+- Links to this document from the website work only once the version that contains it is published.
+
+Minor:
+
+- The filter also drops some true sentences, and does not notice a claim about a different target.
+- The stated reason for a failed connection, or for a malformed answer, can be wrong or technical.
+- WHOIS recognises "not registered" for some endings only, such as .com; for others it says it has no usable data.
+- With `OPENOSINT_INVESTIGATION_ONLY=1`, the Globe view still credits the imagery it does not load.
+- Sites that sherlock's maintainers list as false positives are still contacted; their results are dropped.
+- The home page's sample calls the email check "passive" for a run that contacted the domain.
+- The blog post on Ollama names `OPENOSINT_OLLAMA_MODEL`; the variable is `OLLAMA_MODEL`.
+- The `graph-dedup` extra needs a compiler on slim Linux images.
+- Local pages: `/docs` without the final slash opens the app, and this document downloads instead of opening.
+- On Linux the interactive shell ends without a message when its input is redirected from a file.
+- `publiccode.yml` lists Windows, where nothing was tested.
+- `search_paste` depends on psbdmp.ws, which had no address record when we tested it.
 
 ## Security reports and contact
 

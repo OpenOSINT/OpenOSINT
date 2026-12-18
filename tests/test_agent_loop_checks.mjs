@@ -1,0 +1,53 @@
+/**
+ * Browser loop: the code-written checks list comes before the model's text, and OPENOSINT_PROVIDER is obeyed.
+ * Run: node tests/test_agent_loop_checks.mjs
+ */
+globalThis.window = globalThis.window || {};
+import { register } from 'node:module';
+register('./_static_resolver_loader.mjs', import.meta.url);
+const { runAgentLoop } = await import('/static/agent-loop.js');
+
+let failed = 0;
+const assert = (cond, label) => { console.log(`  ${cond ? '✓' : '✗'} ${label}`); if (!cond) failed++; };
+const CATALOG = [{ name: 'search_ip', description: 'ip', tool_type: 'A', enabled: true, required_keys: [] }];
+
+async function run({ provider = null, checksOk = true, replies }) {
+  const anthropic = [], checks = [], events = [];
+  globalThis.fetch = async (url, opts) => {
+    const u = String(url);
+    if (u.includes('/api/tools')) return { ok: true, json: async () => CATALOG };
+    if (u.includes('/api/policy')) return { ok: true, json: async () => ({ max_tool_calls: 5, provider }) };
+    if (u.includes('/api/run/')) return { ok: true, json: async () => ({ status: 'ok', output: 'found x', elapsed: 0 }) };
+    if (u.includes('/api/checks')) {
+      const body = JSON.parse(opts.body); checks.push(body);
+      return { ok: checksOk, status: checksOk ? 200 : 500,
+               json: async () => ({ checks: `LIST ${body.calls.length}`, text: body.text ? `filtered ${body.text}` : '' }) };
+    }
+    if (u.includes('api.anthropic.com')) {
+      anthropic.push(u);
+      return { ok: true, json: async () => replies[anthropic.length - 1] };
+    }
+    throw new Error(`Unstubbed fetch: ${u}`);
+  };
+  await runAgentLoop('go', [], { provider: 'anthropic', apiKey: 'k', model: 'm' }, {}, e => events.push(e));
+  return { anthropic, checks, events, kinds: events.map(e => e.type) };
+}
+const tool = { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't', name: 'search_ip', input: { input: '192.0.2.1' } }] };
+const text = { stop_reason: 'end_turn', content: [{ type: 'text', text: 'hello' }] };
+
+let r = await run({ replies: [tool, text] });
+assert(r.kinds.indexOf('checks') > r.kinds.indexOf('tool_result') && r.kinds.indexOf('checks') < r.kinds.indexOf('text'),
+  'the list follows the tool and precedes the text');
+assert(r.checks.at(-1).calls[0].output === 'found x' && r.checks.at(-1).calls[0].tool === 'search_ip', 'the list is built from the real calls');
+assert(r.events.find(e => e.type === 'text').content === 'filtered hello', 'the text shown is the filtered one');
+
+r = await run({ replies: [text] });
+assert(r.kinds.indexOf('checks') === 0, 'no tool: the list event still comes first');
+
+r = await run({ replies: [text], checksOk: false });
+assert(!r.kinds.includes('text') && r.kinds.includes('error'), 'without the list the text is not shown');
+
+r = await run({ provider: 'ollama', replies: [text] });
+assert(r.anthropic.length === 0 && r.events.some(e => e.type === 'error' && e.message.includes('OPENOSINT_PROVIDER')),
+  'OPENOSINT_PROVIDER=ollama: nothing goes to Anthropic');
+if (failed) process.exit(1);

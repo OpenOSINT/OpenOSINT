@@ -49,10 +49,9 @@ from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from openosint.agent import default_anthropic_model
-from openosint import board_invite, investigation_only
+from openosint import board_invite, investigation_only, providers
 from openosint.brightdata import LINK_PLACEHOLDER, resolve, set_surface
-from openosint.checks_report import Check, ClaimFilter, checks_from_text, needs_section, target_of
-from openosint.checks_report import section as checks_section
+from openosint.checks_report import Check, ClaimFilter, checks_from_text, filtered, narrative_of, preamble, target_of
 from openosint.env import load_env_or_exit
 from openosint.local_docs import LocalDocs
 from openosint.local_docs import not_included as docs_not_included
@@ -1053,14 +1052,26 @@ def _check_browser_origin(request: "Request") -> None:
     # Neither header present: not a browser request (curl/SDK/script) — allow.
 
 
+_BACKENDS = {providers.ANTHROPIC: "claude", providers.OPENAI: "openai", providers.OLLAMA: "ollama"}
+
+
+def _configured_backend() -> str:
+    """The backend the settings name, by the rule of the CLI and MCP. Raises ProviderError when they name several.
+
+    With nothing configured the web interface looks for a local Ollama, which the command line does not do.
+    """
+    configured = providers.configured_names() or [providers.OLLAMA]
+    return _BACKENDS[providers.resolve(None, configured)]
+
+
 def _get_ai_backend() -> tuple[str, str | None, bool | None]:
     """Return (backend_name, ollama_host, ollama_reachable)."""
-    if os.environ.get("ANTHROPIC_API_KEY", "").strip():
-        return "claude", None, None
-    # An OpenAI-compatible endpoint (LiteLLM, llama-swap, vLLM, …) takes
-    # precedence over Ollama when configured.
-    if os.environ.get("OPENAI_BASE_URL", "").strip():
-        return "openai", None, None
+    try:
+        backend = _configured_backend()
+    except providers.ProviderError:
+        return "none", None, None
+    if backend != "ollama":
+        return backend, None, None
     ollama_host = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
     try:
         resp = _requests.get(f"{ollama_host}/api/tags", timeout=2)
@@ -1118,12 +1129,26 @@ class RunRequest(BaseModel):
 class ChatRequest(BaseModel):
     message: str
     history: list[dict] = []
-    model: str = "claude"
+    model: str = ""  # "claude", "ollama" or "openai"; empty: what the server is set to
     ollama_model: str = "llama3.2"
     ollama_host: str = "http://localhost:11434"
     openai_base_url: str = ""
     openai_model: str = ""
     openai_api_key: str = ""
+
+
+class RanTool(BaseModel):
+    tool: str = Field(max_length=100)
+    input: str = Field(default="", max_length=10_000)
+    output: str = Field(default="", max_length=5_000_000)
+
+
+class ChecksRequest(BaseModel):
+    """Body for POST /api/checks: the tools the browser loop ran, earlier answers, and the model's text."""
+
+    calls: list[RanTool] = Field(default=[], max_length=500)
+    history: list[dict] = Field(default=[], max_length=1000)
+    text: str = Field(default="", max_length=1_000_000)
 
 
 class OpenAITestRequest(BaseModel):
@@ -1162,25 +1187,16 @@ def _graph_unavailable() -> JSONResponse:
 
 def _select_chat_backend(req: "ChatRequest") -> str:
     """Resolve which AI backend to use for a chat request: openai | ollama | claude."""
-    has_anthropic = bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())
-    openai_base = (req.openai_base_url or os.environ.get("OPENAI_BASE_URL", "")).strip()
-
-    # Explicit selection from the UI takes priority.
-    if req.model == "openai":
-        return "openai"
-    if req.model == "ollama":
-        return "ollama"
-    if req.model == "claude" and has_anthropic:
-        return "claude"
-
-    # Auto-detect when no explicit, usable selection was made.
-    if has_anthropic:
-        return "claude"
-    if openai_base:
-        return "openai"
-    if req.ollama_host:
-        return "ollama"
-    return "claude"
+    if providers.from_env():  # wins over the page's selection, so that nothing leaves for another provider
+        return _configured_backend()
+    configured = providers.configured_names()
+    if req.model in ("openai", "ollama") or (req.model == "claude" and providers.ANTHROPIC in configured):
+        return req.model
+    if req.openai_base_url.strip() and providers.OPENAI not in configured:
+        configured = [*configured, providers.OPENAI]
+    if not configured:  # a local Ollama; "claude" answers that no key is set
+        return "ollama" if req.ollama_host else "claude"
+    return _BACKENDS[providers.resolve(None, configured)]
 
 
 # ---------------------------------------------------------------------------
@@ -1234,20 +1250,32 @@ async def _with_key_prompts(events: AsyncIterator[dict]) -> AsyncIterator[dict]:
             }
 
 
-async def _with_checks(events: AsyncIterator[dict], history: list[dict]) -> AsyncIterator[dict]:
-    """Remove absence claims that no check supports from the streamed text, and end with the list of checks.
+def _earlier_checks(history: list[dict]) -> list[Check]:
+    """Earlier answers come back from the browser as text; the checks they list still count."""
+    return [c for m in history if m.get("role") == "assistant" for c in checks_from_text(str(m.get("content", "")))]
 
-    Text passes on line by line, so a sentence is complete when it is judged. Earlier answers come back
-    from the browser as text; the checks they list still count.
+
+def _model_history(history: list[dict]) -> list[dict]:
+    """The conversation without the lists code wrote: a model that sees them starts to imitate them."""
+    return [{**m, "content": narrative_of(m["content"])} if m["role"] == "assistant" else m for m in history]
+
+
+async def _with_checks(events: AsyncIterator[dict], history: list[dict]) -> AsyncIterator[dict]:
+    """Put the code-written list of checks before the streamed text, and filter the text.
+
+    A ``checks`` event follows every tool result and precedes the first text. Each one replaces the one
+    before it. Text passes on sentence by sentence, so a sentence is complete when it is judged.
     """
-    checks = [c for m in history if m.get("role") == "assistant" for c in checks_from_text(str(m.get("content", "")))]
+    checks = _earlier_checks(history)
     claims = ClaimFilter(checks)
-    pending = written = ""  # what the running tool was asked; the model's text so far
-    ran_now = failed = False
+    pending = ""  # what the running tool was asked
+    has_list = False
     async for event in events:
         kind = event.get("type")
         if kind == "text":
-            written += event.get("content") or ""
+            if not has_list:
+                has_list = True
+                yield {"type": "checks", "content": preamble(checks)}
             text = claims.feed(event.get("content") or "")
             if text:
                 yield {**event, "content": text}
@@ -1259,13 +1287,15 @@ async def _with_checks(events: AsyncIterator[dict], history: list[dict]) -> Asyn
                 yield {"type": "text", "content": text}
         elif kind == "tool_result":
             checks.append(Check(event.get("tool", ""), target_of(pending), event.get("output") or ""))
-            ran_now = True
-        elif kind == "error":
-            failed = True
-        elif kind == "done":
+            has_list = True
+            yield event
+            yield {"type": "checks", "content": preamble(checks)}
+            continue
+        elif kind in ("done", "error"):
+            if not has_list:
+                has_list = True
+                yield {"type": "checks", "content": preamble(checks)}
             text = claims.finish()
-            if needs_section(written, checks if ran_now else [], claims) and not failed:
-                text += f"\n\n{checks_section(checks)}"
             if text:
                 yield {"type": "text", "content": text}
         yield event
@@ -1844,6 +1874,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             "restriction_reason": restriction_reason or None,
             "setup_complete": _is_setup_complete(),
             "ai_backend": ai_backend,
+            "provider": os.environ.get(providers.ENV, "").strip().lower() or None,
             "ollama_host": ollama_host,
             "ollama_reachable": ollama_reachable,
             # The Board invite card (null when OPENOSINT_NO_BOARD_INVITE is set); the page shows it.
@@ -1913,6 +1944,8 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             "restricted": restricted,
             "can_change": _is_loopback_request(request) and not restricted,
             "max_tool_calls": max_tool_calls(),
+            # The browser loop refuses to send to another provider than this one.
+            "provider": os.environ.get(providers.ENV, "").strip().lower() or None,
             "restriction_reason": restriction_reason if restricted else None,
             "active_tools": [
                 {"name": n, "noise": p.noise.value, "note": p.note}
@@ -2231,13 +2264,17 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
 
     @app.get("/api/chat/test")
     async def chat_test():
-        has_claude = bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())
-        if has_claude:
-            return {"status": "ok", "backend": "claude", "ollama_reachable": None}
+        try:
+            configured = _configured_backend()
+        except providers.ProviderError as exc:
+            return {"status": "ok", "backend": "none", "ollama_reachable": None, "message": str(exc)}
+        if configured == "claude":
+            has_key = bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())
+            return {"status": "ok", "backend": "claude" if has_key else "none", "ollama_reachable": None}
 
         # OpenAI-compatible endpoint (LiteLLM, llama-swap, vLLM, …).
         openai_base = os.environ.get("OPENAI_BASE_URL", "").strip().rstrip("/")
-        if openai_base:
+        if configured == "openai":
             api_key = os.environ.get("OPENAI_API_KEY", "").strip()
             probe = await _probe_openai_endpoint(openai_base, api_key)
             # Reachable means the backend is configured & answering, even if the
@@ -2331,7 +2368,15 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
                 messages.append({"role": role, "content": content})
         messages.append({"role": "user", "content": req.message})
 
-        backend = _select_chat_backend(req)
+        try:
+            backend = _select_chat_backend(req)
+        except providers.ProviderError as exc:
+            message = str(exc)
+
+            async def _no_provider():
+                yield f'data: {json.dumps({"type": "error", "message": message})}\n\n'
+                yield f'data: {json.dumps({"type": "done"})}\n\n'
+            return StreamingResponse(_no_provider(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
         # Resolve backend-specific connection params up front (not inside the
         # generator) so a validation failure returns a proper HTTP error
@@ -2353,20 +2398,24 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             openai_model = (req.openai_model or os.environ.get("OPENAI_MODEL", "gpt-4o-mini")).strip()
         elif backend == "ollama":
             default_ollama = os.environ.get("OLLAMA_HOST", "http://localhost:11434")
-            if req.ollama_host and req.ollama_host.rstrip("/") != default_ollama.rstrip("/"):
+            is_named = "ollama_host" in req.model_fields_set and req.ollama_host  # not the field's default
+            if is_named and req.ollama_host.rstrip("/") != default_ollama.rstrip("/"):
                 if not _byo_backend_enabled():
                     _reject_client_backend()
                 ollama_host = await _validate_outbound_base_url(req.ollama_host)
             else:
                 ollama_host = default_ollama
+        is_model_named = "ollama_model" in req.model_fields_set and req.ollama_model
+        ollama_model = req.ollama_model if is_model_named else os.environ.get("OLLAMA_MODEL", "").strip() or "llama3.2"
 
         async def generate():
+            sent = _model_history(messages)
             if backend == "openai":
-                gen = _stream_openai(messages, openai_base_url, openai_api_key, openai_model)
+                gen = _stream_openai(sent, openai_base_url, openai_api_key, openai_model)
             elif backend == "ollama":
-                gen = _stream_ollama(messages, ollama_host, req.ollama_model)
+                gen = _stream_ollama(sent, ollama_host, ollama_model)
             else:
-                gen = _stream_claude(messages)
+                gen = _stream_claude(sent)
 
             async for event in _with_key_prompts(_with_checks(gen, messages)):
                 yield f"data: {json.dumps(event)}\n\n"
@@ -2379,6 +2428,16 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
                 "X-Accel-Buffering": "no",
             },
         )
+
+    # ------------------------------------------------------------------
+    # POST /api/checks  — the list and the filter for the browser's own chat loop. No state, no network.
+    # ------------------------------------------------------------------
+
+    @app.post("/api/checks")
+    async def checks_for_browser_loop(req: ChecksRequest):
+        ran = [Check(c.tool, target_of(c.input), c.output) for c in req.calls]
+        checks = [*_earlier_checks(req.history), *ran]
+        return {"checks": preamble(checks), "text": filtered(req.text, checks)}
 
     # ------------------------------------------------------------------
     # POST /api/setup  — save API keys to .env
@@ -2497,7 +2556,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
     @app.post("/api/demo/chat")
     async def demo_chat(req: ChatRequest):
         async def generate():
-            async for event in _demo_chat_stream(req.message):
+            async for event in _with_checks(_demo_chat_stream(req.message), []):
                 yield f"data: {json.dumps(event)}\n\n"
 
         return StreamingResponse(
@@ -2793,10 +2852,7 @@ def _print_banner(host: str, port: int) -> None:
         *([f"[*] Docs → http://{display}:{port}/docs/"] if (_ROOT / "docs").exists() else []),
         f"[*] Data → {home_dir()}",
     ]
-    if not (
-        os.environ.get("ANTHROPIC_API_KEY", "").strip()
-        or os.environ.get("OPENAI_BASE_URL", "").strip()
-    ):
+    if not providers.configured_names() and not os.environ.get(providers.ENV, "").strip():
         lines.append(
             "[*] No AI provider configured (a local Ollama is auto-detected). "
             "Set ANTHROPIC_API_KEY to enable chat; keyless tools work without it."

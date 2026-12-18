@@ -9,33 +9,65 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+Everything below applies with `OPENOSINT_INVESTIGATION_ONLY` off, unless it says otherwise.
+
 ### Changed: behaviour you may need to act on
-- **`openosint exposure` no longer contacts the domain by default.** The TLS and HTTP-header checks, the DKIM selector probes and queries to the domain's own name servers run only with `--allow-active` (accepted before or after the command, or `OPENOSINT_ALLOW_ACTIVE=1`). In an interactive terminal the command asks first, "This will contact <domain> directly. Continue? [y/N]", and the default is no. In a script, a pipe or without a terminal it does not ask: it runs the passive parts and says how to enable the rest. The grade appears only when the active checks ran. **Scripts that read the grade must add `--allow-active`.** The Python function `run_exposure()` is unchanged; `passive=True` is new.
-- **Exit codes.** A direct lookup that did not complete (network failure, timeout, missing key, refused input) now exits with 1 instead of 0. "Nothing found" is a completed lookup and still exits with 0.
+- **`openosint exposure` no longer contacts the domain by default.** The TLS and HTTP-header checks, the DKIM selector probes and queries to the domain's own name servers run only with `--allow-active` (accepted before or after the command, or `OPENOSINT_ALLOW_ACTIVE=1`). In an interactive terminal the command asks first, "This will contact <domain> directly. Continue? [y/N]", and the default is no. In a script, a pipe or without a terminal it does not ask: it runs the passive parts and says how to enable the rest. The grade appears only when the active checks ran; otherwise `grade` is `null`. **Scripts that read the grade must add `--allow-active`.** With only contacting checks selected and no permission, it exits with 2.
+- **Exit codes.** A direct lookup that did not complete (network failure, timeout, missing key, refused input) now exits with 1 instead of 0. "Nothing found" is a completed lookup and still exits with 0. `multi` exits with 2 without a usable provider or for a missing target file, and with 1 when no target was investigated. `exposure` and `playbook` still exit with 0 when every check failed.
 - **The AI provider of `multi` and of the MCP tool `investigate_multi`.** They always used Anthropic, also with `--provider ollama` or `openai`, and sent the target there even without a key. They now use `--provider`, then the new `OPENOSINT_PROVIDER`, then the only provider that is configured. With none, or with several and no choice, they stop and send nothing. **MCP setups with more than one provider must set `OPENOSINT_PROVIDER`.**
+- **The AI provider of the web chat.** It follows the same rule. `OPENOSINT_PROVIDER` decides, also over the page's selection and over a key typed in the browser. With several providers configured (`ANTHROPIC_API_KEY`, `OPENAI_BASE_URL`, `OLLAMA_HOST`) and no choice, it stops and sends nothing; before, it used Anthropic. **Web setups with more than one provider must set `OPENOSINT_PROVIDER`.** With none, it still looks for a local Ollama.
+- **Every answer written by an AI model starts with a list of checks, written by code**: what was found, not found, failed or not run. With no check at all it says "No checks were run". The model's text follows, labelled as written by an AI model. This applies to the REPL, `multi` (each target and the combined result), the MCP tool `investigate_multi`, saved reports and the web chat, also with a key typed in the browser. **Programs that parse an answer will see the list before the text.**
 
 ### Fixed
-- A check that failed or did not run is no longer reported as "nothing found", in any tool, report, JSON or MCP result. Corrected: DNS (a failed lookup was reported as "No SPF record… anyone can spoof"), sherlock and holehe (sites that failed or blocked the request, and runs that failed), sublist3r (empty output), psbdmp, WHOIS, GitHub commit e-mails, Censys (any error text with "not found"), failed search queries and empty steps in playbook reports, lookalike counts in the exposure report, and empty answers in `multi`.
-- "Not registered" (RDAP, WHOIS) and "no record" (VirusTotal) are answers, no longer errors.
-- Answers written by a model end with a list, written by code, of the checks that found something, found nothing, failed or did not run. Sentences that claim an absence for a check that did not complete are removed (patterns, mainly English). Applies to the REPL, `multi`, MCP and the web chat.
-- Usernames, e-mail addresses, domains, IP addresses and phone numbers are checked before any program or request starts. `multi` no longer treats the path of a missing file as a target.
-- sherlock uses the site list installed with it, without the sites its maintainers list as false positives. No list is downloaded at run time (2.41.0 downloaded it from `data.sherlockproject.xyz`).
+- **`search_ip2location` said "Proxy: No, VPN: No, TOR: No, Datacenter: No, Threat: clean" when the source had not said so. This is in 2.41.0 and earlier.** It ignored the top-level `is_proxy`, also when it was true, and read a data-center field that does not exist. It now prints `is_proxy`, `fraud_score` and every `proxy` field with the source's own names and values, and says `[not checked]` for those the source did not send. **Check again any address you cleared with this tool.** The old lines (`Proxy: No`, …) are gone.
+- A check that failed or did not run is no longer reported as "nothing found" in the cases we know of. Corrected: DNS (a failed lookup was reported as "No SPF record… anyone can spoof"), sherlock and holehe (sites that failed or blocked the request, and runs that failed), sublist3r (empty output), psbdmp, WHOIS, GitHub commit e-mails, Censys (any error text with "not found"), phoneinfoga (a failed run with some output), failed search queries and empty steps in playbook reports, lookalike counts in the exposure report, and empty answers in `multi`. The self-hosting document lists the known cases that remain.
+- When part of a lookup fails (SPF or DMARC in a DNS check, some sites of sherlock or holehe), the list of checks shows that part as failed, in AI answers and in playbook reports. A playbook report no longer says "no SPF record" or "no DMARC record" when that lookup failed.
+- `search_domain` no longer reports sublist3r's error text as a subdomain. Only valid host names under the domain count; without any, the lookup failed.
+- "Not registered" (RDAP, WHOIS) and "no record" (VirusTotal) are answers, no longer errors. WHOIS recognises it for some endings only, such as .com; for others it reports an error.
+- The AI model's text passes a filter that drops some sentences claiming an absence no check supports. It is not reliable: 10 of 25 false sentences got through in English, 14 in Italian, 20 in Spanish. When an SPF or DMARC lookup failed, sentences that name that record are dropped in any language. The list of checks is the authoritative part.
+- Usernames, e-mail addresses, domains, IP addresses and phone numbers are checked before any program or request starts; a malformed one, such as a username with spaces, is refused. `multi` no longer treats the path of a missing file as a target.
+- sherlock uses the site list installed with it, and leaves out the results of the sites its maintainers list as false positives. No list is downloaded at run time (2.41.0 downloaded it from `data.sherlockproject.xyz`).
 - The Enter key sends the message in the web chat.
-- A model that is not installed in Ollama gives a clear message instead of a traceback. Network errors are described in plain words.
+- A model that is not installed in Ollama gives a clear message instead of a traceback. Most network errors are described in plain words.
 - `/docs/` of the local server: pages are styled and their links work; the Docker image includes them, without the videos; a `pip` install says that they are not included.
 - Install guide: the `docker compose run` command works. CI runs the commands of the guide.
 
 ### Added
 - `OPENOSINT_INVESTIGATION_ONLY=1`, in the environment or in `config.env`: no update checks by holehe and sherlock, no satellite background in the Globe view, no Investigator Board note and no "Star on GitHub" prompt; sponsor names stay, with links that carry no campaign or referral parameters. Where an update check cannot be skipped, the search refuses to run. Off by default.
-- `OPENOSINT_PROVIDER` and `OLLAMA_MODEL`; `--ollama-host` now defaults to `OLLAMA_HOST`.
-- `outcome` in JSON results: `found`, `not_found` or `not_checked`. MCP results of a check that did not complete have `isError: true`.
-- `docs/self-hosting-for-public-bodies.md`: the hosts we know of, what was verified and what was not, where data is stored, and the limits.
+- `OPENOSINT_PROVIDER` and `OLLAMA_MODEL`. The command line now also reads `OLLAMA_HOST` as the default of `--ollama-host`: if you had set it for something else, it takes effect.
+- `outcome` in JSON results: `found`, `not_found` or `not_checked`. `error` is now filled when the check did not complete; before, it stayed `null` for failures a tool reported as text.
+- MCP results of a check that failed, is turned off or lacks a key have `isError: true`.
+- `docs/self-hosting-for-public-bodies.md`: the hosts we know of, what was verified and what was not, where data is stored, and the known limits.
 - `publiccode.yml` (standard 0.7.0), in English and Italian.
-- The Docker image includes the Ollama and OpenAI clients.
 
 ### Changed
+- Results of sherlock and holehe have a new layout: they say how many sites gave no answer, and holehe's list shows only the sites where the address is registered.
+- Playbook reports end with a list of checks, and say "Not checked" where they said "Step error" or "No results found". The exposure report says "none in the checks that completed" when some checks did not.
+- The Docker image includes the Ollama and OpenAI clients and the documentation pages, so it is larger. `docker-compose.yml` adds `host.docker.internal`, so that the container can reach a model server on the same computer.
+- The Investigator Board note no longer appears after a result that is a failure or a refused input.
+- Failed lookups are logged at level info in most tools, no longer as warnings; the library's own error text is at level debug.
 - The website's analytics script loads on openosint.tech only. Pages served locally at `/docs/` do not load it.
 - The law-enforcement and defence pages, and their PDF briefs, say what was verified, on which version and date, and what was not, phoneinfoga included.
+
+### For programs that import the package
+- `multi_target.run_multi_target()`: `api_key` is **deprecated** but still works, in the same position; it gives a `DeprecationWarning`. Use the new `make_agent` (see `openosint.providers`). Without either, the configured provider is used. `OPENOSINT_PROVIDER` wins over `api_key`.
+- `run_multi_target()` raises `AllTargetsFailed` when no target was investigated; its text is the summary that was returned before. It raises `ProviderError` (a `ValueError`) without a usable provider.
+- `multi_target.parse_targets()` raises `ValueError` for the path of a file that does not exist.
+- `agent.run()` returns the list of checks of the whole conversation, a label, and the model's filtered text in `content`. `AgentResponse.checks` is new and holds the list alone, also when `content` is empty. `checks_report.narrative_of()` returns the model's text.
+- `run_domain_osint()`: "Scan error: sublist3r returned no subdomain…" instead of "No subdomains found". Results contain a `[not checked]` line.
+- `run_email_osint()`, `run_username_osint()`: new layout; an error when no site answered.
+- `run_rdap_osint()`, `run_whois_osint()`: "No … record exists" for an unregistered name instead of "Scan error"; WHOIS without usable data is an error.
+- `run_virustotal_osint()`: "No VirusTotal record exists for this target." instead of "Scan error".
+- `run_censys_osint()`: rate limit, authentication and other failures start with "Scan error:".
+- `run_dns_osint()`: "Scan error" when no lookup was answered, `[not checked]` lines when some were not.
+- `run_paste_osint()`, `run_github_osint()`: an answer in an unknown format is an error.
+- `run_ip2location_osint()`: new lines for the proxy and threat fields, see "Fixed".
+- Network errors have shorter texts, and malformed input returns "Scan error: Invalid …" before any request. **Code that matches the old wording will stop matching.**
+- `run_username_osint_structured()` raises `InvalidInput` (an `OSINTError`) for a malformed name and `ToolExecutionError` when no site answered. `build_sherlock_site_data()` reads the installed list and downloads nothing.
+- `format_tool_result()` and `to_json()` add `outcome` and fill `error`. `RecordSet` has a new last field, `failed`. `compute_email_security_grade()` can return `"unknown"`.
+- `run_exposure()`: `passive=False` is new and the default behaviour is unchanged. The reason code `dkim_skipped` is new.
+- `/api/chat`: a new event `checks` carries the list. It follows each tool result and comes before the first text; each one replaces the one before. Text arrives sentence by sentence. `model` is now empty by default and means the configured provider; `ollama_host` and `ollama_model` default to the server's settings. `POST /api/checks` is new. `/api/health` adds `investigation_only` and `provider`, `/api/policy` adds `provider`, and `/api/chat/test` can add `message`.
+- Private functions with a new return type: `search_dns._query` (can be `None`), `search_github._discover_emails` (a pair), `_format_email_results`, `_format_username_results` and `_format_domain_results` (can raise).
 
 ## [2.41.0] — 2026-12-14
 

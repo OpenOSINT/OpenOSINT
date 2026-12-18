@@ -46,7 +46,7 @@ from openosint.tools.search_virustotal import run_virustotal_osint
 from openosint.tools.search_whois import run_whois_osint
 from openosint.tools.search_footprint import run_footprint_osint
 from openosint.pivot import investigate_graph_for_agent
-from openosint.checks_report import Check, finalize, target_of
+from openosint.checks_report import Check, finalize, section, target_of
 from openosint.tool_policy import (
     ToolBudget,
     current_budget,
@@ -597,6 +597,7 @@ class AgentResponse:
     tool_calls: list[ToolCall] = field(default_factory=list)
     error: str = ""
     limit_reached: bool = False
+    checks: str = ""  # the list written by code; also at the top of a non-empty content
 
 
 # ---------------------------------------------------------------------------
@@ -689,7 +690,8 @@ class _BudgetedRun:
             response = await self._run(prompt, on_tool_call)  # type: ignore[attr-defined]
         # The checks of the whole conversation: a later turn may sum up earlier results.
         self._checks = [*self._checks, *(Check(c.name, target_of(c.input), c.result) for c in response.tool_calls)]
-        return replace(response, content=finalize(response.content, self._checks)) if response.content else response
+        content = finalize(response.content, self._checks) if response.content else ""
+        return replace(response, content=content, checks=section(self._checks))
 
 
 async def _process_tool_turn(

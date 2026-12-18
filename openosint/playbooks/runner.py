@@ -13,7 +13,8 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from openosint.brightdata import DISCLOSURE_PLACEHOLDER, LINK_PLACEHOLDER, resolve
-from openosint.outcome import NOT_CHECKED_LINE, Outcome, classify, failure_text
+from openosint.checks_report import group_check, list_lines
+from openosint.outcome import NOT_CHECKED_LINE, Outcome, classify, failure_text, not_checked_parts
 from openosint.tools.generate_dorks import run_dork_osint
 from openosint.tools.search_breach import run_breach_osint
 from openosint.tool_policy import TOOL_POLICY, is_tool_enabled
@@ -569,6 +570,8 @@ def _build_observations(
         elif s.startswith("[DNS] DMARC:"):
             dmarc_val = s.split("[DNS] DMARC:", 1)[1].strip().strip('"')
 
+    unanswered = " ".join(not_checked_parts(dns_out))
+    is_spf_failed, is_dmarc_failed = "SPF" in unanswered, "DMARC" in unanswered
     if spf_val or dmarc_val:
         parts: list[str] = []
         if spf_val:
@@ -582,19 +585,19 @@ def _build_observations(
             }.get(qualifier, "unknown")
             parts.append(f"SPF `{spf_val}` ({label})")
         else:
-            parts.append("no SPF record")
+            parts.append("SPF not checked" if is_spf_failed else "no SPF record")
 
         if dmarc_val:
             pm = re.search(r"p=(\w+)", dmarc_val)
             policy = pm.group(1) if pm else "unknown"
             parts.append(f"DMARC `p={policy}`")
         else:
-            parts.append("no DMARC record")
+            parts.append("DMARC not checked" if is_dmarc_failed else "no DMARC record")
 
         summary = " + ".join(parts)
         if "-all" in spf_val and re.search(r"p=reject", dmarc_val):
             summary += " → strict reject policy"
-        elif not spf_val or not dmarc_val:
+        elif (not spf_val and not is_spf_failed) or (not dmarc_val and not is_dmarc_failed):
             summary += " → email spoofing may be possible"
         notes.append(f"**Email security:** {summary}")
 
@@ -864,18 +867,17 @@ _NOT_RUN_REASONS = {
 
 def _checks_list(step_results: list[tuple[str, str, StepState, str]]) -> list[str]:
     """What was found, not found, failed and not run, one line each."""
-    groups: dict[str, list[str]] = {"Found": [], "Nothing found": [], "Failed": [], "Not run": []}
-    for _step_id, tool, state, output in step_results:
-        if state in _NOT_RUN_REASONS:
-            groups["Not run"].append(f"{tool} ({_NOT_RUN_REASONS[state]})")
-        elif state is not StepState.SUCCESS:
-            groups["Failed"].append(tool)
-        else:
-            groups["Found" if classify(output) is Outcome.FOUND else "Nothing found"].append(tool)
+    placed = [
+        {"Not run": [f"{tool} ({_NOT_RUN_REASONS[state]})"]} if state in _NOT_RUN_REASONS
+        else group_check(tool, Outcome.NOT_CHECKED, []) if state is not StepState.SUCCESS
+        else group_check(tool, classify(output), not_checked_parts(output))
+        for _step_id, tool, state, output in step_results
+    ]
+    groups = {name: [e for p in placed for e in p.get(name, [])] for name in ("Found", "Nothing found", "Failed", "Not run")}
     return [
         "## Checks",
         "",
-        *(f"- **{name}:** {', '.join(tools) or 'none'}" for name, tools in groups.items()),
+        *list_lines(groups),
         "",
         "A check that failed or did not run says nothing about the target.",
         "",

@@ -115,3 +115,24 @@ async def test_an_empty_answer_is_not_no_findings(monkeypatch):
     with pytest.raises(multi_target.AllTargetsFailed) as failed:
         await multi_target.run_multi_target(["example.com"], make_agent=OllamaAgent)
     assert "No findings" not in str(failed.value) and "no text" in str(failed.value)
+
+
+async def test_old_calls_with_api_key_still_work(monkeypatch, used):
+    with pytest.warns(DeprecationWarning, match="api_key"):
+        out = await multi_target.run_multi_target(["example.com"], "sk-ant-test", True)
+    assert [name for name, _ in used] == ["OpenOSINTAgent"] and "example.com" in out
+    with pytest.warns(DeprecationWarning):
+        await multi_target.run_multi_target(["example.com"], api_key="sk-ant-test", is_pdf_disabled=True)
+
+
+async def test_old_call_without_arguments_uses_the_provider_rule(monkeypatch, used):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+    await multi_target.run_multi_target(["example.com"])
+    assert [name for name, _ in used] == ["OpenOSINTAgent"]
+
+
+async def test_the_setting_wins_over_an_old_api_key(monkeypatch, used):
+    monkeypatch.setenv("OPENOSINT_PROVIDER", "ollama")
+    with pytest.warns(DeprecationWarning):
+        await multi_target.run_multi_target(["example.com"], api_key="sk-ant-test")
+    assert [name for name, _ in used] == ["OllamaAgent"]

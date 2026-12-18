@@ -32,6 +32,7 @@ from rich.panel import Panel
 from rich.text import Text
 
 from openosint import __version__, board_invite, investigation_only
+from openosint.checks_report import narrative_of
 from openosint.settings_catalog import KEY_REQUIRED_TAG
 from openosint.tool_policy import active_enabled, max_tool_calls
 from openosint.agent import OllamaAgent, OpenAICompatibleAgent, OpenOSINTAgent
@@ -373,6 +374,8 @@ class OpenOSINTRepl:
 
         if response.error:
             _print_error(response.error)
+            if response.tool_calls:
+                _print_result(response.checks)
             return
 
         # Track tools and targets from this turn
@@ -390,7 +393,8 @@ class OpenOSINTRepl:
             _print_result(response.content)
 
         # Auto-save structured report
-        if "##" in response.content and len(response.content) > _MIN_REPORT_CHARS:
+        narrative = narrative_of(response.content)
+        if "##" in narrative and len(narrative) > _MIN_REPORT_CHARS:
             try:
                 path = _save_report(response.content)
                 self._session_report_path = str(path)

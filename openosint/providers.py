@@ -33,11 +33,17 @@ def from_env() -> str | None:
     return value or None
 
 
-def resolve(explicit: str | None) -> str:
+def configured_names() -> list[str]:
+    """The providers that have a setting in the environment."""
+    return [name for name, variable in _CONFIGURED_BY.items() if _env(variable)]
+
+
+def resolve(explicit: str | None, configured: list[str] | None = None) -> str:
+    """The provider to use. *configured* defaults to what the environment sets."""
     choice = explicit or from_env()
     if choice:
         return choice
-    configured = [name for name, variable in _CONFIGURED_BY.items() if _env(variable)]
+    configured = configured_names() if configured is None else configured
     if len(configured) == 1:
         return configured[0]
     if configured:

@@ -77,6 +77,14 @@ On Linux, Ollama must also listen on the Docker bridge address, not only on `127
 
 The image serves these documentation pages at `http://localhost:8080/docs/`, without the videos. A `pip` install does not include them.
 
+## AI provider
+
+The chat follows the rule of the command line: `OPENOSINT_PROVIDER` first, also over a key typed in the browser; otherwise the only provider that is configured. With several (`ANTHROPIC_API_KEY`, `OPENAI_BASE_URL`, `OLLAMA_HOST`) and no choice, it stops, says so and sends nothing. With none, it looks for Ollama on `localhost:11434`.
+
+## Reading an answer
+
+The box at the top lists the checks that found something, found nothing, failed or did not run. Code writes it and updates it as tools finish. The text below is written by an AI model and can be wrong; see [Safety](/docs/safety/).
+
 ## Files it writes
 
 The graph database and session history live in the data directory. The web UI writes no reports; CLI and REPL reports go to `./reports/`.

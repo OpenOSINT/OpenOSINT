@@ -8,7 +8,7 @@ import pytest
 
 from openosint import web_server as ws
 from openosint.agent import AgentResponse, OllamaAgent, ToolCall
-from openosint.checks_report import Check, checks_from_text, finalize
+from openosint.checks_report import Check, checks_from_text, finalize, narrative_of
 
 DNS = Check("search_dns", "example.com", "[DNS] Domain: example.com\n[DNS] A: 192.0.2.1\n[DNS] DKIM not checked: x")
 BREACH_NONE = Check("search_breach", "a@example.com", "No breaches found for 'a@example.com'.")
@@ -54,7 +54,7 @@ def test_positive_statements_are_kept():
 
 
 def test_dkim_claim_needs_the_dkim_probe():
-    assert "DKIM" not in finalize("No DKIM records exist.", [DNS]).split("## Checks")[0]
+    assert "DKIM" not in narrative_of(finalize("No DKIM records exist.", [DNS]))
 
 
 def test_section_separates_the_three_cases():
@@ -65,8 +65,10 @@ def test_section_separates_the_three_cases():
     assert "search_paste" in not_run and "search_dns" not in not_run
 
 
-def test_plain_chat_gets_no_section():
-    assert finalize("Hello, what should I look up?", []) == "Hello, what should I look up?"
+def test_plain_chat_gets_one_line_instead_of_a_list():
+    out = finalize("Hello, what should I look up?", [])
+    assert out.startswith("**No checks were run.**") and "## Checks" not in out
+    assert narrative_of(out) == "Hello, what should I look up?"
 
 
 def test_a_model_cannot_forge_the_section():
@@ -114,11 +116,12 @@ async def test_web_chat_filters_the_stream():
 
     seen = [e async for e in ws._with_checks(events(), [])]
     text = "".join(e["content"] for e in seen if e["type"] == "text")
-    assert "breaches found" not in text and "It resolves." in text and "## Checks" in text
+    assert "breaches found" not in text and "It resolves." in text
+    assert "## Checks" in next(e["content"] for e in seen if e["type"] == "checks")
     assert seen[-1] == {"type": "done"}
     json.dumps(seen)
 
 
 def test_a_report_written_without_any_check_says_so():
     out = finalize("## Domain Registration\nRegistrar: Example Inc.\n", [])
-    assert "- **Found:** none" in out and "search_rdap" in out.split("**Not run:**")[1]
+    assert "No checks were run" in out.splitlines()[0]

@@ -31,6 +31,7 @@ globalThis.fetch = async (url, opts) => {
   const u = String(url);
   if (u.includes('/api/tools')) return { ok: true, json: async () => CATALOG };
   if (u.includes('/api/policy')) return { ok: true, json: async () => ({ max_tool_calls: MAX }) };
+  if (u.includes('/api/checks')) { const b = JSON.parse(opts.body); return { ok: true, json: async () => ({ checks: 'LIST', text: b.text }) }; }
   if (u.includes('/api/run/')) {
     runCalls.push(u);
     return { ok: true, json: async () => ({ status: 'ok', output: 'ok', elapsed: 0.1 }) };

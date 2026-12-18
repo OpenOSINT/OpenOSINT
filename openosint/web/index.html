@@ -658,6 +658,12 @@
             <div class="space-y-3">
               <template x-for="(part, pi) in msg.parts" :key="pi">
                 <div>
+                  <!-- checks: written by code, never by the model -->
+                  <div x-show="part.type === 'checks'" data-testid="checks"
+                       class="border border-app rounded-md p-3 text-xs text-secondary leading-relaxed">
+                    <div class="md" x-html="part.type === 'checks' ? renderMarkdown(part.content) : ''"></div>
+                  </div>
+
                   <!-- text -->
                   <div x-show="part.type === 'text'" class="text-sm text-primary leading-relaxed">
                     <div class="md" x-html="renderMarkdown(part.content)"></div>
@@ -946,6 +952,7 @@ document.addEventListener('alpine:init', () => {
     input: '',
     isStreaming: false,
     aiBackend: 'none',
+    providerLock: '',   // OPENOSINT_PROVIDER of the server
     showSettings: false,
     showSessionOnly: false,
     clientReady: false, // setup-client.js module loaded
@@ -986,7 +993,7 @@ document.addEventListener('alpine:init', () => {
     byokToolKeys: {},
 
     settings: {
-      chatModel: 'claude',
+      chatModel: '',
       ollamaModel: 'llama3.2',
       ollamaHost: 'http://localhost:11434',
       openaiBaseUrl: '',
@@ -1118,6 +1125,7 @@ document.addEventListener('alpine:init', () => {
     // Route to client-side ONLY when the selected provider actually has its credential.
     _isByokReady() {
       const p = this.byok.provider;
+      if (this.providerLock && this.providerLock !== p) return false;  // OPENOSINT_PROVIDER names another one
       if (p === 'ollama') return this.ollamaTestOk;
       return !!(this.byok.apiKey || '').trim();
     },
@@ -1159,6 +1167,8 @@ document.addEventListener('alpine:init', () => {
         this.boardInvite        = d.board_invite || null;
         this.investigationOnly  = !!d.investigation_only;
         if (d.ollama_host) this.settings.ollamaHost = d.ollama_host;
+        this.providerLock = d.provider || '';
+        if (this.aiBackend === 'none' && this.settings.chatModel === 'claude') this.settings.chatModel = '';
         if (this.aiBackend === 'ollama') this.settings.chatModel = 'ollama';
         else if (this.aiBackend === 'openai') this.settings.chatModel = 'openai';
         else if (this.aiBackend === 'claude') this.settings.chatModel = 'claude';
@@ -1232,6 +1242,7 @@ document.addEventListener('alpine:init', () => {
           if (testResp.ok) {
             const td = await testResp.json();
             this.aiBackend = td.backend || 'none';
+            if (td.message) { this._pushError(td.message); return; }
           }
         } catch {}
         if (this.aiBackend === 'none') {
@@ -1280,7 +1291,10 @@ document.addEventListener('alpine:init', () => {
       const toolInputMap = {}; // tool_name → last input, for graph normalizer
 
       const onEvent = (evt) => {
-        if (evt.type === 'text') {
+        if (evt.type === 'checks') {
+          this._showChecks(msgIdx, evt.content);
+
+        } else if (evt.type === 'text') {
           const parts = this.messages[msgIdx].parts;
           const last = parts.at(-1);
           if (last?.type === 'text' && last.streaming) {
@@ -1377,10 +1391,10 @@ document.addEventListener('alpine:init', () => {
       const last = this.messages[msgIdx].parts.at(-1);
       if (last?.streaming) last.streaming = false;
 
-      if (this.messages[msgIdx].parts.length === 0) {
+      if (!this.messages[msgIdx].parts.some(p => p.type !== 'checks')) {
         this.messages[msgIdx].parts.push({ type: 'text', content: 'No response received.', streaming: false });
       }
-      if (fullText.trim()) this.chatHistory.push({ role: 'assistant', content: fullText.trim() });
+      if (fullText.trim()) this.chatHistory.push({ role: 'assistant', content: this._withChecks(msgIdx, fullText) });
     },
 
     // Server-side SSE path (self-hosters with env keys)
@@ -1443,7 +1457,10 @@ document.addEventListener('alpine:init', () => {
             try { evt = JSON.parse(raw); } catch (e) { console.warn('SSE parse error:', line, e); continue; }
             gotEvent = true;
 
-            if (evt.type === 'text') {
+            if (evt.type === 'checks') {
+              this._showChecks(msgIdx, evt.content);
+
+            } else if (evt.type === 'text') {
               if (!curText) {
                 this.messages[msgIdx].parts.push({ type: 'text', content: '', streaming: true });
                 // Read back through the reactive proxy so incremental content mutations
@@ -1517,12 +1534,12 @@ document.addEventListener('alpine:init', () => {
           }
         }
         flushText();
-        if (this.messages[msgIdx].parts.length === 0) {
+        if (!this.messages[msgIdx].parts.some(p => p.type !== 'checks')) {
           this.messages[msgIdx].parts.push({ type: 'text', content: 'No response received from backend.', streaming: false });
         }
 
         if (fullText.trim()) {
-          this.chatHistory.push({ role: 'assistant', content: fullText.trim() });
+          this.chatHistory.push({ role: 'assistant', content: this._withChecks(msgIdx, fullText) });
         } else if (this.messages[msgIdx].parts.some(p => p.type === 'tool')) {
           const summary = this.messages[msgIdx].parts.filter(p => p.type === 'tool')
             .map(p => `[Used ${p.tool} on "${p.input}"]`).join(' ');
@@ -1532,6 +1549,21 @@ document.addEventListener('alpine:init', () => {
       } catch (err) {
         this.messages[msgIdx].parts.push({ type: 'text', content: `Connection error: ${err.message}`, streaming: false, failed: true });
       }
+    },
+
+    // The list of checks written by code: pinned above the model's text, replaced as tools finish.
+    _showChecks(msgIdx, content) {
+      const parts = this.messages[msgIdx].parts;
+      const shown = parts.find(p => p.type === 'checks');
+      if (shown) shown.content = content;
+      else parts.unshift({ type: 'checks', content });
+      this.scrollToBottom();
+    },
+
+    // Kept in the history, so that a later answer still knows which checks ran.
+    _withChecks(msgIdx, text) {
+      const list = this.messages[msgIdx].parts.find(p => p.type === 'checks');
+      return `${list ? list.content : ''}${text.trim()}`;
     },
 
     _pushError(msg) {

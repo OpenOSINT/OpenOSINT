@@ -39,7 +39,7 @@ These tools need no key: <!-- gen:keyless -->. Tools that are noisy or touch the
 | Variable | Default | Purpose |
 |---|---|---|
 | `OPENOSINT_ALLOW_ACTIVE` | off | `1` enables active tools. Same as `--allow-active`. |
-| `OPENOSINT_PROVIDER` | unset | `anthropic`, `ollama` or `openai`: the AI provider for the REPL, `multi` and the MCP tool `investigate_multi`. `--provider` overrides it. In releases after 2.41.0. |
+| `OPENOSINT_PROVIDER` | unset | `anthropic`, `ollama` or `openai`: the AI provider for the REPL, `multi`, the MCP tool `investigate_multi` and the web chat. `--provider` overrides it on the command line; in the web interface nothing overrides it, also not a key typed in the browser. In releases after 2.41.0. |
 | `OLLAMA_HOST`, `OLLAMA_MODEL` | `http://localhost:11434`, `llama3.2` | The Ollama server and model. |
 | `OPENOSINT_MAX_TOOL_CALLS` | %%MAX_CALLS%% | Maximum calls per user request. |
 | `OPENOSINT_MAX_TOOL_CALLS_MULTI` | %%MAX_CALLS_MULTI%% | One shared cap for `investigate_multi` across all targets. |

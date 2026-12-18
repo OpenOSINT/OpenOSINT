@@ -37,6 +37,10 @@ def domain(value: str) -> str:
     return host
 
 
+def is_subdomain(name: str, parent: str) -> bool:
+    return name.endswith(f".{parent}") and bool(_DOMAIN_RE.fullmatch(name))
+
+
 def email(value: str) -> str:
     address = value.strip(" ")
     local, at, host = address.partition("@")
