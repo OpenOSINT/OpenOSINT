@@ -37,7 +37,7 @@ uvx --from openosint==2.41.0 openosint --json ip 8.8.8.8
 ```
 
 - `--json` output has `tool`, `target`, `timestamp`, `results` and `error`; cite those.
-- `exposure` with `--checks email,registration` does not contact the target and gives no grade. The A-F grade also needs the TLS and header checks, which connect to the target on port 443: offer them, and run them only after an explicit yes for that domain (without `--checks`, with `--allow-active` before `exposure`). `--report PATH.html` writes a printable report.
+- `exposure` with `--checks email,registration` does not connect to the target's web server and gives no grade. In this pinned release (2.41.0) the email check also asks the domain's own name servers and probes DKIM selectors, so the domain's operator can see it. Tell the user before you run it. The A-F grade also needs the TLS and header checks, which connect to the target on port 443: offer them, and run them only after an explicit yes for that domain (without `--checks`, with `--allow-active` before `exposure`). `--report PATH.html` writes a printable report.
 - `dorks` only builds search URLs and sends nothing.
 - `ip` queries ipinfo.io; it works unkeyed at low volume, and `IPINFO_TOKEN` raises the limit.
 

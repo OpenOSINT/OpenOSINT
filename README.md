@@ -14,7 +14,7 @@
 [![Sponsored by IP2Location](https://img.shields.io/badge/sponsored%20by-IP2Location.io-FF6B35?style=flat-square)](https://go.openosint.tech/ip2location/readme-badge)
 [![Sponsored by TestMu AI](https://img.shields.io/badge/sponsored%20by-TestMu%20AI-000000?style=flat-square)](https://go.openosint.tech/testmu/readme-badge)
 
-<img src="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/docs/assets/demo-chat.gif" width="720" alt="OpenOSINT answering a question about a company in chat: tool calls with their times, then an answer with a source on every claim">
+<img src="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/docs/assets/demo-chat.gif" width="720" alt="The hosted Quick check answering a question about an email sender: lookups with their times, then a verdict with the source of each reason">
 
 **Run it yourself:** `uvx openosint web` (one command, no keys)<br>
 **No terminal?** [Run a quick check in the browser](https://app.openosint.tech/check?utm_source=github&utm_medium=readme_hero), first check free
@@ -93,7 +93,7 @@ Sherlock, holehe, sublist3r and phoneinfoga run as local binaries you install yo
 
 ## Why OpenOSINT
 
-Tools run as real Python code and every finding cites the call that produced it. Compared with SpiderFoot, OpenOSINT has far fewer modules and is built to be driven by an agent. See the [comparison](https://openosint.tech/docs/#compared-with-other-tools).
+Tools run as real Python code. In the shell, `multi` and the web chat, code lists which checks ran, failed or did not run before any AI text. The agent skill asks the agent to cite the tool call behind each finding; nothing enforces it. Compared with SpiderFoot, OpenOSINT has far fewer modules and is built to be driven by an agent. See the [comparison](https://openosint.tech/docs/#compared-with-other-tools).
 
 ## Passive by default
 
@@ -113,7 +113,7 @@ claude mcp add openosint -- uvx --from openosint openosint-mcp
 npx skills add OpenOSINT/OpenOSINT
 ```
 
-![OpenOSINT in Claude Code: add the marketplace, install the plugin, run /openosint:osint example.com and get a report where every finding cites its tool call](https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/assets/demo/skill-demo.gif)
+![OpenOSINT in Claude Code: add the marketplace, install the plugin, run /openosint:osint example.com and get a report whose findings name the tool call they come from](https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/assets/demo/skill-demo.gif)
 
 Other clients: [MCP docs](https://openosint.tech/docs/mcp/) · [Agent Skill](https://openosint.tech/docs/agent-skill/).
 

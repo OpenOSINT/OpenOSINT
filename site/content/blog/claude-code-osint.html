@@ -5,6 +5,7 @@ description: Add OpenOSINT to Claude Code as an MCP server, run an example inves
 date: '2026-05-24'
 modified: '2026-05-24'
 ---
+<p class="note"><b>Correction, 18 December 2026.</b> This post says &ldquo;No simulation, no fabrication&rdquo;. That is too strong. Tools run as real code, but the text an AI model writes about their results is not guaranteed: it can misread them or state something no tool returned. Releases after 2.41.0 put a list of the checks that ran, written by code, before that text.</p>
 <h2>What Claude code adds to the OSINT picture</h2>
 <div class="indent">
 <p>Claude Code is a terminal AI assistant with access to your filesystem, shell, and MCP tools. When OpenOSINT is configured as its MCP server, it can run any of the 14 OSINT tools on demand &mdash; but it can also do things the OpenOSINT REPL alone cannot: write Python scripts for custom workflows, read and parse output files from previous investigations, cross-reference findings against local data, and generate formatted reports written directly to disk. The combination of terminal AI and OSINT toolset is qualitatively more powerful than either in isolation.</p>

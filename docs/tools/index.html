@@ -265,8 +265,12 @@
 [IP2Location] Country: United States (US)
 [IP2Location] City: Mountain View
 [IP2Location] ISP: Google LLC
-[IP2Location] VPN: No  |  Proxy: No  |  TOR: No
-[IP2Location] Datacenter: Yes</pre>
+[IP2Location] is_proxy: false
+[IP2Location] proxy.is_vpn: false
+[IP2Location] proxy.is_tor: false
+[IP2Location] proxy.is_data_center: true
+[IP2Location] proxy.threat: -</pre>
+<p>The proxy fields keep the source's own names and values; <code>-</code> is its sign for an empty field. A field the source did not send is listed as <code>[not checked]</code>.</p>
 <p>See <a href="/blog/ip-reputation-osint.html">the IP reputation guide</a> for usage patterns.</p>
 </div>
 

@@ -10,7 +10,7 @@ argument-hint: "<domain>"
 
 Domain: $ARGUMENTS (ask for one if empty). Only run this on domains the user owns or is authorized to assess.
 
-First the passive checks. They use DNS and the registry, do not contact the domain, and give no grade:
+First the email and registration checks. They use DNS and the registry, do not connect to the domain's web server, and give no grade. In this pinned release (2.41.0) the email check also asks the domain's own name servers and probes DKIM selectors, so the domain's operator can see it. Tell the user before you run it:
 
 ```bash
 uvx --from openosint==2.41.0 openosint --json exposure DOMAIN --checks email,registration

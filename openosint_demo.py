@@ -162,14 +162,14 @@ def _scene_ip_check() -> None:
         "ISP: ExampleNet Inc.",
         "Domain: examplenet.com",
         "ASN: AS64496",
-        "Proxy: No",
-        "VPN: Yes",
-        "TOR: No",
-        "Datacenter: Yes",
-        "Threat: ANONYMOUS_PROXY",
+        "is_proxy: true",
+        "proxy.is_vpn: true",
+        "proxy.is_tor: false",
+        "proxy.is_data_center: true",
+        "proxy.threat: -",
     ]:
         console.print(f"    [dim][IP2Location] {line}[/]")
-    console.print("    [bold yellow]WARNING: VPN/Proxy/Tor detected[/]")
+    console.print("    [bold yellow]⚠️  FLAGGED: the source reports a proxy, VPN or Tor address[/]")
     time.sleep(0.9)
 
     console.print("  [dim]→[/] [#00ff88]search_abuseipdb[/][dim](ip='198.51.100.1')[/]")

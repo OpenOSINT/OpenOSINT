@@ -149,3 +149,16 @@ def test_every_uvx_pin_matches_pyproject() -> None:
                 f"{path.name}: {pin!r}, expected openosint=={VERSION}"
             )
     assert seen >= 3
+
+
+# Release 2.41.0 queries the domain's own name servers in the email check; later ones only with --allow-active.
+RELEASE_THAT_ASKS_THE_DOMAIN = "2.41.0"
+EXPOSURE_TEXTS = ("skills/exposure/SKILL.md", "skills/osint/SKILL.md", "skills/osint/references/workflows.md")
+
+
+@pytest.mark.parametrize("path", [*EXPOSURE_TEXTS, "site/content/docs/agent-skill.md"])
+def test_the_note_about_name_servers_matches_the_pinned_release(path: str) -> None:
+    """When the release commit moves the pin, this fails until the note is removed."""
+    text = (ROOT / path).read_text(encoding="utf-8")
+    has_note = "asks the domain's own name servers" in text
+    assert has_note is (VERSION == RELEASE_THAT_ASKS_THE_DOMAIN), f"{path}: the note and the pin {VERSION} do not match"

@@ -235,7 +235,7 @@ openosint --provider openai --openai-base-url http://localhost:4000/v1
 </tr>
 </tbody>
 </table></div>
-<p>Every result in the session comes from a real tool call and is shown with that call. Treat the AI's summary as a lead to verify.</p>
+<p>The session shows each tool call as it runs. Each answer starts with a list, written by code, of the checks that found something, found nothing, failed or did not run. The text after it is written by the AI model, carries no citations and can be wrong: treat it as a lead to verify.</p>
 <h2 id="4-run-a-fixed-recipe-without-ai">4. Run a fixed recipe without AI</h2>
 <pre><code class="language-bash">openosint playbook domain example.com
 </code></pre>

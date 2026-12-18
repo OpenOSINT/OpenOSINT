@@ -2,7 +2,7 @@
 title: "OpenOSINT documentation"
 label: "Overview"
 seo_title: "OpenOSINT documentation | CLI, MCP server and web UI"
-description: "Docs for OpenOSINT %%VERSION%%, an MIT-licensed engine with %%TOOL_COUNT%% passive OSINT tools. Use it as a CLI, an MCP server or a local web UI."
+description: "Docs for OpenOSINT %%VERSION%%, an MIT-licensed engine with %%TOOL_COUNT%% OSINT tools, passive by default. Use it as a CLI, an MCP server or a local web UI."
 group: Get started
 order: 1
 ---
@@ -12,7 +12,7 @@ This documentation covers version **%%VERSION%%**. The code is MIT licensed and 
 
 ## Who it is for
 
-Security researchers, analysts and developers who want repeatable lookups on domains, IP addresses, emails and usernames, with every finding shown next to the tool call that produced it. Use it only on targets you are allowed to investigate; see [Safety](/docs/safety/).
+Security researchers, analysts and developers who want repeatable lookups on domains, IP addresses, emails and usernames, with a list, written by code, of the checks that ran, failed or did not run. Use it only on targets you are allowed to investigate; see [Safety](/docs/safety/).
 
 ## Three ways to use it
 

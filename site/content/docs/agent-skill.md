@@ -6,7 +6,7 @@ description: "Install the OpenOSINT Agent Skill or Claude Code plugin for passiv
 group: Get started
 order: 2
 ---
-OpenOSINT ships as an [Agent Skill](https://agentskills.io/) and as a Claude Code plugin. An agent that has it can investigate a domain, IP address or organization with real, passive tools, and must cite the tool call behind every finding. It needs [`uv`](https://docs.astral.sh/uv/getting-started/installation/) and network access. It needs no API key and no OpenOSINT AI provider: your agent is the model.
+OpenOSINT ships as an [Agent Skill](https://agentskills.io/) and as a Claude Code plugin. An agent that has it can investigate a domain, IP address or organization with real, passive tools, and is told to cite the tool call behind each finding. It needs [`uv`](https://docs.astral.sh/uv/getting-started/installation/) and network access. It needs no API key and no OpenOSINT AI provider: your agent is the model.
 
 ## Install
 
@@ -47,7 +47,7 @@ The report has four parts: target and scope, findings (each with its citation), 
 
 ## The passive rules
 
-The skills hold the agent to these rules:
+The skills give the agent these rules. They are instructions to an AI model, so check that the answer follows them:
 
 1. **Passive by default.** No `--allow-active`, no `OPENOSINT_ALLOW_ACTIVE`, and no `scrape`, `username`, `email` or subdomain brute-force unless you ask for that tool by name. If an active tool would help, the agent says so and asks.
 2. **Authorization.** Only targets you own or are authorized to assess. If the target looks like a private individual, the agent stops and asks what the legitimate purpose is. OpenOSINT is not designed for people search.
@@ -55,7 +55,7 @@ The skills hold the agent to these rules:
 4. **Summaries are leads, not proof.** The agent reports what a tool returned, and shows errors and empty results as such.
 5. **A missing key is named, not skipped.** The agent tells you which variable to set. See [Configuration](/docs/configuration/).
 
-The `exposure` TLS and header checks connect to the domain on port 443. The skill runs only the passive checks (DNS and registry) first, and the others after you say yes; the grade needs both.
+The `exposure` TLS and header checks connect to the domain on port 443. The skill runs the email and registration checks first, and the others after you say yes; the grade needs both. In the pinned release 2.41.0 the email check also asks the domain's own name servers and probes DKIM; later releases do that only with `--allow-active`.
 
 ## Troubleshooting
 

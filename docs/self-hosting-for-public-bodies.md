@@ -140,15 +140,20 @@ It does **not**:
 Every answer and report written with an AI model has two parts:
 
 1. **The checks list.** Code writes it from the lookups that really happened: found, nothing found, failed, not run.
-   When one part of a lookup fails, such as SPF in a DNS check, that part is listed as failed. With no lookup at all, it
-   says "No checks were run". **This is the authoritative part.**
+   When one part of a lookup fails, such as SPF in a DNS check, that part is listed as failed. The list does not depend on
+   the model: it is there also when the model fails or returns no text. "No checks were run" means that no tool ran.
+   In a conversation, a later message lists only its own checks; a saved report lists those of the whole conversation
+   once. **This is the authoritative part.**
 2. **The text.** An AI model writes it, and it is labelled as such. It can be wrong. It can say "no breaches were found"
    when nobody looked.
 
 A filter drops sentences that claim an absence no check supports, but it is not reliable. In our test with 25 false
 sentences per language, these got through: **10 in English, 14 in Italian, 20 in Spanish**. Other languages were not
-measured. When an SPF or DMARC lookup failed, every sentence that names that record is dropped, in any language; a
-sentence that only hints at it can still get through. Never rely on the text alone for an absence.
+measured. When an SPF or DMARC lookup failed, sentences that contain `SPF`, `DMARC`, `_dmarc`, `v=spf1` or `v=DMARC1` are
+dropped, in any language. Other ways to name the record, such as "SPF1" or "Domain-based Message Authentication, Reporting
+and Conformance", are not recognised. Sentences that only hint at a missing record mostly get through. In an independent
+test with 20 of them (14 English, 3 Italian, 3 Spanish): **16 of 20 when the SPF lookup failed, 17 of 20 when DMARC failed,
+15 of 20 when both did**, and 20 of 20 when no DNS check ran. Do not rely on the text alone for an absence.
 
 Reports from the self-hosted tool do not keep a source URL and a time for each fact.
 
@@ -185,8 +190,8 @@ Found in our own tests of December 2026 and not yet fixed:
 
 - The filter for the AI model's text does not recognise claims that name a source, such as "No Shodan results were
   found", when that tool had no key.
-- An answer in an unexpected format counts as clean for VirusTotal, AbuseIPDB, the breach search, GitHub and Shodan:
-  an empty object with status 200 reads as "0 reports" or "no breaches found".
+- An answer in an unexpected format counts as clean for AbuseIPDB, GitHub and Shodan: an empty object with status 200
+  reads as "0 reports" or "no results". The breach search and VirusTotal report it as a failed check.
 - `openosint exposure` and `openosint playbook` exit with 0 also when every check failed, or the target is invalid.
 - The Shodan lookup does not end at its own time limit if the source never answers.
 - Without a network, the email search prints holehe's whole Python traceback as the reason.
@@ -201,7 +206,6 @@ Minor:
 - With `OPENOSINT_INVESTIGATION_ONLY=1`, the Globe view still credits the imagery it does not load.
 - Sites that sherlock's maintainers list as false positives are still contacted; their results are dropped.
 - The home page's sample calls the email check "passive" for a run that contacted the domain.
-- The blog post on Ollama names `OPENOSINT_OLLAMA_MODEL`; the variable is `OLLAMA_MODEL`.
 - The `graph-dedup` extra needs a compiler on slim Linux images.
 - Local pages: `/docs` without the final slash opens the app, and this document downloads instead of opening.
 - On Linux the interactive shell ends without a message when its input is redirected from a file.
