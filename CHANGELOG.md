@@ -23,8 +23,8 @@ Everything below applies with `OPENOSINT_INVESTIGATION_ONLY` off, unless it says
 - A check that failed or did not run is no longer reported as "nothing found" in the cases we know of. Corrected: DNS (a failed lookup was reported as "No SPF record… anyone can spoof"), sherlock and holehe (sites that failed or blocked the request, and runs that failed), sublist3r (empty output), psbdmp, WHOIS, GitHub commit e-mails, Censys (any error text with "not found"), phoneinfoga (a failed run with some output), failed search queries and empty steps in playbook reports, lookalike counts in the exposure report, and empty answers in `multi`. The self-hosting document lists the known cases that remain.
 - When part of a lookup fails (SPF or DMARC in a DNS check, some sites of sherlock or holehe), the list of checks shows that part as failed, in AI answers and in playbook reports. A playbook report no longer says "no SPF record" or "no DMARC record" when that lookup failed.
 - `search_domain` no longer reports sublist3r's error text as a subdomain. Only valid host names under the domain count; without any, the lookup failed.
-- An empty or unexpected reply with status 200 is a failed check in the breach search (before: "No breaches found") and in VirusTotal (before: "Malicious: 0").
-- Messages about a failed AI model give a short reason in our own words. Before, they could repeat the provider's whole answer, in the REPL, `multi`, MCP, the web chat and the browser.
+- An empty or unexpected reply with status 200 is a failed check. In 2.41.0 and earlier it read as an answer: "No breaches found" in the breach search, "Malicious: 0" in VirusTotal, "Abuse Confidence Score: 0%" in AbuseIPDB, "No users found" in GitHub and "No Shodan results found" in Shodan.
+- **A failed AI request could show the provider's raw reply to the user. This is in 2.41.0 and earlier.** The reply can repeat parts of the request. It could appear in the REPL, in `multi` and its saved reports, in MCP results and in the web chat. Fixed: the message gives a short reason in our own words, without the provider's text.
 - A tool that crashes is listed as a failed check. Before, it ended the answer and was not listed.
 - Web chat: the list stays when the connection or the stream breaks, and a later message still knows the checks of an answer that had no text. A tool without its API key no longer stays marked "running".
 - Web chat: with several AI providers configured and none chosen, the header says so. It said "Not configured", and the first-run card appeared.
@@ -69,7 +69,7 @@ Everything below applies with `OPENOSINT_INVESTIGATION_ONLY` off, unless it says
 - `run_email_osint()`, `run_username_osint()`: new layout; an error when no site answered.
 - `run_rdap_osint()`, `run_whois_osint()`: "No … record exists" for an unregistered name instead of "Scan error"; WHOIS without usable data is an error.
 - `run_virustotal_osint()`: "No VirusTotal record exists for this target." instead of "Scan error"; "Scan error" for an empty reply, and a `[not checked]` line when the scan counts are missing.
-- `run_breach_osint()`: "Scan error" for an empty or unexpected reply.
+- `run_breach_osint()`, `run_abuseipdb_osint()`, `run_github_osint()`, `run_shodan_osint()`: "Scan error" for an empty or unexpected reply.
 - `run_censys_osint()`: rate limit, authentication and other failures start with "Scan error:".
 - `run_dns_osint()`: "Scan error" when no lookup was answered, `[not checked]` lines when some were not.
 - `run_paste_osint()`, `run_github_osint()`: an answer in an unknown format is an error.

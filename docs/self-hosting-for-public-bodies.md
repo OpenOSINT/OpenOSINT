@@ -190,8 +190,8 @@ Found in our own tests of December 2026 and not yet fixed:
 
 - The filter for the AI model's text does not recognise claims that name a source, such as "No Shodan results were
   found", when that tool had no key.
-- An answer in an unexpected format counts as clean for AbuseIPDB, GitHub and Shodan: an empty object with status 200
-  reads as "0 reports" or "no results". The breach search and VirusTotal report it as a failed check.
+- An empty reply with status 200 is a failed check in AbuseIPDB, the breach search, GitHub, Shodan and VirusTotal. This was
+  tested with made-up replies only. The other sources were not tested for it.
 - `openosint exposure` and `openosint playbook` exit with 0 also when every check failed, or the target is invalid.
 - The Shodan lookup does not end at its own time limit if the source never answers.
 - Without a network, the email search prints holehe's whole Python traceback as the reason.

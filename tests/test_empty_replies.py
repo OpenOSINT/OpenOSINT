@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import sys
+import types
+
 import pytest
 
 from openosint.checks_report import Check, checks_from_text, finalize
 from openosint.outcome import Outcome, classify
-from openosint.tools import search_breach, search_virustotal
+from openosint.tools import search_abuseipdb, search_breach, search_github, search_shodan, search_virustotal
 
 
 class Reply:
@@ -57,3 +60,92 @@ async def test_virustotal_with_counts_is_unchanged(monkeypatch):
     _answer(monkeypatch, search_virustotal, {"data": {"attributes": {"last_analysis_stats": stats}}})
     out = await search_virustotal.run_virustotal_osint("openosint.tech", api_key="x")
     assert "Malicious: 0" in out and "Suspicious: 1" in out and "[not checked]" not in out
+
+
+# -- AbuseIPDB, GitHub, Shodan ---------------------------------------------------
+
+EMPTY = [{}, None, []]
+
+
+def _is_failed(out):
+    return classify(out) is Outcome.NOT_CHECKED and "empty or unexpected reply" in out
+
+
+@pytest.mark.parametrize("body", [*EMPTY, {"data": {}}, {"data": None}, {"data": {"ipAddress": "192.0.2.1"}}])
+async def test_abuseipdb_says_the_reply_was_empty(monkeypatch, body):
+    async def fetch(*args):
+        return body
+
+    monkeypatch.setattr(search_abuseipdb, "_fetch_abuseipdb_data", fetch)
+    out = await search_abuseipdb.run_abuseipdb_osint("192.0.2.1", api_key="x")
+    assert _is_failed(out) and "0%" not in out
+
+
+async def test_abuseipdb_with_a_score_of_zero_is_an_answer(monkeypatch):
+    async def fetch(*args):
+        return {"data": {"ipAddress": "192.0.2.1", "abuseConfidenceScore": 0, "totalReports": 0, "lastReportedAt": None}}
+
+    monkeypatch.setattr(search_abuseipdb, "_fetch_abuseipdb_data", fetch)
+    out = await search_abuseipdb.run_abuseipdb_osint("192.0.2.1", api_key="x")
+    assert "Score: 0%" in out and "Total Reports: 0" in out and "Last Reported: Never" in out
+
+
+def _github(monkeypatch, replies):
+    """*replies*: part of the address → body; None is GitHub's 404."""
+
+    async def get(session, url, params=None):
+        return next(body for part, body in replies.items() if part in url)
+
+    monkeypatch.setattr(search_github, "_get", get)
+
+
+@pytest.mark.parametrize("body", [{}, [], {"message": "ok"}])
+async def test_github_says_the_profile_reply_was_empty(monkeypatch, body):
+    _github(monkeypatch, {"/users/": body, "/search/": {"items": []}})
+    assert _is_failed(await search_github.run_github_osint("SonoTommy"))
+
+
+@pytest.mark.parametrize("body", [*EMPTY, {"total_count": 0}, {"items": None}])
+async def test_github_says_the_search_reply_was_empty(monkeypatch, body):
+    _github(monkeypatch, {"/search/": body, "/users/": None})
+    assert _is_failed(await search_github.run_github_osint("SonoTommy"))
+
+
+async def test_github_without_a_match_is_nothing_found(monkeypatch):
+    _github(monkeypatch, {"/search/": {"total_count": 0, "items": []}, "/users/": None})
+    assert classify(await search_github.run_github_osint("SonoTommy")) is Outcome.NOT_FOUND
+
+
+async def test_github_names_the_parts_that_gave_no_answer(monkeypatch):
+    _github(monkeypatch, {"/users/SonoTommy/repos": {}, "/users/": {"login": "SonoTommy"}})
+    assert "[not checked] repositories" in await search_github.run_github_osint("SonoTommy")
+    _github(monkeypatch, {"/users/SonoTommy/repos": [{"name": "a"}], "/repos/": {}, "/users/": {"login": "SonoTommy"}})
+    assert "[not checked] commit e-mails: 1 of 1" in await search_github.run_github_osint("SonoTommy")
+
+
+def _shodan(monkeypatch, body):
+    class Api:
+        def __init__(self, key, proxies=None):
+            pass
+
+        def host(self, ip):
+            return body
+
+        def search(self, query, limit):
+            return body
+
+    monkeypatch.setitem(sys.modules, "shodan", types.SimpleNamespace(Shodan=Api, APIError=type("APIError", (Exception,), {})))
+
+
+@pytest.mark.parametrize("query", ["192.0.2.1", "nginx"])
+@pytest.mark.parametrize("body", [*EMPTY, {"total": 0}, {"data": None, "matches": None}])
+async def test_shodan_says_the_reply_was_empty(monkeypatch, query, body):
+    _shodan(monkeypatch, body)
+    assert _is_failed(await search_shodan.run_shodan_osint(query, api_key="x"))
+
+
+async def test_shodan_answers_are_unchanged(monkeypatch):
+    _shodan(monkeypatch, {"total": 0, "matches": []})
+    assert classify(await search_shodan.run_shodan_osint("nginx", api_key="x")) is Outcome.NOT_FOUND
+    _shodan(monkeypatch, {"ip_str": "192.0.2.1", "data": [{"port": 443}]})
+    assert "Open ports: 443" in await search_shodan.run_shodan_osint("192.0.2.1", api_key="x")

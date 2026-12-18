@@ -35,7 +35,14 @@ def _is_ip_address(query: str) -> bool:
     return bool(_IP_RE.match(query.strip()))
 
 
+def _require_list(reply: object, field: str) -> None:
+    """Shodan sends this list in each answer, also when it is empty. Without it the reply is not an answer."""
+    if not isinstance(reply, dict) or not isinstance(reply.get(field), list):
+        raise OSINTError("Shodan returned an empty or unexpected reply, so nothing is known about this query.")
+
+
 def _format_host(data: dict, ip: str) -> str:
+    _require_list(data, "data")
     lines = [f"Shodan host intelligence for '{ip}':\n"]
     if data.get("ip_str"):
         lines.append(f"[+] IP: {data['ip_str']}")
@@ -61,6 +68,7 @@ def _format_host(data: dict, ip: str) -> str:
 
 
 def _format_search(results: dict, query: str) -> str:
+    _require_list(results, "matches")
     total = results.get("total", 0)
     matches = results.get("matches", [])
     if not matches:

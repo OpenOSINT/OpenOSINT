@@ -29,6 +29,7 @@ _DEFAULT_TIMEOUT = 30
 _MAX_REPOS = 10
 _COMMIT_REPOS_SAMPLE = 3
 _COMMITS_PER_REPO = 5
+_EMPTY_REPLY = "GitHub returned an empty or unexpected reply, so nothing is known about this query."
 
 
 def _build_headers(token: str | None) -> dict[str, str]:
@@ -55,16 +56,21 @@ async def _get(
 
 async def _fetch_user(session: aiohttp.ClientSession, login: str) -> dict | None:
     result = await _get(session, f"{_API_BASE}/users/{login}")
-    return result if isinstance(result, dict) else None
+    if result is None:  # 404: no such user
+        return None
+    if not isinstance(result, dict) or not result.get("login"):
+        raise ToolExecutionError(_EMPTY_REPLY)
+    return result
 
 
-async def _fetch_repos(session: aiohttp.ClientSession, login: str) -> list[dict]:
+async def _fetch_repos(session: aiohttp.ClientSession, login: str) -> list[dict] | None:
+    """None when GitHub did not send a list."""
     result = await _get(
         session,
         f"{_API_BASE}/users/{login}/repos",
         params={"per_page": _MAX_REPOS, "sort": "updated"},
     )
-    return result if isinstance(result, list) else []
+    return result if isinstance(result, list) else None
 
 
 async def _discover_emails(
@@ -83,6 +89,7 @@ async def _discover_emails(
                 params={"author": login, "per_page": _COMMITS_PER_REPO},
             )
             if not isinstance(commits, list):
+                failed += 1
                 continue
             for commit in commits:
                 author = commit.get("commit", {}).get("author", {})
@@ -101,12 +108,12 @@ async def _search_users(session: aiohttp.ClientSession, query: str) -> list[dict
         f"{_API_BASE}/search/users",
         params={"q": query, "per_page": 5},
     )
-    if not isinstance(data, dict):
-        raise ToolExecutionError("GitHub sent an answer in an unknown format.")
-    return data.get("items", [])
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        raise ToolExecutionError(_EMPTY_REPLY)
+    return data["items"]
 
 
-def _format_profile(user: dict, repos: list[dict], emails: set[str], failed_repos: int = 0) -> str:
+def _format_profile(user: dict, repos: list[dict] | None, emails: set[str], failed_repos: int = 0) -> str:
     lines = [
         f"[GitHub] Login: {user.get('login', '')}",
         f"[GitHub] Name: {user.get('name') or 'N/A'}",
@@ -122,7 +129,9 @@ def _format_profile(user: dict, repos: list[dict], emails: set[str], failed_repo
     ]
     if emails:
         lines.append(f"[GitHub] Emails found in commits: {', '.join(sorted(emails))}")
-    if failed_repos:
+    if repos is None:
+        lines.append(f"{NOT_CHECKED_LINE} repositories and commit e-mails: GitHub did not send the list.")
+    if repos and failed_repos:
         lines.append(
             f"{NOT_CHECKED_LINE} commit e-mails: {failed_repos} of {min(len(repos), _COMMIT_REPOS_SAMPLE)} "
             "repositories could not be read."
@@ -156,7 +165,7 @@ async def run_github_osint(query: str, timeout_seconds: int = _DEFAULT_TIMEOUT, 
             user = await _fetch_user(session, query)
             if user:
                 repos = await _fetch_repos(session, query)
-                emails, failed_repos = await _discover_emails(session, query, repos)
+                emails, failed_repos = await _discover_emails(session, query, repos or [])
                 return _format_profile(user, repos, emails, failed_repos)
 
             users = await _search_users(session, query)
