@@ -30,7 +30,7 @@ import time
 from collections import OrderedDict
 from collections import deque as _deque
 from pathlib import Path
-from typing import Any, AsyncIterator, Callable
+from typing import Any, AsyncIterator, Callable, Literal
 from urllib.parse import urlparse as _urlparse
 
 import requests as _requests
@@ -51,7 +51,19 @@ from sse_starlette.sse import EventSourceResponse
 from openosint.agent import default_anthropic_model
 from openosint import board_invite, investigation_only, providers
 from openosint.brightdata import LINK_PLACEHOLDER, resolve, set_surface
-from openosint.checks_report import Check, ClaimFilter, checks_from_text, filtered, narrative_of, preamble, target_of
+from openosint.checks_report import (
+    ALL_REMOVED,
+    NO_TEXT,
+    Check,
+    ClaimFilter,
+    checks_from_text,
+    failure_line,
+    filtered,
+    narrative_of,
+    preamble,
+    target_of,
+)
+from openosint.model_errors import reason, status_reason
 from openosint.env import load_env_or_exit
 from openosint.local_docs import LocalDocs
 from openosint.local_docs import not_included as docs_not_included
@@ -104,6 +116,8 @@ from openosint.settings_catalog import (
     public_catalog,
 )
 from openosint.utils import find_binary
+logger = logging.getLogger(__name__)
+
 _ROOT = Path(__file__).parent.parent
 
 # Web assets: prefer the package-relative path (pip install) with project-root fallback (dev/editable)
@@ -1149,7 +1163,11 @@ class ChecksRequest(BaseModel):
     calls: list[RanTool] = Field(default=[], max_length=500)
     history: list[dict] = Field(default=[], max_length=1000)
     text: str = Field(default="", max_length=1_000_000)
-    in_progress: bool = False  # a tool is running, or the turn goes on
+    # running: a tool runs, or the turn goes on; waiting: for the model's next reply; answered: the model
+    # finished (without any text, the reply says so); stopped: the turn ended without its answer.
+    state: Literal["running", "waiting", "answered", "stopped"] = "answered"
+    has_text: bool = False  # the page already shows text of this answer
+    lost_text: bool = False  # the filter removed text of this answer
 
 
 class OpenAITestRequest(BaseModel):
@@ -1258,7 +1276,28 @@ def _earlier_checks(history: list[dict]) -> list[Check]:
 
 def _model_history(history: list[dict]) -> list[dict]:
     """The conversation without the lists code wrote: a model that sees them starts to imitate them."""
-    return [{**m, "content": narrative_of(m["content"])} if m["role"] == "assistant" else m for m in history]
+    return [
+        {**m, "content": narrative_of(str(m.get("content", ""))) or "(no answer)"} if m.get("role") == "assistant" else m
+        for m in history
+    ]
+
+
+def _model_failed(why: str) -> dict:
+    return {"type": "error", "message": failure_line(why).replace("**", "")}
+
+
+async def _until_end(events: AsyncIterator[dict]) -> AsyncIterator[dict]:
+    """Pass events on; an exception, or a stream that just stops, becomes the error event that ends the turn."""
+    kind = ""
+    try:
+        async for event in events:
+            kind = event.get("type", "")
+            yield event
+        if kind not in ("done", "error"):
+            yield _model_failed("the answer stopped early")
+    except Exception as exc:
+        logger.debug("The chat stream broke.", exc_info=True)
+        yield _model_failed(reason(exc))
 
 
 async def _with_checks(events: AsyncIterator[dict], history: list[dict]) -> AsyncIterator[dict]:
@@ -1268,40 +1307,52 @@ async def _with_checks(events: AsyncIterator[dict], history: list[dict]) -> Asyn
     every tool result. Each one replaces the one before it. "No checks were run" is only said at the end
     of the turn. Text passes on sentence by sentence, so a sentence is complete when it is judged.
     """
-    checks = _earlier_checks(history)
-    claims = ClaimFilter(checks)
+    earlier = _earlier_checks(history)
+    ran: list[Check] = []
+    known = list(earlier)  # shared with the filter
+    claims = ClaimFilter(known)
     pending = ""  # what the running tool was asked
     shown = ""  # the list as the reader sees it now
-    async for event in events:
+    wrote = has_text = False  # the model sent text; some of it passed the filter
+    async for event in _until_end(events):
         kind = event.get("type")
         if kind == "text":
+            wrote = wrote or bool((event.get("content") or "").strip())
             if not shown:
-                shown = preamble(checks, in_progress=not checks)
+                shown = preamble(ran, earlier, in_progress=True)
                 yield {"type": "checks", "content": shown}
             text = claims.feed(event.get("content") or "")
             if text:
+                has_text = has_text or bool(text.strip())
                 yield {**event, "content": text}
             continue
         if kind == "tool_start":
             pending = str(event.get("input", ""))
             text = claims.flush()
             if text:
+                has_text = has_text or bool(text.strip())
                 yield {"type": "text", "content": text}
-            shown = preamble(checks, in_progress=True)
+            shown = preamble(ran, earlier, in_progress=True)
             yield {"type": "checks", "content": shown}
         elif kind == "tool_result":
-            checks.append(Check(event.get("tool", ""), target_of(pending), event.get("output") or ""))
-            shown = preamble(checks)
+            check = Check(event.get("tool", ""), target_of(pending), event.get("output") or "")
+            ran.append(check)
+            known.append(check)
+            shown = preamble(ran, earlier)
             yield event
             yield {"type": "checks", "content": shown}
             continue
         elif kind in ("done", "error"):
-            if shown != preamble(checks):
-                shown = preamble(checks)
-                yield {"type": "checks", "content": shown}
             text = claims.finish()
+            has_text = has_text or bool(text.strip())
+            final = preamble(ran, earlier, has_text=has_text)
+            if shown != final:
+                shown = final
+                yield {"type": "checks", "content": shown}
             if text:
                 yield {"type": "text", "content": text}
+            if kind == "done" and not has_text:
+                yield {"type": "text", "content": ALL_REMOVED if wrote else NO_TEXT}
         yield event
 
 
@@ -1430,7 +1481,8 @@ async def _stream_claude(messages: list[dict]) -> AsyncIterator[dict]:
                 stop_reason = final_msg.stop_reason or "end_turn"
 
         except Exception as exc:
-            yield {"type": "error", "message": str(exc)}
+            logger.debug("Provider error.", exc_info=True)
+            yield _model_failed(reason(exc))
             return
 
         if budget.denied:
@@ -1480,10 +1532,7 @@ async def _stream_ollama(
                 async with _httpx.AsyncClient(timeout=120, follow_redirects=False) as client:
                     r = await client.post(f"{host}/api/chat", json=payload)
                 if r.status_code != 200:
-                    yield {
-                        "type": "error",
-                        "message": f"Ollama returned HTTP {r.status_code}: {r.text[:200]}",
-                    }
+                    yield _model_failed(status_reason(r.status_code, r.text))
                     return
                 data = r.json()
             else:
@@ -1495,14 +1544,12 @@ async def _stream_ollama(
                     )
                 )
                 if raw.status_code != 200:
-                    yield {
-                        "type": "error",
-                        "message": f"Ollama returned HTTP {raw.status_code}: {raw.text[:200]}",
-                    }
+                    yield _model_failed(status_reason(raw.status_code, raw.text))
                     return
                 data = raw.json()
         except Exception as exc:
-            yield {"type": "error", "message": f"Ollama request failed: {exc}"}
+            logger.debug("Provider error.", exc_info=True)
+            yield _model_failed(reason(exc))
             return
 
         msg = data.get("message", {})
@@ -1594,10 +1641,7 @@ async def _stream_openai(
                 async with _httpx.AsyncClient(timeout=180, follow_redirects=False) as client:
                     r = await client.post(url, json=payload, headers=headers)
                 if r.status_code != 200:
-                    yield {
-                        "type": "error",
-                        "message": f"OpenAI endpoint returned HTTP {r.status_code}: {r.text[:300]}",
-                    }
+                    yield _model_failed(status_reason(r.status_code, r.text))
                     return
                 data = r.json()
             else:
@@ -1608,22 +1652,17 @@ async def _stream_openai(
                     )
                 )
                 if raw.status_code != 200:
-                    yield {
-                        "type": "error",
-                        "message": f"OpenAI endpoint returned HTTP {raw.status_code}: {raw.text[:300]}",
-                    }
+                    yield _model_failed(status_reason(raw.status_code, raw.text))
                     return
                 data = raw.json()
         except Exception as exc:
-            yield {"type": "error", "message": f"OpenAI request failed: {exc}"}
+            logger.debug("Provider error.", exc_info=True)
+            yield _model_failed(reason(exc))
             return
 
         choices = data.get("choices") or []
         if not choices:
-            yield {
-                "type": "error",
-                "message": f"OpenAI endpoint returned no choices: {str(data)[:300]}",
-            }
+            yield _model_failed("the endpoint returned no choices; check that the model supports tool calling")
             return
         msg = choices[0].get("message", {})
         content = msg.get("content") or ""
@@ -1878,6 +1917,8 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             "restriction_reason": restriction_reason or None,
             "setup_complete": _is_setup_complete(),
             "ai_backend": ai_backend,
+            # Several names and no OPENOSINT_PROVIDER: the chat stops until one is chosen.
+            "configured_providers": providers.configured_names(),
             "provider": os.environ.get(providers.ENV, "").strip().lower() or None,
             "ollama_host": ollama_host,
             "ollama_reachable": ollama_reachable,
@@ -2440,8 +2481,18 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
     @app.post("/api/checks")
     async def checks_for_browser_loop(req: ChecksRequest):
         ran = [Check(c.tool, target_of(c.input), c.output) for c in req.calls]
-        checks = [*_earlier_checks(req.history), *ran]
-        return {"checks": preamble(checks, in_progress=req.in_progress), "text": filtered(req.text, checks)}
+        earlier = _earlier_checks(req.history)
+        text = filtered(req.text, [*earlier, *ran])
+        has_text = req.has_text or bool(text)
+        if req.state == "answered" and not has_text:
+            text = ALL_REMOVED if req.text.strip() or req.lost_text else NO_TEXT
+        return {
+            "checks": preamble(
+                ran, earlier, in_progress=req.state == "running", has_text=has_text or req.state == "waiting"
+            ),
+            "text": text,
+            "has_text": has_text,
+        }
 
     # ------------------------------------------------------------------
     # POST /api/setup  — save API keys to .env

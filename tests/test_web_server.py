@@ -217,7 +217,7 @@ class TestStreamOllamaErrors:
 
         assert len(events) == 1
         assert events[0]["type"] == "error"
-        assert "connection refused" in events[0]["message"].lower()
+        assert events[0]["message"] == "The AI model failed: the provider could not be reached"
 
     async def test_error_path_emits_no_done(self):
         """Error path must NOT emit a done event — frontend handles it via break."""

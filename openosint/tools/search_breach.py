@@ -62,7 +62,11 @@ def _fetch_hibp_breaches(email: str, timeout_seconds: int, api_key: str) -> list
     if response.status_code != 200:
         raise ToolExecutionError(f"HIBP returned HTTP {response.status_code}.")
 
-    return response.json()
+    breaches = response.json()
+    # HIBP says "no breach" with a 404. Anything but a list with entries is not an answer.
+    if not isinstance(breaches, list) or not breaches:
+        raise OSINTError("HIBP returned an empty or unexpected reply, so nothing is known about this address.")
+    return breaches
 
 
 def _format_breach_results(breaches: list[dict], email: str) -> str:

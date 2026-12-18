@@ -27,6 +27,7 @@ import requests
 from openosint.settings_catalog import missing_keys_message
 from openosint.proxy import get_requests_proxies
 from openosint.tool_policy import disabled_result, is_tool_enabled
+from openosint.outcome import NOT_CHECKED_LINE
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
 from openosint.utils import network_reason
 
@@ -83,17 +84,20 @@ def _validate_response(response: requests.Response) -> None:
         raise ToolExecutionError(f"VirusTotal returned HTTP {response.status_code}.")
 
 
-def _extract_stats(attrs: dict) -> dict[str, int]:
-    raw = attrs.get("last_analysis_stats", {})
-    return {
-        "malicious": raw.get("malicious", 0),
-        "suspicious": raw.get("suspicious", 0),
-        "harmless": raw.get("harmless", 0),
-        "undetected": raw.get("undetected", 0),
-    }
+def _attributes(data: object) -> dict:
+    """What VirusTotal says about the target. A reply without it is not an answer."""
+    record = data.get("data") if isinstance(data, dict) else None
+    attrs = record.get("attributes") if isinstance(record, dict) else None
+    if not isinstance(attrs, dict) or not attrs:
+        raise OSINTError("VirusTotal returned an empty reply, so nothing is known about this target.")
+    return attrs
 
 
-def _append_stats(lines: list[str], stats: dict[str, int]) -> None:
+def _append_stats(lines: list[str], raw: dict | None) -> None:
+    if not raw:
+        lines.append(f"{NOT_CHECKED_LINE} scan results: VirusTotal did not send them.")
+        return
+    stats = {name: raw.get(name, 0) for name in ("malicious", "suspicious", "harmless", "undetected")}
     lines.append(f"[VirusTotal] Malicious: {stats['malicious']}")
     lines.append(f"[VirusTotal] Suspicious: {stats['suspicious']}")
     lines.append(f"[VirusTotal] Harmless: {stats['harmless']}")
@@ -108,7 +112,7 @@ def _append_stats(lines: list[str], stats: dict[str, int]) -> None:
 
 
 def _format_ip(data: dict) -> str:
-    attrs = data.get("data", {}).get("attributes", {})
+    attrs = _attributes(data)
     lines = ["[VirusTotal] Type: ip"]
     country = attrs.get("country", "")
     if country:
@@ -120,12 +124,12 @@ def _format_ip(data: dict) -> str:
     network = attrs.get("network", "")
     if network:
         lines.append(f"[VirusTotal] Network: {network}")
-    _append_stats(lines, _extract_stats(attrs))
+    _append_stats(lines, attrs.get("last_analysis_stats"))
     return "\n".join(lines)
 
 
 def _format_domain(data: dict) -> str:
-    attrs = data.get("data", {}).get("attributes", {})
+    attrs = _attributes(data)
     lines = ["[VirusTotal] Type: domain"]
     registrar = attrs.get("registrar", "")
     if registrar:
@@ -137,29 +141,22 @@ def _format_domain(data: dict) -> str:
     if categories:
         cat_vals = list(categories.values())[:3]
         lines.append(f"[VirusTotal] Categories: {', '.join(cat_vals)}")
-    _append_stats(lines, _extract_stats(attrs))
+    _append_stats(lines, attrs.get("last_analysis_stats"))
     return "\n".join(lines)
 
 
 def _format_url_analysis(data: dict, target_url: str) -> str:
     """Format a GET /analyses/{id} response for a URL scan."""
-    attrs = data.get("data", {}).get("attributes", {})
+    attrs = _attributes(data)
     lines = ["[VirusTotal] Type: url"]
     lines.append(f"[VirusTotal] Final URL: {target_url}")
     # The analysis endpoint uses "stats"; fall back to "last_analysis_stats"
-    raw = attrs.get("stats", attrs.get("last_analysis_stats", {}))
-    stats = {
-        "malicious": raw.get("malicious", 0),
-        "suspicious": raw.get("suspicious", 0),
-        "harmless": raw.get("harmless", 0),
-        "undetected": raw.get("undetected", 0),
-    }
-    _append_stats(lines, stats)
+    _append_stats(lines, attrs.get("stats") or attrs.get("last_analysis_stats"))
     return "\n".join(lines)
 
 
 def _format_hash(data: dict) -> str:
-    attrs = data.get("data", {}).get("attributes", {})
+    attrs = _attributes(data)
     lines = ["[VirusTotal] Type: file"]
     name = attrs.get("meaningful_name", "")
     if name:
@@ -173,7 +170,7 @@ def _format_hash(data: dict) -> str:
     threat_label = attrs.get("popular_threat_classification", {}).get("suggested_threat_label", "")
     if threat_label:
         lines.append(f"[VirusTotal] Threat Label: {threat_label}")
-    _append_stats(lines, _extract_stats(attrs))
+    _append_stats(lines, attrs.get("last_analysis_stats"))
     return "\n".join(lines)
 
 

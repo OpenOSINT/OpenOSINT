@@ -82,9 +82,9 @@ def test_section_can_be_read_back():
 
 
 async def test_every_agent_answer_is_finalized(monkeypatch):
-    async def _run(self, prompt, on_tool_call=None):
-        return AgentResponse(content="## Data Breaches\nNo data breaches found.\n",
-                             tool_calls=[ToolCall("search_dns", {"domain": "example.com"}, DNS.result)])
+    async def _run(self, prompt, on_tool_call, tool_calls):
+        tool_calls.append(ToolCall("search_dns", {"domain": "example.com"}, DNS.result))
+        return AgentResponse(content="## Data Breaches\nNo data breaches found.\n")
 
     monkeypatch.setattr(OllamaAgent, "_run", _run)
     response = await OllamaAgent().run("x")
@@ -93,12 +93,14 @@ async def test_every_agent_answer_is_finalized(monkeypatch):
 
 async def test_a_later_turn_remembers_earlier_checks(monkeypatch):
     turns = iter([
-        AgentResponse(content="ok", tool_calls=[ToolCall("search_breach", {"email": "a@example.com"}, BREACH_NONE.result)]),
-        AgentResponse(content="No breaches were found."),
+        ("ok", [ToolCall("search_breach", {"email": "a@example.com"}, BREACH_NONE.result)]),
+        ("No breaches were found.", []),
     ])
 
-    async def _run(self, prompt, on_tool_call=None):
-        return next(turns)
+    async def _run(self, prompt, on_tool_call, tool_calls):
+        content, calls = next(turns)
+        tool_calls += calls
+        return AgentResponse(content=content)
 
     monkeypatch.setattr(OllamaAgent, "_run", _run)
     agent = OllamaAgent()

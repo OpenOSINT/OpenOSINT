@@ -48,22 +48,35 @@ async function _fetchPolicy() {
 }
 
 // The list of checks and the filtered text, both made by the server's code.
-async function _fetchChecks(calls, history, text, inProgress) {
+async function _fetchChecks(request) {
   const base = (window.OPENOSINT_CONFIG?.proxyBaseUrl || '').replace(/\/$/, '');
   const resp = await fetch(`${base}/api/checks`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ calls, history, text, in_progress: inProgress }),
+    body: JSON.stringify(request),
   });
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   return resp.json();
 }
 
-// Code writes this line before the model's text; the model must not see earlier lists, or it imitates them.
+// The answer without the list code wrote: a model that sees earlier lists imitates them. An answer without
+// model text has no label line, so its list is recognised by its own lines.
 const _withoutList = text => {
   const at = text.indexOf('*The text below was written by an AI model');
-  return at < 0 ? text : text.slice(at).replace(/^[^\n]*\n*/, '');
+  if (at >= 0) return text.slice(at).replace(/^[^\n]*\n*/, '');
+  return text
+    .replace(/^## Checks\n\*[^\n]*\n\n(?:- \*\*[^\n]*(?:\n|$))+(?:\n\*Earlier checks[^\n]*)?\s*/, '')
+    .replace(/^\*\*No (?:new )?checks were run[^\n]*\s*/, '');
 };
+
+/**
+ * What the conversation keeps of an answer: its list of checks, so that a later message still knows which
+ * checks ran, then the text or, when the model wrote none, the tools it used. '' when there is nothing to keep.
+ */
+export function historyEntry(list, text, tools) {
+  const used = tools.map(t => `[Used ${t.tool} on "${t.input}"]`).join(' ');
+  return list || text.trim() || used ? `${list}${text.trim() || used}` : '';
+}
 
 // ---------------------------------------------------------------------------
 // Type-B demo stubs — obviously fake, static, clearly labeled
@@ -237,11 +250,15 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
   // rounds are bounded by the call cap too.
   const { maxToolCalls } = policy;
   const ran = [];
-  // Emits the list, then the text. Without the list, the text is not shown. Only a finished turn
-  // (inProgress false) can say that no checks were run.
-  const report = async (text = '', inProgress = false) => {
+  let hasText = false, lostText = false;
+  // Emits the list, then the text. Without the list, the text is not shown. The states are those of
+  // POST /api/checks; only a finished turn (answered, stopped) can say that no checks were run.
+  const report = async (state, text = '') => {
     try {
-      const { checks, text: shown } = await _fetchChecks(ran, history, text, inProgress);
+      const request = { calls: ran, history, text, state, has_text: hasText, lost_text: lostText };
+      const { checks, text: shown, has_text: has } = await _fetchChecks(request);
+      hasText = has;
+      lostText = lostText || (!!text.trim() && !shown);
       onEvent({ type: 'checks', content: checks });
       if (shown) onEvent({ type: 'text', content: shown });
       return true;
@@ -264,13 +281,14 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
     try {
       response = await adapter.chat(messages, toolDefs, outerSignal);
     } catch (err) {
-      await report();
-      onEvent(err.name === 'AbortError' ? { type: 'done' } : { type: 'error', message: err.message });
+      await report('stopped');
+      onEvent(err.name === 'AbortError' ? { type: 'done' } : { type: 'error', message: `The AI model failed: ${err.message}` });
       return;
     }
 
     const isLast = !response.toolCalls?.length;
-    if ((response.text || isLast) && !(await report(response.text || '', !isLast && !ran.length))) return;
+    const state = isLast ? 'answered' : ran.length ? 'waiting' : 'running';
+    if ((response.text || isLast) && !(await report(state, response.text || ''))) return;
 
     if (!response.toolCalls?.length) {
       onEvent({ type: 'done' });
@@ -279,7 +297,7 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
 
     for (const call of response.toolCalls) {
       if (toolCallsUsed >= maxToolCalls) {
-        await report();
+        await report('stopped');
         onEvent({
           type: 'max_tool_calls',
           limit: maxToolCalls,
@@ -294,7 +312,7 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
         Object.values(call.input || {}).find(v => typeof v === 'string') ||
         '';
 
-      if (!(await report('', true))) return;
+      if (!(await report('running'))) return;
       // tool_start fires immediately — triggers spinner in the UI.
       onEvent({ type: 'tool_start', tool: call.name, input: String(inputValue) });
 
@@ -319,8 +337,10 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
         const result = await _callTypeA(tool, inputValue, toolKeys, outerSignal);
 
         if (result.keyRequired) {
-          ran.push({ tool: call.name, input: String(inputValue), output: 'Error: an API key is missing' });
-          await report();
+          const output = 'Error: an API key is missing';
+          onEvent({ type: 'tool_result', tool: call.name, output, elapsed: result.elapsed ?? 0, isError: true });
+          ran.push({ tool: call.name, input: String(inputValue), output });
+          await report('stopped');
           onEvent({
             type: 'key_required',
             tool: call.name,
@@ -342,7 +362,7 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
       }
 
       ran.push({ tool: call.name, input: String(inputValue), output: resultText });
-      if (!(await report())) return;
+      if (!(await report('waiting'))) return;
 
       // Feed the result back into the conversation (provider-specific
       // format). Strip any geojson fence first — the provider gets resent

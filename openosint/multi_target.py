@@ -20,12 +20,13 @@ from pathlib import Path
 from typing import Any
 
 from openosint.agent import AgentResponse
-from openosint.checks_report import narrative_of, preamble, section
+from openosint.checks_report import narrative_of
 from openosint.tool_policy import ENV_MAX_CALLS, ENV_MAX_CALLS_MULTI, ToolBudget, max_tool_calls_multi
 
 logger = logging.getLogger(__name__)
 
 MAX_TARGETS = 10
+_EXCERPT_CHARS = 500
 
 
 class AllTargetsFailed(RuntimeError):
@@ -69,10 +70,18 @@ async def _investigate_one(
     if response.content and "##" in (narrative := narrative_of(response.content)) and len(narrative) > 300:
         safe = "".join(c if c.isalnum() or c in "-_." else "_" for c in target)
         path = reports_dir / f"{date_prefix}_{safe}_report.md"
-        path.write_text(response.content, encoding="utf-8")
+        path.write_text(response.report, encoding="utf-8")
         logger.info("Saved: %s", path)
 
     return target, response
+
+
+def _excerpt(narrative: str) -> str:
+    """The summary section, or the start of a text that has none."""
+    start, end = narrative.find("## Summary"), narrative.find("## Conclusion")
+    if start != -1:
+        return narrative[start : end if end != -1 else len(narrative)].strip()
+    return narrative if len(narrative) <= _EXCERPT_CHARS else narrative[:_EXCERPT_CHARS].strip() + "…"
 
 
 def _build_summary(results: list[tuple[str, AgentResponse]], date_prefix: str) -> str:
@@ -88,24 +97,8 @@ def _build_summary(results: list[tuple[str, AgentResponse]], date_prefix: str) -
     for target, response in results:
         lines.append(f"## {target}")
         lines.append("")
-        if response.error:
-            lines += [response.checks or section([]), "", f"**Error:** {response.error}"]
-        elif response.content:
-            content = narrative_of(response.content)
-            head = response.content.removesuffix(content) if content != response.content else preamble([])
-            lines += [head.strip(), ""]
-            summary_start = content.find("## Summary")
-            conclusion_start = content.find("## Conclusion")
-            if summary_start != -1:
-                end = conclusion_start if conclusion_start != -1 else len(content)
-                lines.append(content[summary_start:end].strip())
-            else:
-                excerpt = content[:500].strip()
-                if len(content) > 500:
-                    excerpt += "…"
-                lines.append(excerpt)
-        else:
-            lines += [response.checks or section([]), "", "**Error:** the model returned no text, so there is no result for this target."]
+        narrative = narrative_of(response.report)
+        lines += [response.report.removesuffix(narrative).strip(), "", _excerpt(narrative)]
         lines.append("")
         lines.append("---")
         lines.append("")

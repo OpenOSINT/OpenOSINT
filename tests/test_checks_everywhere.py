@@ -33,8 +33,9 @@ TEXTS = {
 
 
 def _agent(monkeypatch, content, calls, error=""):
-    async def _run(self, prompt, on_tool_call=None):
-        return AgentResponse(content=content, tool_calls=list(calls), error=error)
+    async def _run(self, prompt, on_tool_call, tool_calls):
+        tool_calls += calls
+        return AgentResponse(content=content, error=error)
 
     monkeypatch.setattr(OllamaAgent, "_run", _run)
 
@@ -203,6 +204,11 @@ SPF_CLAIMS = [
     "## SPF\nThe domain does not publish one, which is a serious weakness for its mail.",
     "## No SPF record",
     "- **SPF:**\n  - None",
+    "There is no `_dmarc` record for this domain.",
+    "No TXT record exists at _dmarc.example.com.",
+    "No v=spf1 record is published.",
+    "No v=DMARC1 policy was found.",
+    "Nessun record _dmarc è stato trovato.",
 ]
 
 

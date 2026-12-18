@@ -1,8 +1,12 @@
 """The checks list that comes before every model-written answer, and a filter for its absence claims.
 
 The list is written from the tool calls that really happened: found, nothing found, failed, not run.
-It is the authoritative part. The filter works sentence by sentence on patterns and lets many sentences
-through (measured: 10 of 25 in English, 14 in Italian, 20 in Spanish), so nothing may rely on it.
+It is the authoritative part, and it depends on the recorded tool runs only: never on whether the model
+answered, failed or returned nothing. Every interface and saved file gets it from ``section``.
+
+The filter works sentence by sentence on patterns and lets many sentences through (measured: 10 of 25 in
+English, 14 in Italian, 20 in Spanish; of 20 that only hint at a missing record, 16 when the SPF lookup failed,
+17 when DMARC failed, 15 when both did), so nothing may rely on it.
 """
 
 from __future__ import annotations
@@ -14,9 +18,16 @@ from dataclasses import dataclass
 from openosint.outcome import NOT_CHECKED_LINE, Outcome, classify, not_checked_parts
 from openosint.tool_policy import TOOL_POLICY, is_tool_enabled
 
+# What a reader expects this source to say about an address; a missing one is reported by name.
+IP2LOCATION_FIELDS = ("is_proxy", "is_vpn", "is_tor", "is_data_center", "threat")
+
 HEADING = "## Checks"
 _NOTE = "*Written by OpenOSINT, not by the model. A check that failed or did not run says nothing about the target.*"
 NONE_RUN = "**No checks were run.**"
+_EARLIER = "Earlier checks in this conversation are listed above."
+NO_NEW = f"**No new checks were run for this message.** {_EARLIER}"
+NO_TEXT = "**The AI model returned no text.**"
+ALL_REMOVED = "**The AI model's text is not shown: every sentence claimed an absence that no check supports.**"
 IN_PROGRESS = "*Checks in progress.*"
 _LABEL_START = "*The text below was written by an AI model and can be wrong."
 _LABEL = f"{_LABEL_START} The checks list above is the authoritative part.*"
@@ -45,6 +56,9 @@ class Check:
         return [] if self.outcome is Outcome.NOT_CHECKED else not_checked_parts(self.result)
 
 
+# The record's name, and its name inside DNS, where "_" or a digit stops \b from matching.
+_SPF = r"\bspf\b|v=spf1"
+_DMARC = r"\bdmarc\b|_dmarc|v=dmarc1"
 # What a sentence is about, and the tools whose answer can support "there is none".
 _TOPICS: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = tuple(
     (re.compile(pattern, re.IGNORECASE), frozenset(tools))
@@ -56,10 +70,12 @@ _TOPICS: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = tuple(
          {"search_username", "search_email", "search_github", "search_footprint", "search_dorks_live"}),
         (r"open ports?|exposed (services?|ports?)|vulnerabilit", {"search_shodan", "search_censys"}),
         (r"malware|malicious|blacklist|blocklist|\babus|threat|\bspam\b",
-         {"search_virustotal", "search_abuseipdb", "search_ip2location"}),
-        (r"\bproxy\b|\bvpn\b|\btor\b", {"search_ip2location"}),
-        (r"\bspf\b", {"search_dns:spf"}),
-        (r"\bdmarc\b", {"search_dns:dmarc"}),
+         {"search_virustotal", "search_abuseipdb", "search_ip2location:threat"}),
+        (r"\bproxy\b", {"search_ip2location:is_proxy"}),
+        (r"\bvpn\b", {"search_ip2location:is_vpn"}),
+        (r"\btor\b", {"search_ip2location:is_tor"}),
+        (_SPF, {"search_dns:spf"}),
+        (_DMARC, {"search_dns:dmarc"}),
         (r"\bdkim\b", {"search_dns:dkim"}),
         (r"dns records?", {"search_dns"}),
         (r"\bmx\b", {"search_dns:mx"}),
@@ -86,8 +102,8 @@ _SAYS_NOT_CHECKED_RE = re.compile(
 # These names are the same in every language, so when their lookup failed every sentence with one goes.
 _MAIL_AUTH = r"|sender policy framework|\bspoof|e-?mail (authentication|security)"
 _LOOKUP_NAMES = {
-    "spf": re.compile(rf"\bspf\b{_MAIL_AUTH}", re.IGNORECASE),
-    "dmarc": re.compile(rf"\bdmarc\b{_MAIL_AUTH}", re.IGNORECASE),
+    "spf": re.compile(_SPF + _MAIL_AUTH, re.IGNORECASE),
+    "dmarc": re.compile(_DMARC + _MAIL_AUTH, re.IGNORECASE),
 }
 _HEADING_RE = re.compile(r"\s{0,3}(#{1,6})\s+(.*)")
 _SENTENCE_END_RE = re.compile(r"(?<=[.!?])\s+")
@@ -98,9 +114,13 @@ def _answered(checks: Iterable[Check]) -> set[str]:
     for check in checks:
         if check.outcome is Outcome.NOT_CHECKED:
             continue
+        failed = " ".join(check.failed_parts).lower()
+        if check.tool == "search_virustotal" and failed:
+            continue  # no scan counts, so it says nothing about malware
         done.add(check.tool)
+        if check.tool == "search_ip2location":
+            done |= {f"search_ip2location:{f}" for f in IP2LOCATION_FIELDS if not re.search(rf"\b{f}\b", failed)}
         if check.tool == "search_dns":
-            failed = " ".join(check.failed_parts).lower()
             done |= {f"search_dns:{part}" for part in ("spf", "dmarc", "mx") if not re.search(rf"\b{part}\b", failed)}
             # A list read back from text does not say whether DKIM was probed.
             if check.known_outcome is None and check.result and "DKIM not checked" not in check.result and "dkim" not in failed:
@@ -242,26 +262,39 @@ def group_check(entry: str, outcome: Outcome, failed_parts: list[str]) -> dict[s
     return {name: [f"{entry}, incomplete"], "Failed": [f"{entry}: {reasons}"]}
 
 
-def section(checks: list[Check]) -> str:
-    """What code knows about the checks, or one line when there were none."""
+def section(checks: list[Check], earlier: list[Check] | tuple[Check, ...] = ()) -> str:
+    """What code knows about the checks of one message, or one line when there were none.
+
+    *earlier*: checks of earlier messages, which the reader has already seen. A saved file has no "above",
+    so it passes every check of the conversation as *checks*.
+    """
     if not checks:
-        return NONE_RUN
+        return NO_NEW if earlier else NONE_RUN
     placed = [group_check(_entry(c), c.outcome, c.failed_parts) for c in checks]
     groups = {name: [e for p in placed for e in p.get(name, [])] for name in ("Found", "Nothing found", "Failed")}
-    ran = {c.tool for c in checks}
+    ran = {c.tool for c in (*earlier, *checks)}
     idle = [t for t in TOOL_POLICY if t not in ran and t not in _NOT_LOOKUPS]
     not_run = [t if is_tool_enabled(t) else f"{t} (off in passive mode)" for t in idle]
-    return "\n".join([HEADING, _NOTE, "", *list_lines({**groups, "Not run": not_run})])
+    lines = [HEADING, _NOTE, "", *list_lines({**groups, "Not run": not_run})]
+    return "\n".join([*lines, "", f"*{_EARLIER}*"] if earlier else lines)
 
 
-def preamble(checks: list[Check], in_progress: bool = False) -> str:
+def preamble(
+    checks: list[Check], earlier: list[Check] | tuple[Check, ...] = (), *, in_progress: bool = False, has_text: bool = True
+) -> str:
     """Everything that goes before the model's text: the list, then who wrote the rest.
 
     *in_progress*: a tool is running, or may still run. Only a finished turn can say that nothing ran.
     """
     if in_progress:
         return f"{IN_PROGRESS}\n\n{_LABEL_NO_LIST}\n\n"
-    return f"{section(checks)}\n\n{_LABEL if checks else _LABEL_NO_LIST}\n\n"
+    label = f"{_LABEL if checks or earlier else _LABEL_NO_LIST}\n\n" if has_text else ""
+    return f"{section(checks, earlier)}\n\n{label}"
+
+
+def failure_line(error: str) -> str:
+    """The first line of *error*, which must already be a text of our own (see model_errors)."""
+    return f"**The AI model failed:** {error.strip().splitlines()[0].removeprefix('[ERROR] ')}"
 
 
 def filtered(content: str, checks: list[Check]) -> str:
@@ -269,15 +302,28 @@ def filtered(content: str, checks: list[Check]) -> str:
     return (claims.feed(content) + claims.finish()).strip()
 
 
-def finalize(content: str, checks: list[Check]) -> str:
-    """The code-written list, the label, then the model's text without the claims the filter recognises."""
-    return preamble(checks) + filtered(content, checks)
+def finalize(content: str, checks: list[Check], earlier: list[Check] | tuple[Check, ...] = (), error: str = "") -> str:
+    """The code-written list, then the label and the filtered text, or one line saying why there is no text."""
+    kept = "" if error else filtered(content, [*earlier, *checks])
+    if kept:
+        return preamble(checks, earlier) + kept
+    missing = failure_line(error) if error else ALL_REMOVED if content.strip() else NO_TEXT
+    return preamble(checks, earlier, has_text=False) + missing
+
+
+_LEADING_SECTION_RE = re.compile(
+    rf"(?:{re.escape(HEADING)}\n{re.escape(_NOTE)}\n\n(?:- \*\*.*(?:\n|$))+(?:\n\*{re.escape(_EARLIER)}\*)?"
+    rf"|{re.escape(NONE_RUN)}|{re.escape(NO_NEW)})\s*"
+)
 
 
 def narrative_of(text: str) -> str:
-    """The model's part of a finalized answer."""
+    """The answer without what code wrote before it."""
     _, label, rest = text.partition(_LABEL_START)
-    return rest.partition("\n")[2].strip() if label else text
+    if label:
+        return rest.partition("\n")[2].strip()
+    section_found = _LEADING_SECTION_RE.match(text)
+    return text[section_found.end():].strip() if section_found else text
 
 
 _ENTRY_RE = re.compile(r"(\w+) \(([^()]*)\)(?:, incomplete|: (.+))?")

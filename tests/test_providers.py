@@ -23,7 +23,7 @@ def used(monkeypatch):
     seen = []
 
     def patch(cls):
-        async def _run(self, prompt, on_tool_call=None):
+        async def _run(self, prompt, on_tool_call, tool_calls):
             seen.append((cls.__name__, getattr(self, "host", None) or getattr(self, "base_url", None)))
             return AgentResponse(content="ok")
 
@@ -98,7 +98,7 @@ def test_unknown_setting_is_refused(monkeypatch):
 
 
 async def test_a_run_where_every_target_failed_is_an_error(monkeypatch):
-    async def _run(self, prompt, on_tool_call=None):
+    async def _run(self, prompt, on_tool_call, tool_calls):
         return AgentResponse(content="", error="server down")
 
     monkeypatch.setattr(OllamaAgent, "_run", _run)
@@ -108,7 +108,7 @@ async def test_a_run_where_every_target_failed_is_an_error(monkeypatch):
 
 
 async def test_an_empty_answer_is_not_no_findings(monkeypatch):
-    async def _run(self, prompt, on_tool_call=None):
+    async def _run(self, prompt, on_tool_call, tool_calls):
         return AgentResponse(content="")
 
     monkeypatch.setattr(OllamaAgent, "_run", _run)

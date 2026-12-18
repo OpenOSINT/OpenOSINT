@@ -20,6 +20,7 @@ import re
 
 import requests
 
+from openosint.checks_report import IP2LOCATION_FIELDS
 from openosint.settings_catalog import missing_keys_message
 from openosint.outcome import NOT_CHECKED_LINE
 from openosint.proxy import get_requests_proxies
@@ -75,10 +76,9 @@ def _security_lines(data: dict) -> list[str]:
     lines = [f"[IP2Location] {name}: {v if isinstance(v, str) else json.dumps(v)}" for name, v in fields.items()]
     if top.get("is_proxy") is True or any(proxy.get(name) is True for name in ("is_proxy", "is_vpn", "is_tor")):
         lines.append("⚠️  FLAGGED: the source reports a proxy, VPN or Tor address")
-    missing = [] if "is_proxy" in top or "is_proxy" in proxy else ["is_proxy"]
-    missing += [] if proxy else ["VPN, Tor, data center and threat details"]
+    missing = [name for name in IP2LOCATION_FIELDS if proxy.get(name) is None and top.get(name) is None]
     if missing:
-        lines.append(f"{NOT_CHECKED_LINE} {' and '.join(missing)}: the source did not send them (they depend on the API plan).")
+        lines.append(f"{NOT_CHECKED_LINE} {', '.join(missing)}: the source did not send them (they depend on the API plan).")
     return lines
 
 

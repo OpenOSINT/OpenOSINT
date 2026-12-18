@@ -21,7 +21,8 @@ async function run({ provider = null, checksOk = true, replies }) {
     if (u.includes('/api/checks')) {
       const body = JSON.parse(opts.body); checks.push(body);
       return { ok: checksOk, status: checksOk ? 200 : 500,
-               json: async () => ({ checks: body.in_progress ? 'PROGRESS' : body.calls.length ? `LIST ${body.calls.length}` : 'NONE', text: body.text ? `filtered ${body.text}` : '' }) };
+               json: async () => ({ has_text: body.has_text || !!body.text,
+                                     checks: body.state === 'running' ? 'PROGRESS' : body.calls.length ? `LIST ${body.calls.length}` : 'NONE', text: body.text ? `filtered ${body.text}` : '' }) };
     }
     if (u.includes('api.anthropic.com')) {
       anthropic.push(u);
