@@ -8,7 +8,7 @@ for public sources, and the project is maintained by one person.
 
 | | |
 |---|---|
-| Version | the code after release 2.41.0 that contains this document |
+| Version | 2.42.0; the traffic was recorded on its code shortly before the release |
 | Date | 17 December 2026 |
 | How | reading OpenOSINT's own code, and recording the traffic of single commands on Linux (Docker) |
 | Traffic recorded | the tools that need no API key, `exposure`, sherlock 0.16.2, holehe 1.61, sublist3r 1.0, the web interface |
@@ -203,7 +203,6 @@ Found in our own tests of December 2026 and not yet fixed:
 - The Shodan lookup does not end at its own time limit if the source never answers.
 - Without a network, the email search prints holehe's whole Python traceback as the reason.
 - The checks list can name the wrong target for tools with several arguments, such as `search_footprint (3)`.
-- Links to this document from the website work only once the version that contains it is published.
 
 Minor:
 

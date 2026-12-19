@@ -55,7 +55,7 @@ The skills give the agent these rules. They are instructions to an AI model, so 
 4. **Summaries are leads, not proof.** The agent reports what a tool returned, and shows errors and empty results as such.
 5. **A missing key is named, not skipped.** The agent tells you which variable to set. See [Configuration](/docs/configuration/).
 
-The `exposure` TLS and header checks connect to the domain on port 443. The skill runs the email and registration checks first, and the others after you say yes; the grade needs both. In the pinned release 2.41.0 the email check also asks the domain's own name servers and probes DKIM; later releases do that only with `--allow-active`.
+The `exposure` TLS and header checks connect to the domain on port 443. The skill runs the email and registration checks first, and the others after you say yes; the grade needs both. The email check contacts the domain's own name servers, and probes DKIM, only with `--allow-active`.
 
 ## Troubleshooting
 
