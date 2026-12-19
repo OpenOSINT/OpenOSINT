@@ -165,6 +165,39 @@ async def test_holehe_lists_used_sites_without_the_legend(monkeypatch):
     assert "[+] used.org" in out and "Email used" not in out and "unused.org" not in out
 
 
+async def test_holehe_connection_traceback_becomes_a_plain_reason(monkeypatch, caplog):
+    traceback = (
+        "Traceback (most recent call last):\n"
+        '  File "holehe/core.py", line 190, in check_update\n'
+        "    response = httpx.get(url)\n"
+        "httpx.ConnectError: [WinError 10061] No connection could be made\n"
+    )
+    _process(monkeypatch, search_email, stderr=traceback, code=1)
+    with caplog.at_level("DEBUG", logger="openosint.tools.search_email"):
+        out = await search_email.run_email_osint("a@example.com")
+    assert out == "Scan error: holehe exited with code 1: the connection failed"
+    assert "Traceback" not in out and "httpx" not in out
+    assert classify(out) is Outcome.NOT_CHECKED
+    assert "Traceback (most recent call last):" in caplog.text
+    assert "httpx.ConnectError" in caplog.text
+
+
+async def test_holehe_unexpected_traceback_is_one_plain_line(monkeypatch, caplog):
+    traceback = 'Traceback (most recent call last):\n  File "x.py", line 1\nRuntimeError: bad state\n'
+    _process(monkeypatch, search_email, stderr=traceback, code=2)
+    with caplog.at_level("DEBUG", logger="openosint.tools.search_email"):
+        out = await search_email.run_email_osint("a@example.com")
+    assert out == "Scan error: holehe exited with code 2: an unexpected error"
+    assert "\n" not in out
+    assert "RuntimeError: bad state" in caplog.text
+
+
+async def test_holehe_one_line_error_is_kept(monkeypatch):
+    _process(monkeypatch, search_email, stderr="[-] Please enter a target email !", code=1)
+    out = await search_email.run_email_osint("a@example.com")
+    assert out == "Scan error: holehe exited with code 1: [-] Please enter a target email !"
+
+
 async def test_sublist3r_empty_output_is_not_an_absence(monkeypatch):
     _process(monkeypatch, search_domain, stdout="[-] Enumerating subdomains now for example.com")
     out = await search_domain.run_domain_osint("example.com")
