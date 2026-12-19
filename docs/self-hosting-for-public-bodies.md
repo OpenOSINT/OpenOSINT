@@ -201,7 +201,6 @@ Found in our own tests of December 2026 and not yet fixed:
 - An Ollama address with a user name and password works in the web page only. In the shell, `multi` and MCP the login is not sent, so a server that asks for it refuses the request (HTTP 401).
 - `openosint exposure` and `openosint playbook` exit with 0 also when every check failed, or the target is invalid.
 - The Shodan lookup does not end at its own time limit if the source never answers.
-- Without a network, the email search prints holehe's whole Python traceback as the reason.
 - The checks list can name the wrong target for tools with several arguments, such as `search_footprint (3)`.
 
 Minor:

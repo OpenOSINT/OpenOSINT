@@ -16,7 +16,7 @@ from openosint.outcome import NOT_CHECKED_LINE
 from openosint.proxy import get_subprocess_env
 from openosint.tool_policy import requires_active
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
-from openosint.utils import attribution_line, run_subprocess
+from openosint.utils import attribution_line, network_reason_from_text, run_subprocess
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +25,14 @@ _DEFAULT_TIMEOUT = 120
 _SITE_LINE_RE = re.compile(r"^\[([+x-])\] (\S+\.\S+.*)$", re.MULTILINE)
 _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 _INSTALL_HINT = "Install it with: uv tool install holehe (or: pip install holehe)"
+
+
+def _failure_reason(stderr: str) -> str:
+    """Why holehe failed, in plain words; its full stderr goes to the debug log."""
+    text = stderr.strip()
+    if "Traceback (most recent call last):" not in text:
+        return text or "no output"
+    return network_reason_from_text(text) or "an unexpected error"
 
 
 async def _run_holehe(email: str, timeout_seconds: int) -> str:
@@ -38,7 +46,9 @@ async def _run_holehe(email: str, timeout_seconds: int) -> str:
         env=get_subprocess_env(),
     )
     if result.return_code != 0:
-        raise ToolExecutionError(f"holehe exited with code {result.return_code}: {result.stderr}")
+        logger.debug("holehe exited with code %s. stderr:\n%s", result.return_code, result.stderr)
+        reason = _failure_reason(result.stderr)
+        raise ToolExecutionError(f"holehe exited with code {result.return_code}: {reason}")
     return result.stdout
 
 

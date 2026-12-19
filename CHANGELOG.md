@@ -9,6 +9,9 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- Email search: when holehe fails with a Python traceback, the result and the JSON report now give one short reason in plain words; the traceback is written only to the debug log.
+
 ## [2.42.0] — 2026-12-19
 
 Everything below applies with `OPENOSINT_INVESTIGATION_ONLY` off, unless it says otherwise.
