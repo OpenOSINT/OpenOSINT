@@ -1,10 +1,10 @@
 # Workflows and reading results
 
-Commands below are CLI subcommands (`uvx --from openosint==2.41.0 openosint --json <cmd> <target>`). Names starting with `search_` are MCP tools, used only when the server is connected.
+Commands below are CLI subcommands (`uvx --from openosint==2.42.0 openosint --json <cmd> <target>`). Names starting with `search_` are MCP tools, used only when the server is connected.
 
 ## Domain
 
-1. `exposure DOMAIN --checks email,registration` first: email authentication and registration age/expiry/DNSSEC, without connecting to the domain's web server. In this pinned release (2.41.0) the email check also asks the domain's own name servers and probes DKIM selectors, so the domain's operator can see it. The graded overview adds TLS and security headers and needs the user's yes (see SKILL.md). Cite the check that produced each finding.
+1. `exposure DOMAIN --checks email,registration` first: email authentication and registration age/expiry/DNSSEC, without connecting to the domain's web server. The graded overview adds TLS and security headers and needs the user's yes (see SKILL.md). Cite the check that produced each finding.
 2. `dns DOMAIN` for raw records (A/AAAA/NS/MX/TXT/SOA). Use it to explain, not to repeat, the exposure result.
 3. `rdap` (registry data, registrant contacts are redacted by policy) then `whois` for registrar and dates. If they disagree, report both.
 4. `dorks` returns search URLs; it sends nothing. Present them as things the user can open, not as findings.
