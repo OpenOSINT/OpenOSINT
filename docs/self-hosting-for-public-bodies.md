@@ -142,8 +142,10 @@ It does **not**:
 Every answer and report written with an AI model has two parts:
 
 1. **The checks list.** Code writes it from the lookups that really happened: found, nothing found, failed, not run.
-   When one part of a lookup fails, such as SPF in a DNS check, that part is listed as failed. The list does not depend on
-   the model: it is there also when the model fails or returns no text. "No checks were run" means that no tool ran.
+   When one part of a lookup fails, such as SPF in a DNS check, that part is listed as failed. In the web chat, a tool that
+   was running when the connection to the local server broke is listed as "Not completed", or as "Failed" when the AI key
+   is typed in the browser and the server answers again at once. The list does not depend on the model: it is there also
+   when the model fails or returns no text. "No checks were run" means that no tool ran.
    In a conversation, a later message lists only its own checks; a saved report lists those of the whole conversation
    once. **This is the authoritative part.**
 2. **The text.** An AI model writes it, and it is labelled as such. It can be wrong. It can say "no breaches were found"

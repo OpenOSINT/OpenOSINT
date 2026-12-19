@@ -1985,6 +1985,8 @@ document.addEventListener('alpine:init', () => {
           body: JSON.stringify(body),
         });
         if (!r.ok) throw new Error('Save failed');
+        const d = await r.json();
+        if (d.rejected?.includes('OPENAI_BASE_URL')) throw new Error(d.message || 'Not saved: the Base URL is not a valid address.');
         this.openaiTestOk = true; this.openaiTestResult = 'Saved';
         await this.fetchHealth();
         setTimeout(() => { if (this.openaiTestResult === 'Saved') this.openaiTestResult = ''; }, 3000);

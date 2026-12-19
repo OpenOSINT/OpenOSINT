@@ -921,7 +921,11 @@ _SETUP_URL_KEYS: frozenset[str] = frozenset({"OPENAI_BASE_URL"})
 
 
 def _is_valid_base_url(value: str) -> bool:
-    parsed = _urlparse(value)
+    try:
+        parsed = _urlparse(value)
+        _ = parsed.port  # raises when it is not a number
+    except ValueError:  # its text can quote the password
+        return False
     return parsed.scheme in ("http", "https") and bool(parsed.netloc)
 
 
@@ -1003,7 +1007,17 @@ async def _validate_outbound_base_url(url: str) -> str:
     OPENOSINT_ALLOWED_BASE_URLS to close this window; it pins a hostname,
     not a point-in-time IP.
     """
+    try:
+        return await _checked_outbound_base_url(url)
+    except ValueError:  # its text, and a traceback, can quote the password
+        logger.warning("An address sent by the page was refused: it is not a valid address.")
+    _reject_client_backend()
+
+
+async def _checked_outbound_base_url(url: str) -> str:
+    """The policy of _validate_outbound_base_url(). Raises ValueError for an address that cannot be read."""
     parsed = _urlparse(url.strip())
+    port = parsed.port  # raises when it is not a number
     if parsed.scheme not in ("http", "https"):
         _reject_client_backend()
     if not parsed.hostname:
@@ -1014,7 +1028,7 @@ async def _validate_outbound_base_url(url: str) -> str:
     allowlist = _parse_csv_env("OPENOSINT_ALLOWED_BASE_URLS")
     if allowlist:
         host = parsed.hostname.lower()
-        host_port = f"{host}:{parsed.port}" if parsed.port else host
+        host_port = f"{host}:{port}" if port else host
         allowed = {a.lower() for a in allowlist}
         if host not in allowed and host_port not in allowed:
             _reject_client_backend()
@@ -1031,6 +1045,21 @@ async def _validate_outbound_base_url(url: str) -> str:
             _reject_client_backend()
 
     return url
+
+
+async def _client_address(name: str, url: str) -> tuple[str, str]:
+    """(address to use, "") for an address from the request, or ("", why it is refused).
+
+    The refusal is the one of the setting *name*. It comes before anything parses the address, and before the
+    flag is read: it depends on the typed text only, so it tells a prober nothing about the server.
+    """
+    refused = refusal(name, url)
+    if refused:
+        logger.warning("An address sent by the page was refused: it has a /, # or ? before an @.")
+        return "", refused
+    if not _byo_backend_enabled():
+        _reject_client_backend()
+    return await _validate_outbound_base_url(url), ""
 
 
 def _check_browser_origin(request: "Request") -> None:
@@ -2423,17 +2452,15 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             _check_browser_origin(request)
 
         if req.openai_base_url:
-            if not _byo_backend_enabled():
-                _reject_client_backend()
-            base_url = await _validate_outbound_base_url(req.openai_base_url)
+            base_url, refused = await _client_address("OPENAI_BASE_URL", req.openai_base_url)
             api_key = (req.openai_api_key or "").strip()  # no os.environ fallback, ever
         else:
             base_url = os.environ.get("OPENAI_BASE_URL", "").strip()
             api_key = os.environ.get("OPENAI_API_KEY", "").strip()
             refused = refusal("OPENAI_BASE_URL", base_url)
-            if refused:
-                return {"status": "ok", "reachable": False, "auth_ok": False, "status_code": None, "message": refused}
 
+        if refused:
+            return {"status": "ok", "reachable": False, "auth_ok": False, "status_code": None, "message": refused}
         if not base_url:
             return {"status": "ok", "reachable": False, "auth_ok": False, "status_code": None}
         probe = await _probe_openai_endpoint(base_url, api_key)
@@ -2485,12 +2512,11 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         openai_api_key = ""
         openai_model = ""
         ollama_host = ""
+        refused = ""
 
         if backend == "openai":
             if req.openai_base_url:
-                if not _byo_backend_enabled():
-                    _reject_client_backend()
-                openai_base_url = await _validate_outbound_base_url(req.openai_base_url)
+                openai_base_url, refused = await _client_address("OPENAI_BASE_URL", req.openai_base_url)
                 openai_api_key = (req.openai_api_key or "").strip()  # no os.environ fallback, ever
             else:
                 openai_base_url = os.environ.get("OPENAI_BASE_URL", "http://localhost:4000/v1")
@@ -2502,15 +2528,13 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             # The page sends back the address it got from /api/health, which has no login.
             own = {default_ollama.rstrip("/"), safe_url(default_ollama).rstrip("/")}
             if is_named and req.ollama_host.rstrip("/") not in own:
-                if not _byo_backend_enabled():
-                    _reject_client_backend()
-                ollama_host = await _validate_outbound_base_url(req.ollama_host)
+                ollama_host, refused = await _client_address("OLLAMA_HOST", req.ollama_host)
             else:
                 ollama_host = default_ollama
         is_model_named = "ollama_model" in req.model_fields_set and req.ollama_model
         ollama_model = req.ollama_model if is_model_named else os.environ.get("OLLAMA_MODEL", "").strip() or "llama3.2"
 
-        refused = refusal("OPENAI_BASE_URL", openai_base_url) or refusal("OLLAMA_HOST", ollama_host)
+        refused = refused or refusal("OPENAI_BASE_URL", openai_base_url) or refusal("OLLAMA_HOST", ollama_host)
 
         async def generate():
             sent = _model_history(messages)
@@ -2592,6 +2616,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
 
         accepted: dict[str, str] = {}
         rejected: list[str] = []
+        refused = ""
         for k, v in body.items():
             key = str(k).strip()
             v_str = str(v).strip()
@@ -2600,9 +2625,12 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             if key not in _SETUP_ALLOWED_KEYS:
                 rejected.append(key)
                 continue
-            if key in _SETUP_URL_KEYS and not _is_valid_base_url(v_str):
-                rejected.append(key)
-                continue
+            if key in _SETUP_URL_KEYS:
+                refused = refusal(key, v_str)
+                if refused or not _is_valid_base_url(v_str):
+                    logger.warning("%s was not saved: the address is refused.", key)
+                    rejected.append(key)
+                    continue
             try:
                 validate_pair(key, v_str)
             except ValueError:
@@ -2636,6 +2664,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             "rejected": rejected,
             "shadowed_by_environment": shadowed,
             "saved_to": str(config_path()),
+            "message": refused,
         }
 
     # ------------------------------------------------------------------

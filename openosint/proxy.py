@@ -19,12 +19,14 @@ Excluded by design (see CLAUDE.md investigation notes):
 from __future__ import annotations
 
 import os
+import re
 from urllib.parse import urlsplit
 
 from openosint import url_credentials
 
 _ENV_VAR = "OPENOSINT_PROXY_URL"
 _SOCKS_INSTALL_HINT = "SOCKS proxy requires: pip install openosint[socks]"
+_SCHEME_RE = re.compile(r"[a-z][a-z0-9+.-]*://", re.IGNORECASE)
 _SUPPORTED_SCHEMES = ("http", "https", "socks5", "socks5h")
 
 _cli_proxy_url: str | None = None
@@ -45,6 +47,8 @@ def _is_socks(url: str) -> bool:
 
 
 def _validate(url: str) -> None:
+    if not _SCHEME_RE.match(url.strip()):  # what is before a ":" is then the host, or the user name
+        raise ProxyConfigError("The proxy address has no scheme. Start it with http://, https://, or socks5://.")
     refused = url_credentials.refusal(_ENV_VAR, url)
     if refused:
         raise ProxyConfigError(refused)
@@ -53,8 +57,6 @@ def _validate(url: str) -> None:
     except ValueError:  # its text can quote the password
         raise ProxyConfigError(f"{_ENV_VAR} (or --proxy) is not a valid address.") from None
     if scheme not in _SUPPORTED_SCHEMES:
-        if not url.lower().startswith(f"{scheme}://"):  # then "scheme" is the host, or the user name
-            raise ProxyConfigError("The proxy address has no scheme. Start it with http://, https://, or socks5://.")
         raise ProxyConfigError(
             f"Unsupported proxy scheme '{scheme}://'. Use http://, https://, or socks5://."
         )

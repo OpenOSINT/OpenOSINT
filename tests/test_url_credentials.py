@@ -3,14 +3,19 @@
 from __future__ import annotations
 
 import io
+import json
 import logging
 import os
 import socket
 import subprocess
 import sys
+import time
+from pathlib import Path
+from urllib.request import urlopen
 
 import pytest
 from fastapi.testclient import TestClient
+from tests.node_version import needs_node
 from tests.test_outcome_matrix import _shell, setup, stand_in  # noqa: F401
 
 from openosint import cli, mcp_server, model_errors, multi_target, proxy, repl, url_credentials
@@ -226,10 +231,139 @@ async def test_the_proxy_line_and_a_tool_behind_it(monkeypatch, root_log, local_
         _assert_clean(written.getvalue())
 
 
-@pytest.mark.parametrize("url", [f"{USER}:{SECRET}@host:8080", f"{USER}@host", "host:8080", "host"])
+SCHEMELESS = [f"{start}{USER}:{{}}@host:8080" for start in ("", "http:", "https:", "HTTP:", "socks5:", "http:/")]
+
+
+@pytest.mark.parametrize("url", [
+    f"{USER}@host", "host:8080", "host", "https:host:1", "http:/host:1", f"socks5:{USER}@host",
+    *(address.format(password) for address in SCHEMELESS for password in (SECRET, "MARKERa://MARKERb", *PASSWORDS.values())),
+])
 def test_a_proxy_address_without_a_scheme_does_not_show_the_user_name(monkeypatch, url):
     monkeypatch.setenv("OPENOSINT_PROXY_URL", url)
     with pytest.raises(proxy.ProxyConfigError) as failed:
         proxy.get_proxy_url()
     assert "has no scheme" in str(failed.value) and "host" not in str(failed.value)
     assert USER.lower() not in str(failed.value).lower()
+
+
+@pytest.mark.parametrize("password", PASSWORDS.values(), ids=PASSWORDS)
+def test_the_command_line_prints_nothing_of_a_proxy_address_without_a_scheme(tmp_path, password):
+    env = {k: v for k, v in os.environ.items() if k not in url_credentials.SETTINGS}
+    env |= {"PYTHONPATH": os.getcwd(), "OPENOSINT_HOME": str(tmp_path), "OPENOSINT_PROXY_URL": f"http:{USER}:{password}@secrethost"}
+    done = subprocess.run([sys.executable, "-m", "openosint.cli", "--verbose", "proxy-test"],
+                          cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    out = done.stdout + done.stderr
+    assert done.returncode != 0 and "has no scheme" in out and "secrethost" not in out
+    _assert_clean(out)
+
+
+@pytest.mark.parametrize("url", ["http://host:1", "HTTPS://host:1", " http://host:1", f"http://{USER}:{SECRET}@host:1"])
+def test_a_proxy_address_with_a_scheme_is_still_used(monkeypatch, url):
+    monkeypatch.setenv("OPENOSINT_PROXY_URL", url)
+    assert proxy.get_proxy_url() == url
+
+
+# -- typed in the page's Settings ---------------------------------------------------------
+
+# The library's own error quotes the address, or a piece of it, for each of these.
+UNREADABLE = {"port": "http://127.0.0.1:MARKER/v1", "nfkc": f"http://{USER}:MARKER\u2100@127.0.0.1:9/v1",
+              "bracket": f"http://{USER}:[MARKERa]@127.0.0.1:9/v1", "label": f"http://{'MARKER' * 20}.example/v1"}
+TYPED = {**{kind: _address(p) + "/v1" for kind, p in PASSWORDS.items()}, **UNREADABLE}
+
+
+@pytest.fixture
+def page_client(monkeypatch, root_log, local_only):
+    """The server with the settings under which a typed address is read. Errors become replies, as in a real server."""
+    for name in ("ANTHROPIC_API_KEY", "OPENOSINT_PROVIDER", "OPENAI_MODEL", *ENV.values()):
+        monkeypatch.setenv(name, "")  # so that what /api/setup sets is undone too
+        monkeypatch.delenv(name)
+    monkeypatch.setenv("OPENOSINT_ALLOW_CLIENT_BACKEND", "1")
+    client = TestClient(ws.create_app(host="127.0.0.1"), base_url="http://localhost", raise_server_exceptions=False, client=("127.0.0.1", 1))
+    return client, root_log(lambda: cli._configure_logging(True))
+
+
+@pytest.mark.parametrize("allowed", ["", "127.0.0.1:9"])
+@pytest.mark.parametrize("kind", TYPED)
+def test_a_typed_address_is_refused_before_a_library_sees_it(monkeypatch, page_client, kind, allowed):
+    client, written = page_client
+    monkeypatch.setenv("OPENOSINT_ALLOWED_BASE_URLS", allowed)
+    looked_up, lookup = [], socket.getaddrinfo
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, *a, **k: looked_up.append(host) or lookup(host, *a, **k))
+    for path, body, name in (
+        ("/api/openai/test", {"openai_base_url": TYPED[kind]}, "OPENAI_BASE_URL"),
+        ("/api/chat", {"message": "x", "model": "openai", "openai_base_url": TYPED[kind]}, "OPENAI_BASE_URL"),
+        ("/api/chat", {"message": "x", "model": "ollama", "ollama_host": TYPED[kind]}, "OLLAMA_HOST"),
+    ):
+        reply = client.post(path, json=body)
+        assert reply.status_code == (200 if kind in REFUSED else 403), reply.text
+        _assert_clean(reply.text, name if kind in REFUSED else "")
+    _assert_clean(written.getvalue())
+    assert "Traceback" not in written.getvalue()
+    if kind in REFUSED:
+        assert looked_up == []
+        assert "An address sent by the page was refused" in written.getvalue()
+
+
+@pytest.mark.parametrize("kind", REFUSED)
+def test_the_refusal_does_not_tell_whether_typed_addresses_are_allowed(monkeypatch, page_client, kind):
+    client, _ = page_client
+    replies = []
+    for flag in ("1", ""):
+        monkeypatch.setenv("OPENOSINT_ALLOW_CLIENT_BACKEND", flag)
+        replies.append(client.post("/api/openai/test", json={"openai_base_url": TYPED[kind]}))
+    assert replies[0].status_code == replies[1].status_code == 200 and replies[0].json() == replies[1].json()
+
+
+@pytest.mark.parametrize("kind", [*REFUSED, "port", "nfkc", "bracket"])
+def test_setup_does_not_save_an_address_that_is_refused_later(page_client, kind):
+    client, written = page_client
+    reply = client.post("/api/setup", json={"OPENAI_BASE_URL": TYPED[kind], "OPENAI_MODEL": "m"})
+    assert reply.status_code == 200
+    assert reply.json()["rejected"] == ["OPENAI_BASE_URL"] and reply.json()["applied"] == ["OPENAI_MODEL"]
+    _assert_clean(reply.text, "OPENAI_BASE_URL" if kind in REFUSED else "")
+    assert "OPENAI_BASE_URL" not in os.environ
+    saved = (Path(os.environ["OPENOSINT_HOME"]) / "config.env").read_text()
+    _assert_clean(saved + written.getvalue())
+    assert "Traceback" not in written.getvalue()
+
+
+def test_setup_still_saves_an_encoded_login(page_client):
+    client, _ = page_client
+    reply = client.post("/api/setup", json={"OPENAI_BASE_URL": _address("a%2Fb")})
+    assert reply.json()["applied"] == ["OPENAI_BASE_URL"] and reply.json()["message"] == ""
+
+
+@needs_node
+def test_the_page_and_the_log_of_a_real_server(tmp_path):
+    """The page's own script against the program itself: Test, Save, the key form and a message."""
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    env = {k: v for k, v in os.environ.items() if k not in (*url_credentials.SETTINGS, "OPENOSINT_PROVIDER") and not k.endswith("_API_KEY")}
+    env |= {"PYTHONPATH": os.getcwd(), "OPENOSINT_HOME": str(tmp_path), "OPENOSINT_ALLOW_CLIENT_BACKEND": "1", "ANTHROPIC_API_KEY": "dummy", "OPENOSINT_ALLOWED_BASE_URLS": "127.0.0.1:9"}
+    start = f"import uvicorn; from openosint import web_server as ws; uvicorn.run(ws.create_app(host='127.0.0.1', port={port}), host='127.0.0.1', port={port})"
+    log = tmp_path / "server.log"
+    with log.open("w") as out:
+        server = subprocess.Popen([sys.executable, "-c", start], cwd=tmp_path, env=env, stdout=out, stderr=out)
+    try:
+        for _ in range(300):
+            try:
+                urlopen(f"http://127.0.0.1:{port}/api/policy", timeout=2).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+        driver = [str(Path(__file__).parent / "page_driver.mjs"), f"http://127.0.0.1:{port}", "http://127.0.0.1:9", "settings", "openai"]
+        done = subprocess.run(["node", *driver, *TYPED.values()], capture_output=True, text=True, timeout=90)
+    finally:
+        server.kill()
+        server.wait()
+    assert done.returncode == 0, done.stderr[-600:]
+    _assert_clean(log.read_text())
+    assert "Traceback" not in log.read_text() and "/api/openai/test" in log.read_text()
+    for kind, shown in zip(TYPED, json.loads(done.stdout), strict=True):
+        _assert_clean(json.dumps(shown))
+        if kind in REFUSED:
+            for text in (shown["test"], shown["save"], shown["form"], json.dumps(shown["chat"])):
+                _assert_clean(text, "OPENAI_BASE_URL")
+        if kind in ("port", "nfkc", "bracket"):
+            assert shown["save"].startswith("Not saved") and "Not accepted: OPENAI_BASE_URL" in shown["form"]

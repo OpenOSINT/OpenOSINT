@@ -2,6 +2,7 @@
  * Runs the script of openosint/web/index.html itself, with a minimal Alpine, against a real local server.
  * Prints the page's messages after each question, as JSON.
  * node page_driver.mjs SERVER_URL MODEL_URL MODE PROVIDER QUESTION...   MODE: "browser" (key in the page) or "server"
+ * MODE "settings": each QUESTION is a Base URL typed in Settings. Prints what Test, Save and a message then show.
  */
 import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
@@ -43,6 +44,25 @@ const answering = async () => {
   throw new Error('the server did not start');
 };
 const shown = [];
+if (mode === 'settings') {
+  const { describeSetupResult, setupHeaders } = await import('/static/setup-client.js');
+  Object.assign(window, { _setupClient: { describeSetupResult, setupHeaders } });
+  await page.fetchHealth();
+  for (const address of questions) {
+    page.settings.openaiBaseUrl = address;
+    await page.testOpenai();
+    const test = page.openaiTestResult;
+    await page.saveOpenai();
+    const save = page.openaiTestResult;
+    await page._postSetup({ OPENAI_BASE_URL: address }, '');
+    page.settings.chatModel = 'openai';  // the health check may have set the server's own
+    page.input = 'x';
+    await page.sendMessage();
+    shown.push({ test, save, form: page.setupMsg, chat: page.messages.at(-1).parts });
+  }
+  console.log(JSON.stringify(shown));
+  process.exit(0);
+}
 for (const question of questions) {
   await answering();
   await page.fetchHealth();  // as init() does: the page learns which model server is set
