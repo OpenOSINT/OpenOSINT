@@ -281,6 +281,7 @@
 <p>The Bright Data key and zones are created in the <a href="https://get.brightdata.com/openosint-signup?sid1=docs&amp;sid2=docs&amp;utm_source=openosint&amp;utm_medium=docs&amp;utm_campaign=docs">Bright Data dashboard</a> (a free tier is available). That is a referral link: OpenOSINT earns a commission if you sign up through it, at no extra cost to you. Promo code openosintbd: 30% off your first SERP API / Web Unlocker payment, until 2027-03-13.</p>
 <p>These tools need no key: <code>search_email</code>, <code>search_username</code>, <code>search_whois</code>, <code>search_ip</code>, <code>search_domain</code>, <code>generate_dorks</code>, <code>search_paste</code>, <code>search_phone</code>, <code>search_github</code>, <code>search_rdap</code>, <code>search_dns</code>, <code>search_gdelt_geo</code>. Tools that are noisy or touch the target also need <code>--allow-active</code>; see the <a href="/tools/">tools reference</a>.</p>
 <h2 id="behaviour-settings">Behaviour settings</h2>
+<p>In a user name or password inside an address, write <code>/</code> as <code>%2F</code>, <code>#</code> as <code>%23</code> and <code>?</code> as <code>%3F</code>; in a path, write <code>@</code> as <code>%40</code>. An address with one of the first three before an <code>@</code> is refused. This applies to <code>OPENAI_BASE_URL</code>, <code>OLLAMA_HOST</code> and <code>OPENOSINT_PROXY_URL</code>, in releases after 2.41.0.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -303,7 +304,7 @@
 <tr>
 <td><code>OLLAMA_HOST</code>, <code>OLLAMA_MODEL</code></td>
 <td><code>http://localhost:11434</code>, <code>llama3.2</code></td>
-<td>The Ollama server and model.</td>
+<td>The Ollama server and model. A login in the address (<code>http://user:password@host</code>) works in the web page only, not in the shell, <code>multi</code> or MCP.</td>
 </tr>
 <tr>
 <td><code>OPENOSINT_MAX_TOOL_CALLS</code></td>

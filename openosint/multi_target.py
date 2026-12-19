@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from openosint.agent import AgentResponse
-from openosint.checks_report import narrative_of
+from openosint.checks_report import is_own_line, narrative_of
 from openosint.tool_policy import ENV_MAX_CALLS, ENV_MAX_CALLS_MULTI, ToolBudget, max_tool_calls_multi
 
 logger = logging.getLogger(__name__)
@@ -77,7 +77,10 @@ async def _investigate_one(
 
 
 def _excerpt(narrative: str) -> str:
-    """The summary section, or the start of a text that has none."""
+    """The summary section, or the start of a text that has none, and the line that says why the answer ended early."""
+    body, _, last = narrative.rpartition("\n")
+    if is_own_line(last):
+        return f"{_excerpt(body.strip())}\n\n{last}".strip()
     start, end = narrative.find("## Summary"), narrative.find("## Conclusion")
     if start != -1:
         return narrative[start : end if end != -1 else len(narrative)].strip()

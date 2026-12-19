@@ -48,6 +48,7 @@ from openosint.tools.search_footprint import run_footprint_osint
 from openosint.pivot import investigate_graph_for_agent
 from openosint.checks_report import Check, finalize, section, target_of
 from openosint.model_errors import CUT_OFF, is_cut_off, reason, safe_url
+from openosint.url_credentials import refusal
 from openosint.tool_policy import (
     ToolBudget,
     current_budget,
@@ -921,8 +922,14 @@ class OllamaAgent(_BudgetedRun):
         self._checks = []
 
     async def _run(self, prompt: str, on_tool_call: Any, tool_calls: list[ToolCall]) -> AgentResponse:
+        # The library reads OLLAMA_HOST when it is imported, also when self.host is another address.
+        refused = refusal("OLLAMA_HOST", self.host) or refusal("OLLAMA_HOST", os.environ.get("OLLAMA_HOST"))
+        if refused:
+            return AgentResponse(content="", error=refused)
         try:
             import ollama  # type: ignore
+        except ValueError:  # its text can quote the password
+            return AgentResponse(content="", error="OLLAMA_HOST is not a valid address.")
         except ImportError:
             return AgentResponse(
                 content="",
@@ -1079,6 +1086,9 @@ class OpenAICompatibleAgent(_BudgetedRun):
         self._checks = []
 
     async def _run(self, prompt: str, on_tool_call: Any, tool_calls: list[ToolCall]) -> AgentResponse:
+        refused = refusal("OPENAI_BASE_URL", self.base_url)
+        if refused:
+            return AgentResponse(content="", error=refused)
         try:
             import openai  # type: ignore
         except ImportError:

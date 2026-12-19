@@ -47,6 +47,8 @@ With Docker, put `OLLAMA_HOST=http://host.docker.internal:11434` in `.env`: insi
 container. On Linux, Ollama must also listen on the Docker bridge address. `pip install "openosint[openai]"` adds
 the client for OpenAI-compatible servers; the Docker image has both.
 
+In a user name or password inside an address, write `/` as `%2F`, `#` as `%23` and `?` as `%3F`; in a path, write `@` as `%40`. An address with one of the first three before an `@` is refused.
+
 ## Passive mode
 
 Passive mode is the default. Tools that contact the target, or many sites at once, stay off until someone
@@ -191,7 +193,10 @@ Found in our own tests of December 2026 and not yet fixed:
 - The filter for the AI model's text does not recognise claims that name a source, such as "No Shodan results were
   found", when that tool had no key.
 - An empty reply with status 200 is a failed check in AbuseIPDB, the breach search, GitHub, IP2Location, Shodan and VirusTotal. This was
-  tested with made-up replies only. The other sources were not tested for it.
+  tested with made-up replies only, as were an IP2Location error sent with status 200 and missing counts from VirusTotal and Shodan. The other sources were not tested for it.
+- Web chat: if the server stops just before its message that a tool started arrives, a later tool can still appear
+  under "Not run", although it had started. We accept this limit.
+- An Ollama address with a user name and password works in the web page only. In the shell, `multi` and MCP the login is not sent, so a server that asks for it refuses the request (HTTP 401).
 - `openosint exposure` and `openosint playbook` exit with 0 also when every check failed, or the target is invalid.
 - The Shodan lookup does not end at its own time limit if the source never answers.
 - Without a network, the email search prints holehe's whole Python traceback as the reason.

@@ -97,17 +97,17 @@ _COUNTS = ("malicious", "suspicious", "harmless", "undetected")
 
 
 def _append_stats(lines: list[str], raw: dict | None) -> None:
+    received = {n: raw[n] for n in _COUNTS if isinstance(raw.get(n), int)} if isinstance(raw, dict) else {}
     # All zeros: no engine has looked at it. That is not "0 detections".
-    if not raw or "malicious" not in raw or not any(raw.get(n) for n in _COUNTS):
+    if not any(received.values()):
         lines.append(f"{NOT_CHECKED_LINE} scan results: VirusTotal did not send them, or has not finished the scan.")
         return
-    stats = {name: raw.get(name, 0) for name in _COUNTS}
-    lines.append(f"[VirusTotal] Malicious: {stats['malicious']}")
-    lines.append(f"[VirusTotal] Suspicious: {stats['suspicious']}")
-    lines.append(f"[VirusTotal] Harmless: {stats['harmless']}")
-    lines.append(f"[VirusTotal] Undetected: {stats['undetected']}")
-    if stats["malicious"] > 0:
-        lines.append(f"⚠️  FLAGGED AS MALICIOUS by {stats['malicious']} engines")
+    lines += [f"[VirusTotal] {name.capitalize()}: {count}" for name, count in received.items()]
+    if received.get("malicious", 0) > 0:
+        lines.append(f"⚠️  FLAGGED AS MALICIOUS by {received['malicious']} engines")
+    missing = [name for name in _COUNTS if name not in received]
+    if missing:
+        lines.append(f"{NOT_CHECKED_LINE} scan results ({', '.join(missing)}): VirusTotal did not send these counts.")
 
 
 # ---------------------------------------------------------------------------

@@ -15,8 +15,9 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 
+from openosint.model_errors import CUT_OFF
 from openosint.outcome import NOT_CHECKED_LINE, Outcome, classify, not_checked_parts
-from openosint.tool_policy import TOOL_POLICY, is_tool_enabled
+from openosint.tool_policy import TOOL_POLICY, ToolBudget, is_tool_enabled
 
 # What a reader expects this source to say about an address; a missing one is reported by name.
 IP2LOCATION_FIELDS = ("is_proxy", "is_vpn", "is_tor", "is_data_center", "threat")
@@ -109,6 +110,7 @@ _LOOKUP_NAMES = {
     "spf": re.compile(_SPF + _MAIL_AUTH, re.IGNORECASE),
     "dmarc": re.compile(_DMARC + _MAIL_AUTH, re.IGNORECASE),
 }
+_OWN_STARTS = (CUT_OFF, "⚠ Tool call limit reached (")  # judged as a whole line, see is_own_line
 _HEADING_RE = re.compile(r"\s{0,3}(#{1,6})\s+(.*)")
 _SENTENCE_END_RE = re.compile(r"(?<=[.!?])\s+")
 
@@ -136,6 +138,13 @@ def _failed_names(checks: Iterable[Check]) -> list[re.Pattern[str]]:
     """SPF and DMARC, when a lookup of them was tried and gave no answer."""
     dns = [c for c in checks if c.tool == "search_dns"]
     return [p for name, p in _LOOKUP_NAMES.items() if any(f"search_dns:{name}" not in _answered([c]) for c in dns)]
+
+
+def is_own_line(line: str) -> bool:
+    """A line that code adds after the model's text: the answer was cut off, or the tool call limit was reached."""
+    line = line.strip()
+    limit = re.match(r"⚠ Tool call limit reached \((\d{1,9}) calls", line)
+    return line == CUT_OFF or (bool(limit) and line == f"⚠ {ToolBudget(limit=int(limit[1])).message()}")
 
 
 class ClaimFilter:
@@ -172,7 +181,7 @@ class ClaimFilter:
         """The finished sentences of a line that is still arriving."""
         starts_special = not self._mid_line and self._buffer.lstrip()[:1] in ("", "#", "|")
         ends = [m.end() for m in _SENTENCE_END_RE.finditer(self._buffer)]
-        if not ends or self._in_forged_section or starts_special:
+        if not ends or self._in_forged_section or starts_special or self._buffer.startswith(_OWN_STARTS):
             return ""
         part, self._buffer = self._buffer[: ends[-1]], self._buffer[ends[-1] :]
         kept = self._without_claims(part)
@@ -184,6 +193,10 @@ class ClaimFilter:
         return held + kept
 
     def _line(self, line: str, end: str) -> str:
+        if not self._mid_line and is_own_line(line):
+            held = "" if self._section_lost_text else "".join(self._held)
+            self._held, self._section_lost_text, self._in_forged_section = [], False, False
+            return held + line + end
         if self._mid_line:
             kept = self._without_claims(line)
             had_text, self._mid_line, self._line_has_text = self._line_has_text, False, False

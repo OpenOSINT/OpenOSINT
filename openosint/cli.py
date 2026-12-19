@@ -69,7 +69,7 @@ from openosint.tools.search_paste import run_paste_osint  # noqa: E402
 from openosint.tools.search_shodan import run_shodan_osint  # noqa: E402
 from openosint.tools.search_username import run_username_osint  # noqa: E402
 from openosint.tools.search_virustotal import run_virustotal_osint  # noqa: E402
-from openosint.url_credentials import hide, hide_in_logs  # noqa: E402
+from openosint.url_credentials import hide, hide_in_logs, refusal, remember  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -1388,6 +1388,7 @@ async def _async_main() -> None:
     parser = _build_parser()
     args = parser.parse_args()
     _configure_logging(args.verbose)
+    remember(*(getattr(args, name, None) for name in ("proxy", "ollama_host", "openai_base_url")))
     if args.allow_active:
         os.environ[ENV_ALLOW_ACTIVE] = "1"
     disabled_tool = _COMMAND_TOOLS.get(args.command or "")
@@ -1415,6 +1416,11 @@ async def _async_main() -> None:
             args.provider = args.provider or providers.from_env() or providers.ANTHROPIC
         except providers.ProviderError as exc:
             print(f"[!] {exc}", file=sys.stderr)
+            sys.exit(2)
+        address = {"ollama": ("OLLAMA_HOST", "ollama_host"), "openai": ("OPENAI_BASE_URL", "openai_base_url")}.get(args.provider)
+        refused = refusal(address[0], getattr(args, address[1], None)) if address else ""
+        if refused:
+            print(f"[!] {refused}", file=sys.stderr)
             sys.exit(2)
         if getattr(args, "provider", "anthropic") == "ollama":
             ollama_host = getattr(args, "ollama_host", "http://localhost:11434")
@@ -1565,7 +1571,7 @@ def main() -> None:
         print("\n[!] Interrupted.", file=sys.stderr)
         sys.exit(130)
     except Exception as exc:
-        print(f"[!] Fatal: {exc}", file=sys.stderr)
+        print(f"[!] Fatal: {hide(str(exc))}", file=sys.stderr)
         sys.exit(1)
 
 

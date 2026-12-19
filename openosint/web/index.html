@@ -1873,7 +1873,7 @@ document.addEventListener('alpine:init', () => {
         });
         const d = await r.json();
         if (!d.reachable) {
-          this.openaiTestResult = 'Unreachable — check Base URL / that the endpoint is running';
+          this.openaiTestResult = d.message || 'Unreachable — check Base URL / that the endpoint is running';
         } else if (d.auth_ok) {
           this.openaiTestOk = true; this.openaiTestResult = 'Connected';
         } else {

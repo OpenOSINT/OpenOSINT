@@ -5,7 +5,9 @@ Only texts written here are shown. A provider's own message can repeat the reque
 
 from __future__ import annotations
 
-from urllib.parse import urlsplit
+import re
+
+from openosint.url_credentials import split
 
 _BY_STATUS = {
     400: "the provider refused the request",
@@ -56,7 +58,5 @@ def reason(exc: BaseException) -> str:
 
 def safe_url(url: str) -> str:
     """The address without a user name, password, parameters or query, which can hold a key."""
-    parts = urlsplit(url if "://" in url else f"//{url}")
-    host = parts.netloc.rpartition("@")[2]
-    path = parts.path.split(";")[0]
-    return f"{parts.scheme}://{host}{path}" if parts.scheme else f"{host}{path}"
+    scheme, _, address = split(url.strip())
+    return scheme + re.split(r"[;?#]", address, maxsplit=1)[0]

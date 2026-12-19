@@ -180,6 +180,24 @@ async def test_virustotal_incomplete_counts_are_not_zero_detections(monkeypatch,
     assert "[not checked] scan results" in out and "Malicious" not in out
 
 
+COUNTS = {"malicious": 2, "suspicious": 1, "harmless": 60, "undetected": 9}
+
+
+@pytest.mark.parametrize("target", ["openosint.tech", "192.0.2.1", "a" * 64, "https://openosint.tech"])
+@pytest.mark.parametrize("gap", [{}, {"x": None}], ids=["missing", "null"])
+@pytest.mark.parametrize("name", COUNTS)
+async def test_virustotal_a_count_that_was_not_sent_is_never_zero(monkeypatch, target, gap, name):
+    stats = {k: v for k, v in COUNTS.items() if k != name} | ({name: None} if gap else {})
+    body = {"data": {"id": "x", "attributes": {"status": "completed", "last_analysis_stats": stats}}}
+    _answer(monkeypatch, search_virustotal, body)
+    monkeypatch.setattr(search_virustotal.requests, "post", lambda *a, **k: Reply(body))
+    monkeypatch.setattr(search_virustotal, "_POLL_DELAY", 0)
+    out = await search_virustotal.run_virustotal_osint(target, api_key="x")
+    assert f"{name.capitalize()}:" not in out and f"[not checked] scan results ({name})" in out
+    assert all(f"[VirusTotal] {k.capitalize()}: {v}\n" in out for k, v in COUNTS.items() if k != name)
+    assert ("FLAGGED" in out) is (name != "malicious")
+
+
 def test_virustotal_analysis_still_running_is_not_a_result():
     stats = {"malicious": 0, "suspicious": 0, "harmless": 3, "undetected": 0}
     running = {"data": {"attributes": {"status": "in-progress", "stats": stats}}}
@@ -192,3 +210,35 @@ def test_virustotal_analysis_still_running_is_not_a_result():
 async def test_ip2location_says_the_reply_was_empty(monkeypatch, body):
     monkeypatch.setattr(search_ip2location, "_fetch_ip2location_data", lambda *a: body)
     assert _is_failed(await search_ip2location.run_ip2location_osint("192.0.2.1", api_key="x"))
+
+
+@pytest.mark.parametrize("body", [{"matches": []}, {"matches": [], "total": None}])
+async def test_shodan_empty_list_without_a_total_is_not_nothing_found(monkeypatch, body):
+    _shodan(monkeypatch, body)
+    out = await search_shodan.run_shodan_osint("nginx", api_key="x")
+    assert classify(out) is Outcome.NOT_CHECKED and "No Shodan results" not in out
+
+
+@pytest.mark.parametrize("total, shown", [({}, "(total not sent, showing 1)"), ({"total": None}, "(total not sent, showing 1)"), ({"total": 7}, "(7 total, showing 1)")])
+async def test_shodan_shows_a_total_only_when_it_was_sent(monkeypatch, total, shown):
+    _shodan(monkeypatch, {"matches": [{"ip_str": "192.0.2.1", "port": 80}], **total})
+    out = await search_shodan.run_shodan_osint("nginx", api_key="x")
+    assert shown in out and "192.0.2.1:80" in out and classify(out) is Outcome.FOUND
+
+
+@pytest.mark.parametrize("body, code", [
+    ({"error": {"error_code": 10001, "error_message": "Invalid API key MARKERkey."}}, "(code 10001)"),
+    ({"error_code": "10002", "error_message": "MARKERkey"}, "(code 10002)"),
+    ({"error": "MARKERkey", "ip": "192.0.2.1"}, "an error."),
+    ({"error": {"error_code": "MARKERkey"}}, "an error."),
+])
+async def test_ip2location_error_with_status_200_is_a_failed_check(monkeypatch, body, code):
+    _answer(monkeypatch, search_ip2location, body)
+    out = await search_ip2location.run_ip2location_osint("192.0.2.1", api_key="x")
+    assert classify(out) is Outcome.NOT_CHECKED and code in out and "MARKER" not in out
+
+
+async def test_ip2location_answer_is_unchanged(monkeypatch):
+    _answer(monkeypatch, search_ip2location, {"ip": "192.0.2.1", "country_name": "X", "is_proxy": False})
+    out = await search_ip2location.run_ip2location_osint("192.0.2.1", api_key="x")
+    assert classify(out) is Outcome.FOUND and "Country: X" in out and "is_proxy: false" in out

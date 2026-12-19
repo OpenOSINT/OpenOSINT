@@ -69,13 +69,16 @@ def _format_host(data: dict, ip: str) -> str:
 
 def _format_search(results: dict, query: str) -> str:
     _require_list(results, "matches")
-    total = results.get("total", 0)
+    total = results.get("total")
     matches = results.get("matches", [])
+    if not matches and total is None:
+        raise OSINTError("Shodan sent no results and no total, so nothing is known about this query.")
     if not matches and total:
         raise OSINTError(f"Shodan counts {total} results but sent none of them.")
     if not matches:
         return f"No Shodan results found for '{query}'."
-    lines = [f"Shodan search results for '{query}' ({total} total, showing {len(matches)}):\n"]
+    count = "total not sent" if total is None else f"{total} total"
+    lines = [f"Shodan search results for '{query}' ({count}, showing {len(matches)}):\n"]
     for m in matches:
         ip = m.get("ip_str", "unknown")
         port = m.get("port", "?")

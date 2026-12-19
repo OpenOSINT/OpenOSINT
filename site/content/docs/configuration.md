@@ -36,11 +36,13 @@ These tools need no key: <!-- gen:keyless -->. Tools that are noisy or touch the
 
 ## Behaviour settings
 
+In a user name or password inside an address, write `/` as `%2F`, `#` as `%23` and `?` as `%3F`; in a path, write `@` as `%40`. An address with one of the first three before an `@` is refused. This applies to `OPENAI_BASE_URL`, `OLLAMA_HOST` and `OPENOSINT_PROXY_URL`, in releases after 2.41.0.
+
 | Variable | Default | Purpose |
 |---|---|---|
 | `OPENOSINT_ALLOW_ACTIVE` | off | `1` enables active tools. Same as `--allow-active`. |
 | `OPENOSINT_PROVIDER` | unset | `anthropic`, `ollama` or `openai`: the AI provider for the REPL, `multi`, the MCP tool `investigate_multi` and the web chat. `--provider` overrides it on the command line; in the web interface nothing overrides it, also not a key typed in the browser. In releases after 2.41.0. |
-| `OLLAMA_HOST`, `OLLAMA_MODEL` | `http://localhost:11434`, `llama3.2` | The Ollama server and model. |
+| `OLLAMA_HOST`, `OLLAMA_MODEL` | `http://localhost:11434`, `llama3.2` | The Ollama server and model. A login in the address (`http://user:password@host`) works in the web page only, not in the shell, `multi` or MCP. |
 | `OPENOSINT_MAX_TOOL_CALLS` | %%MAX_CALLS%% | Maximum calls per user request. |
 | `OPENOSINT_MAX_TOOL_CALLS_MULTI` | %%MAX_CALLS_MULTI%% | One shared cap for `investigate_multi` across all targets. |
 | `ANTHROPIC_MODEL` | `%%DEFAULT_MODEL%%` | Model requested from Anthropic. `OPENOSINT_MODEL` still works but is deprecated. |

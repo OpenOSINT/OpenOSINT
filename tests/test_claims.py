@@ -16,6 +16,7 @@ PUBLIC = [ROOT / "README.md", ROOT / "llms.txt", ROOT / "docs/llms.txt", ROOT / 
 TOO_STRONG = [
     r"every finding (cites|shown)", r"never as .{0,3}nothing found", r"every sentence that names that record",
     r"can never enable (active tools|them)", r"never (sends|transmits) it anywhere", r"Threat: clean", r"Proxy: No\b",
+    r"which call produced (each|every)",
 ]
 
 
@@ -44,3 +45,11 @@ def test_the_limits_of_the_filter_are_stated_with_their_numbers(name):
 @pytest.mark.parametrize("post", ["ip-intelligence-guide", "ip-reputation-osint", "claude-code-osint", "osint-ai-agents", "ollama-osint"])
 def test_dated_posts_carry_a_correction(post):
     assert "Correction, 18 December 2026." in (ROOT / f"site/content/blog/{post}.html").read_text(encoding="utf-8")
+
+
+def test_the_visible_home_page_says_what_the_list_does():
+    for page in ("site/layouts/home.html", "docs/index.html"):
+        text = (ROOT / page).read_text(encoding="utf-8")
+        assert "which call produced" not in text and "lists which checks ran, failed or did not run" in text
+    built = [p for p in (ROOT / "docs").rglob("*.html") if re.search(r"which call produced (each|every)", p.read_text(encoding="utf-8"), re.I)]
+    assert built == []

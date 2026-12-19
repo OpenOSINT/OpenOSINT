@@ -117,7 +117,7 @@ from openosint.settings_catalog import (
     public_catalog,
 )
 from openosint.outcome import Outcome, classify
-from openosint.url_credentials import hide_in_logs
+from openosint.url_credentials import hide_in_logs, refusal
 from openosint.utils import find_binary
 logger = logging.getLogger(__name__)
 
@@ -1090,6 +1090,8 @@ def _get_ai_backend() -> tuple[str, str | None, bool | None]:
     if backend != "ollama":
         return backend, None, None
     ollama_host = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
+    if refusal("OLLAMA_HOST", ollama_host):
+        return "none", ollama_host, False
     try:
         resp = _requests.get(f"{ollama_host}/api/tags", timeout=2)
         reachable = resp.status_code == 200
@@ -1295,6 +1297,10 @@ def _model_history(history: list[dict]) -> list[dict]:
 
 def _model_failed(why: str) -> dict:
     return {"type": "error", "message": failure_line(why).replace("**", "")}
+
+
+async def _refused_address(why: str) -> AsyncIterator[dict]:
+    yield _model_failed(why)
 
 
 def _if_lost(started: Check, ran: list[Check], earlier: list[Check], has_text: bool) -> str:
@@ -2355,6 +2361,10 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             configured = _configured_backend()
         except providers.ProviderError as exc:
             return {"status": "ok", "backend": "none", "ollama_reachable": None, "message": str(exc)}
+        address = {"openai": "OPENAI_BASE_URL", "ollama": "OLLAMA_HOST"}.get(configured, "")
+        refused = refusal(address, os.environ.get(address)) if address else ""
+        if refused:
+            return {"status": "ok", "backend": "none", "ollama_reachable": None, "message": refused}
         if configured == "claude":
             has_key = bool(os.environ.get("ANTHROPIC_API_KEY", "").strip())
             return {"status": "ok", "backend": "claude" if has_key else "none", "ollama_reachable": None}
@@ -2420,6 +2430,9 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         else:
             base_url = os.environ.get("OPENAI_BASE_URL", "").strip()
             api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+            refused = refusal("OPENAI_BASE_URL", base_url)
+            if refused:
+                return {"status": "ok", "reachable": False, "auth_ok": False, "status_code": None, "message": refused}
 
         if not base_url:
             return {"status": "ok", "reachable": False, "auth_ok": False, "status_code": None}
@@ -2497,9 +2510,13 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         is_model_named = "ollama_model" in req.model_fields_set and req.ollama_model
         ollama_model = req.ollama_model if is_model_named else os.environ.get("OLLAMA_MODEL", "").strip() or "llama3.2"
 
+        refused = refusal("OPENAI_BASE_URL", openai_base_url) or refusal("OLLAMA_HOST", ollama_host)
+
         async def generate():
             sent = _model_history(messages)
-            if backend == "openai":
+            if refused:
+                gen = _refused_address(refused)
+            elif backend == "openai":
                 gen = _stream_openai(sent, openai_base_url, openai_api_key, openai_model)
             elif backend == "ollama":
                 gen = _stream_ollama(sent, ollama_host, ollama_model)

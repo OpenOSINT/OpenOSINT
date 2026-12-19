@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 
 from openosint.agent import OllamaAgent, OpenAICompatibleAgent, OpenOSINTAgent
+from openosint.url_credentials import refusal
 
 ENV = "OPENOSINT_PROVIDER"
 ANTHROPIC, OLLAMA, OPENAI = NAMES = ("anthropic", "ollama", "openai")
@@ -57,6 +58,12 @@ def resolve(explicit: str | None, configured: list[str] | None = None) -> str:
     )
 
 
+def _refuse(name: str, url: str) -> None:
+    refused = refusal(name, url)
+    if refused:
+        raise ProviderError(refused)
+
+
 def make_agent(
     provider: str,
     *,
@@ -67,16 +74,17 @@ def make_agent(
     openai_model: str | None = None,
     openai_api_key: str | None = None,
 ) -> OpenOSINTAgent | OllamaAgent | OpenAICompatibleAgent:
-    """A new agent for *provider*. Raises ProviderError for Anthropic without a key."""
+    """A new agent for *provider*. Raises ProviderError for Anthropic without a key, and for an address we refuse."""
     if provider == OLLAMA:
-        return OllamaAgent(
-            model=ollama_model or _env("OLLAMA_MODEL") or "llama3.2",
-            host=ollama_host or _env("OLLAMA_HOST") or DEFAULT_OLLAMA_HOST,
-        )
+        host = ollama_host or _env("OLLAMA_HOST") or DEFAULT_OLLAMA_HOST
+        _refuse("OLLAMA_HOST", host)
+        return OllamaAgent(model=ollama_model or _env("OLLAMA_MODEL") or "llama3.2", host=host)
     if provider == OPENAI:
+        base_url = openai_base_url or _env("OPENAI_BASE_URL") or "http://localhost:4000/v1"
+        _refuse("OPENAI_BASE_URL", base_url)
         return OpenAICompatibleAgent(
             model=openai_model or _env("OPENAI_MODEL") or "gpt-4o-mini",
-            base_url=openai_base_url or _env("OPENAI_BASE_URL") or "http://localhost:4000/v1",
+            base_url=base_url,
             api_key=openai_api_key,
         )
     if not (api_key or _env("ANTHROPIC_API_KEY")):

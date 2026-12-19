@@ -71,6 +71,11 @@ def _fetch_ip2location_data(ip: str, api_key: str, timeout: int) -> dict:
 def _require_answer(data: object) -> None:
     if not isinstance(data, dict) or not data:
         raise ToolExecutionError("IP2Location returned an empty or unexpected reply, so nothing is known about this address.")
+    error = data.get("error")
+    if error or data.get("error_code") or data.get("error_message"):
+        # Its own text is not shown: it could repeat the key.
+        code = str((error if isinstance(error, dict) else data).get("error_code", ""))
+        raise ToolExecutionError(f"IP2Location answered with an error{f' (code {code})' if code.isdigit() else ''}.")
 
 
 def _security_lines(data: dict) -> list[str]:
