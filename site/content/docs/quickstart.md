@@ -31,14 +31,14 @@ Output is trimmed here; the addresses will differ. The last line shows passive m
 
 Add `--json` before the command for structured output: `openosint --json email target@example.com`.
 
-## 2. Grade a domain's external exposure
+## 2. Check a domain's external exposure
 
 ```bash
 openosint exposure example.com --checks email,registration
 ```
 
 ```text
-Not graded: only some checks were selected (not run: tls, http_headers).
+Not graded: a grade needs every check (not run: tls, http_headers).
 
 Checks:
   email         OK       [passive]
@@ -49,7 +49,7 @@ Findings:
       fix: Add rua=mailto:... so you receive reports on who sends mail as your domain.
 ```
 
-These two checks never contact the target. See [Exposure report](/docs/exposure/).
+These two checks do not contact the domain. `openosint --allow-active exposure example.com` adds the ones that do, and the grade. See [Exposure report](/docs/exposure/).
 
 ## 3. Start the interactive REPL
 
@@ -79,7 +79,7 @@ The banner shows the version, the provider and the current limits: passive mode 
 | `clear` | Clears conversation memory |
 | `help`, `exit` | Shows help, quits |
 
-Every result in the session comes from a real tool call and is shown with that call. Treat the AI's summary as a lead to verify.
+The session shows each tool call as it runs. Each answer starts with a list, written by code, of the checks that found something, found nothing, failed or did not run. The text after it is written by the AI model, carries no citations and can be wrong: treat it as a lead to verify.
 
 ## 4. Run a fixed recipe without AI
 

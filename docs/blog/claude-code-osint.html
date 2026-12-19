@@ -86,7 +86,8 @@
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/blog/">&larr; Blog</a></nav>
     <h1>Using Claude Code for OSINT: Investigations from Your Terminal</h1>
     <p class="meta"><time datetime="2026-05-24">2026-05-24</time> &middot; 4 min read</p>
-    <h2>What Claude code adds to the OSINT picture</h2>
+    <p class="note"><b>Correction, 18 December 2026.</b> This post says &ldquo;No simulation, no fabrication&rdquo;. That is too strong. Tools run as real code, but the text an AI model writes about their results is not guaranteed: it can misread them or state something no tool returned. Releases after 2.41.0 put a list of the checks that ran, written by code, before that text.</p>
+<h2>What Claude code adds to the OSINT picture</h2>
 <div class="indent">
 <p>Claude Code is a terminal AI assistant with access to your filesystem, shell, and MCP tools. When OpenOSINT is configured as its MCP server, it can run any of the 14 OSINT tools on demand &mdash; but it can also do things the OpenOSINT REPL alone cannot: write Python scripts for custom workflows, read and parse output files from previous investigations, cross-reference findings against local data, and generate formatted reports written directly to disk. The combination of terminal AI and OSINT toolset is qualitatively more powerful than either in isolation.</p>
 <p>The critical distinction from using the OpenOSINT REPL directly: Claude Code operates in your workspace. It can read a file of targets, run investigations against each, and write structured results to JSON &mdash; all in one session without you handling the file I/O manually. It also generates Python scripts on request, letting you build reusable automation around OpenOSINT's tool functions.</p>
@@ -250,6 +251,14 @@ document.querySelectorAll("pre").forEach(function (pre) {
   pre.appendChild(b);
 });
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}'></script>
+<script>
+// Analytics on the public site only: a clone, a Docker install or a saved copy of this page loads nothing.
+if (location.hostname === "openosint.tech") {
+  var cf = document.createElement("script");
+  cf.type = "module"; cf.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  cf.setAttribute("data-cf-beacon", '{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}');
+  document.body.appendChild(cf);
+}
+</script>
 </body>
 </html>

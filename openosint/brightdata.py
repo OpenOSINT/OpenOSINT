@@ -28,6 +28,8 @@ import re
 import shlex
 from urllib.parse import urlencode
 
+from openosint import investigation_only
+
 _SIGNUP = "https://get.brightdata.com/openosint-signup"
 
 # One base URL per placement: (surface, tool). (surface, None) is that surface's link for any tool
@@ -111,6 +113,8 @@ def current_surface() -> str:
 
 
 def links_enabled() -> bool:
+    if investigation_only.is_on():
+        return False
     return os.environ.get(OPT_OUT_ENV, "").strip().lower() not in _TRUTHY
 
 

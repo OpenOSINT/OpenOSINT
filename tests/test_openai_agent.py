@@ -13,6 +13,8 @@ import json
 import sys
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from openosint.checks_report import narrative_of
+
 # ---------------------------------------------------------------------------
 # Helpers — build mock openai SDK objects
 # ---------------------------------------------------------------------------
@@ -109,7 +111,7 @@ class TestOpenAICompatibleAgentHappyPath:
             agent = OpenAICompatibleAgent(model="test-model", base_url="http://localhost/v1")
             result = await agent.run("investigate example.com")
 
-        assert result.content == "Here is my report."
+        assert narrative_of(result.content) == "Here is my report."
         assert result.error == ""
         assert result.tool_calls == []
 
@@ -209,7 +211,7 @@ class TestOpenAICompatibleAgentToolUseLoop:
                 agent = OpenAICompatibleAgent()
                 result = await agent.run("dorks for example.com")
 
-        assert result.content == "Investigation complete."
+        assert narrative_of(result.content).startswith("Investigation complete.")
         assert len(result.tool_calls) == 1
         assert result.tool_calls[0].name == "generate_dorks"
         assert result.tool_calls[0].result == "dork results here"
@@ -323,7 +325,7 @@ class TestOpenAICompatibleAgentToolUseLoop:
                 result = await agent.run("investigate 8.8.8.8")
 
         assert mock_client.chat.completions.create.call_count == 2
-        assert result.content == "IP belongs to Google."
+        assert narrative_of(result.content).startswith("IP belongs to Google.")
         assert result.error == ""
 
     async def test_tool_arguments_json_string_decoded_to_dict(self):

@@ -33,6 +33,8 @@ import sys  # noqa: E402
 
 from openosint import board_invite  # noqa: E402
 from openosint.board_invite import is_finding  # noqa: E402
+from openosint.model_errors import safe_url  # noqa: E402
+from openosint.outcome import Outcome, classify  # noqa: E402
 from openosint.json_output import format_tool_result  # noqa: E402
 from openosint.proxy import (  # noqa: E402
     ProxyConfigError,
@@ -41,6 +43,7 @@ from openosint.proxy import (  # noqa: E402
     set_cli_proxy_url,
 )
 from openosint.tool_policy import (  # noqa: E402
+    env_allows_active,
     ENV_ALLOW_ACTIVE,
     disabled_result,
     humanize,
@@ -66,6 +69,7 @@ from openosint.tools.search_paste import run_paste_osint  # noqa: E402
 from openosint.tools.search_shodan import run_shodan_osint  # noqa: E402
 from openosint.tools.search_username import run_username_osint  # noqa: E402
 from openosint.tools.search_virustotal import run_virustotal_osint  # noqa: E402
+from openosint.url_credentials import hide, hide_in_logs, refusal, remember  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +104,7 @@ def _check_ollama_server(host: str) -> bool:
 def _configure_logging(verbose: bool) -> None:
     level = logging.DEBUG if verbose else logging.WARNING
     logging.basicConfig(level=level, format="[%(levelname)s] %(name)s: %(message)s")
+    hide_in_logs()
 
 
 # ---------------------------------------------------------------------------
@@ -178,23 +183,24 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--provider",
         type=str,
-        default="anthropic",
+        default=None,
         choices=["anthropic", "ollama", "openai"],
-        help="AI provider for the interactive REPL (default: anthropic).",
+        help="AI provider for the interactive REPL and for multi. Default: $OPENOSINT_PROVIDER; without it, the REPL "
+        "uses anthropic and multi uses the only provider that is configured.",
     )
     parser.add_argument(
         "--ollama-model",
         type=str,
-        default="llama3.2",
+        default=os.environ.get("OLLAMA_MODEL", "llama3.2"),
         metavar="MODEL",
         help="Ollama model name (default: llama3.2).  Used when --provider ollama.",
     )
     parser.add_argument(
         "--ollama-host",
         type=str,
-        default="http://localhost:11434",
+        default=os.environ.get("OLLAMA_HOST", "http://localhost:11434"),
         metavar="URL",
-        help="Ollama server URL (default: http://localhost:11434).",
+        help="Ollama server URL (default: $OLLAMA_HOST or http://localhost:11434).",
     )
     parser.add_argument(
         "--openai-base-url",
@@ -401,10 +407,17 @@ def _build_parser() -> argparse.ArgumentParser:
     # exposure
     exposure_cmd = subparsers.add_parser(
         "exposure",
-        help="External exposure report graded A-F (no AI). Email and RDAP checks are DNS/registry only; "
-        "the TLS and HTTP-header checks contact the target directly (port 443).",
+        help="External exposure report (no AI). Runs the email and registration checks; the TLS, HTTP-header and DKIM "
+        "checks contact the domain, so they and the A-F grade need --allow-active or a yes at the prompt.",
     )
     exposure_cmd.add_argument("domain", type=str, metavar="DOMAIN", help="Target domain (e.g. example.com).")
+    exposure_cmd.add_argument(
+        "--allow-active",
+        action="store_true",
+        dest="allow_active",
+        default=argparse.SUPPRESS,  # keeps the global --allow-active given before the command
+        help="Contact the domain without asking: TLS, HTTP headers, DKIM selectors and its own name servers.",
+    )
     # default=SUPPRESS: a subparser default would overwrite the global --json given before the command
     exposure_cmd.add_argument(
         "--json", action="store_true", dest="json_output", default=argparse.SUPPRESS, help="Output structured JSON."
@@ -441,7 +454,7 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="NAMES",
         default=None,
         help="Comma-separated checks to run: email, registration, tls, http_headers (default: all). "
-        "email,registration never contact the target. A selection is not graded.",
+        "email,registration do not contact the domain. A selection is not graded.",
     )
     exposure_cmd.add_argument(
         "--lang", choices=("en", "it"), default="en", help="Report language (default: en). Used with --report."
@@ -739,6 +752,7 @@ _COMMAND_TOOLS = {
 
 # One entry per human-readable result printed by this command (one command per process).
 _result_findings: list[bool] = []
+_outcomes: list[Outcome] = []  # of each lookup this process ran; decides the exit code
 
 
 def _print_board_invite(provider: str | None, base_url: str | None = None) -> None:
@@ -749,8 +763,13 @@ def _print_board_invite(provider: str | None, base_url: str | None = None) -> No
         print(f"\n[*] {board_invite.one_line('cli')}")
 
 
-def _print_result(result: str) -> None:
+def _note_result(result: str) -> None:
     _result_findings.append(is_finding(result))
+    _outcomes.append(classify(result))
+
+
+def _print_result(result: str) -> None:
+    _note_result(result)
     result = humanize(result)
     print(_DIVIDER)
     print(" SCAN RESULTS ".center(60, "="))
@@ -760,7 +779,7 @@ def _print_result(result: str) -> None:
 
 
 def _print_result_labeled(label: str, result: str) -> None:
-    _result_findings.append(is_finding(result))
+    _note_result(result)
     result = humanize(result)
     print(_DIVIDER)
     print(f" {label} ".center(60, "="))
@@ -770,6 +789,9 @@ def _print_result_labeled(label: str, result: str) -> None:
 
 
 def _emit_json(data: dict | list) -> None:
+    for item in data if isinstance(data, list) else [data]:
+        if "outcome" in item:
+            _outcomes.append(Outcome(item["outcome"]))
     print(json.dumps(data, indent=2))
 
 
@@ -985,6 +1007,23 @@ def _ip_literal(value: str) -> str:
         raise argparse.ArgumentTypeError(f"'{value}' is not an IP address (e.g. 1.1.1.1)") from None
 
 
+def _is_interactive() -> bool:
+    return sys.stdin.isatty() and sys.stdout.isatty()
+
+
+def _may_contact(domain: str) -> bool:
+    """--allow-active, or a yes at the prompt. Without a terminal nobody is asked and the answer is no."""
+    if env_allows_active():
+        return True
+    if not _is_interactive():
+        return False
+    print(f"This will contact {domain} directly. Continue? [y/N] ", end="", file=sys.stderr, flush=True)
+    try:
+        return input().strip().lower() in ("y", "yes")
+    except EOFError:
+        return False
+
+
 async def _handle_exposure(
     domain: str,
     json_output: bool = False,
@@ -996,12 +1035,28 @@ async def _handle_exposure(
     checks: tuple[str, ...] | None = None,
 ) -> None:
     from openosint.exposure import run_exposure
+    from openosint.exposure.api import CHECK_NAMES, PASSIVE_CHECKS, normalize_domain
     from openosint.exposure.render import render
 
     print(f"[*] Exposure report: {domain}", file=sys.stderr)
     try:
-        extra = {"public_only": True} if public_only else {}  # the call is identical to before unless a flag is given
-        if checks:
+        domain = normalize_domain(domain)
+        selected = checks or CHECK_NAMES
+        contact = [name for name in selected if name not in PASSIVE_CHECKS]
+        may_contact = _may_contact(domain) if contact else env_allows_active()
+        if contact and not may_contact:
+            print(
+                f"[*] Skipped, because they contact {domain}: {', '.join(contact)}, DKIM. "
+                f"To include them and get a grade: openosint exposure {domain} --allow-active",
+                file=sys.stderr,
+            )
+            selected = tuple(name for name in selected if name in PASSIVE_CHECKS)
+            if not selected:
+                sys.exit(2)
+        extra = {"public_only": True} if public_only else {}
+        if not may_contact:
+            extra |= {"checks": selected, "passive": True}
+        elif checks:
             extra["checks"] = checks
         report = await run_exposure(domain, lookalikes, resolver, **extra)
     except ValueError as exc:
@@ -1101,12 +1156,18 @@ async def _handle_playbook(
 
 async def _handle_multi(
     targets_arg: str,
-    api_key: str | None = None,
+    provider: str | None = None,
+    agent_options: dict | None = None,
     is_pdf_disabled: bool = False,
 ) -> None:
-    from openosint.multi_target import MAX_TARGETS, parse_targets, run_multi_target
+    from openosint import providers
+    from openosint.multi_target import MAX_TARGETS, AllTargetsFailed, parse_targets, run_multi_target
 
-    targets = parse_targets(targets_arg)
+    try:
+        targets = parse_targets(targets_arg)
+    except ValueError as exc:
+        print(f"[!] {exc}", file=sys.stderr)
+        sys.exit(2)
     if not targets:
         print("[!] No targets found.", file=sys.stderr)
         sys.exit(1)
@@ -1117,8 +1178,21 @@ async def _handle_multi(
         )
         sys.exit(1)
 
-    print(f"[*] Multi-target investigation: {len(targets)} target(s)", file=sys.stderr)
-    summary = await run_multi_target(targets, api_key=api_key, is_pdf_disabled=is_pdf_disabled)
+    try:
+        name = providers.resolve(provider)
+        providers.make_agent(name, **(agent_options or {}))  # a missing key stops here, before any output
+        print(f"[*] Multi-target investigation: {len(targets)} target(s), AI provider: {name}", file=sys.stderr)
+        summary = await run_multi_target(
+            targets,
+            is_pdf_disabled=is_pdf_disabled,
+            make_agent=lambda: providers.make_agent(name, **(agent_options or {})),
+        )
+    except providers.ProviderError as exc:
+        print(f"[!] {exc}", file=sys.stderr)
+        sys.exit(2)
+    except AllTargetsFailed as exc:
+        print(exc)
+        sys.exit(1)
     _print_result(summary)
 
 
@@ -1154,7 +1228,7 @@ def _handle_proxy_test() -> None:
         exit_ip = response.json().get("ip", "unknown")
         print(f"[+] Exit IP: {exit_ip}")
     except requests.RequestException as exc:
-        print(f"[!] Proxy test failed: {exc}", file=sys.stderr)
+        print(f"[!] Proxy test failed: {hide(str(exc))}", file=sys.stderr)
         sys.exit(1)
 
 
@@ -1310,9 +1384,11 @@ def _handle_history(args: argparse.Namespace) -> None:
 
 
 async def _async_main() -> None:
+    _outcomes.clear()
     parser = _build_parser()
     args = parser.parse_args()
     _configure_logging(args.verbose)
+    remember(*(getattr(args, name, None) for name in ("proxy", "ollama_host", "openai_base_url")))
     if args.allow_active:
         os.environ[ENV_ALLOW_ACTIVE] = "1"
     disabled_tool = _COMMAND_TOOLS.get(args.command or "")
@@ -1334,11 +1410,23 @@ async def _async_main() -> None:
     # Await directly — run_repl() is a sync wrapper that calls asyncio.run()
     # internally, which raises RuntimeError when called from a running event loop.
     if args.command in (None, "shell"):
+        from openosint import providers
+
+        try:
+            args.provider = args.provider or providers.from_env() or providers.ANTHROPIC
+        except providers.ProviderError as exc:
+            print(f"[!] {exc}", file=sys.stderr)
+            sys.exit(2)
+        address = {"ollama": ("OLLAMA_HOST", "ollama_host"), "openai": ("OPENAI_BASE_URL", "openai_base_url")}.get(args.provider)
+        refused = refusal(address[0], getattr(args, address[1], None)) if address else ""
+        if refused:
+            print(f"[!] {refused}", file=sys.stderr)
+            sys.exit(2)
         if getattr(args, "provider", "anthropic") == "ollama":
             ollama_host = getattr(args, "ollama_host", "http://localhost:11434")
             if not _check_ollama_server(ollama_host):
                 print(
-                    f"[ERROR] Ollama server is not running at {ollama_host}.",
+                    f"[ERROR] Ollama server is not running at {safe_url(ollama_host)}.",
                     file=sys.stderr,
                 )
                 print(
@@ -1436,7 +1524,17 @@ async def _async_main() -> None:
         await _handle_playbook(args.recipe, args.target, is_pdf_disabled)
     elif args.command == "multi":
         await _handle_multi(
-            args.targets, api_key=getattr(args, "api_key", None), is_pdf_disabled=is_pdf_disabled
+            args.targets,
+            provider=args.provider,
+            agent_options={
+                "api_key": args.api_key,
+                "ollama_model": args.ollama_model,
+                "ollama_host": args.ollama_host,
+                "openai_base_url": args.openai_base_url,
+                "openai_model": args.openai_model,
+                "openai_api_key": args.openai_api_key,
+            },
+            is_pdf_disabled=is_pdf_disabled,
         )
     elif args.command == "web":
         await _handle_web(
@@ -1461,6 +1559,8 @@ async def _async_main() -> None:
 
     if not json_output:
         _print_board_invite(getattr(args, "provider", None), getattr(args, "openai_base_url", None))
+    if _outcomes and all(outcome is Outcome.NOT_CHECKED for outcome in _outcomes):
+        sys.exit(1)  # no check completed: a script must be able to tell this from "nothing found"
 
 
 def main() -> None:
@@ -1471,7 +1571,7 @@ def main() -> None:
         print("\n[!] Interrupted.", file=sys.stderr)
         sys.exit(130)
     except Exception as exc:
-        print(f"[!] Fatal: {exc}", file=sys.stderr)
+        print(f"[!] Fatal: {hide(str(exc))}", file=sys.stderr)
         sys.exit(1)
 
 

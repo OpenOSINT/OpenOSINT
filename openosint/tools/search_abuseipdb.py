@@ -17,6 +17,7 @@ import re
 import aiohttp
 
 from openosint.settings_catalog import missing_keys_message
+from openosint.utils import network_reason
 from openosint.proxy import get_aiohttp_connector, get_aiohttp_proxy
 
 logger = logging.getLogger(__name__)
@@ -68,16 +69,19 @@ async def _fetch_abuseipdb_data(ip: str, api_key: str, timeout: int) -> dict:
             return await resp.json()
 
 
-def _format_results(data: dict) -> str:
-    score = data.get("abuseConfidenceScore", 0)
+def _format_results(payload: object) -> str:
+    data = payload.get("data") if isinstance(payload, dict) else None
+    score = data.get("abuseConfidenceScore") if isinstance(data, dict) else None
+    if score is None:
+        raise ValueError("AbuseIPDB returned an empty or unexpected reply, so nothing is known about this address.")
     lines = [
         f"[AbuseIPDB] IP: {data.get('ipAddress', '')}",
         f"[AbuseIPDB] Abuse Confidence Score: {score}%",
-        f"[AbuseIPDB] Total Reports: {data.get('totalReports', 0)}",
+        f"[AbuseIPDB] Total Reports: {data.get('totalReports', 'N/A')}",
         f"[AbuseIPDB] Country: {data.get('countryCode', 'N/A')}",
         f"[AbuseIPDB] ISP: {data.get('isp', 'N/A')}",
         f"[AbuseIPDB] Domain: {data.get('domain', 'N/A')}",
-        f"[AbuseIPDB] Last Reported: {data.get('lastReportedAt') or 'Never'}",
+        f"[AbuseIPDB] Last Reported: {data.get('lastReportedAt', 'N/A') or 'Never'}",
     ]
     if score > ABUSE_SCORE_THRESHOLD:
         lines.append("⚠️  HIGH ABUSE CONFIDENCE — flagged by AbuseIPDB")
@@ -94,11 +98,11 @@ async def run_abuseipdb_osint(ip: str, timeout_seconds: int = _DEFAULT_TIMEOUT, 
         return "Invalid IP address format."
     try:
         payload = await _fetch_abuseipdb_data(ip, resolved_key, timeout_seconds)
-        return _format_results(payload.get("data", {}))
+        return _format_results(payload)
     except asyncio.TimeoutError:
         return f"Scan error: AbuseIPDB request timed out after {timeout_seconds}s."
     except aiohttp.ClientError as exc:
-        return f"Scan error: Network error querying AbuseIPDB: {exc}"
+        return f"Scan error: Network error querying AbuseIPDB: {network_reason(exc)}"
     except ValueError as exc:
         return f"Scan error: {exc}"
     except Exception as exc:

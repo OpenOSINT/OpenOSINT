@@ -91,6 +91,11 @@ def _write(root: Path, rel: str, text: str) -> None:
 
 
 BEACON = (
+    '<script>if (location.hostname === "openosint.tech") { var cf = document.createElement("script"); '
+    'cf.src = "https://static.cloudflareinsights.com/beacon.min.js"; '
+    'cf.setAttribute("data-cf-beacon", \'{"token": "t"}\'); }</script>'
+)
+UNGUARDED_BEACON = (
     '<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" '
     'data-cf-beacon=\'{"token": "t"}\'></script>'
 )
@@ -150,7 +155,7 @@ def test_checker_accepts_a_clean_page(tmp_path, monkeypatch):
     assert problems + check_site.check_sitemap(pages) == []
 
 
-def test_checker_rejects_third_party_resources_but_allows_the_beacon(tmp_path, monkeypatch):
+def test_checker_rejects_third_party_resources_but_allows_the_guarded_beacon(tmp_path, monkeypatch):
     monkeypatch.setattr(check_site, "DOCS", tmp_path)
     _write(tmp_path, "style.css", '@font-face { src: url("https://fonts.gstatic.com/x.woff2"); } a { background: url("/img.png"); }')
     _write(tmp_path, "img.png", "x")
@@ -168,6 +173,15 @@ def test_checker_rejects_third_party_resources_but_allows_the_beacon(tmp_path, m
     assert "static.cloudflareinsights.com" not in text
     assert "app.openosint.tech" not in text
     assert "github.com" not in text
+
+
+def test_checker_rejects_a_beacon_without_the_hostname_guard(tmp_path, monkeypatch):
+    monkeypatch.setattr(check_site, "DOCS", tmp_path)
+    _write(tmp_path, "index.html", GOOD_HEAD + "</head><body><h1>A</h1>" + UNGUARDED_BEACON + "</body></html>")
+    pages = check_site.load_pages()
+    text = "\n".join(check_site.check_pages(pages) + check_site.check_links(pages))
+    assert "third-party resource https://static.cloudflareinsights.com/beacon.min.js" in text
+    assert "0 Cloudflare Analytics beacons" in text
 
 
 def test_no_unexpanded_tokens_in_output():

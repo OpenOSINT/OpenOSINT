@@ -30,6 +30,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      # For the tests that run the web page's code; below Node 20.11 they skip.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - run: pip install -e ".[dev]"
       # I001 (import order) is excluded: a baseline of ordering debt remains, and
       # reordering mcp_server.py / web_server.py imports is unsafe around load_env().
@@ -132,6 +136,21 @@ jobs:
       - uses: astral-sh/setup-uv@v5
       # The Heroku demo deploys with `uv sync --locked`: a stale lock breaks it.
       - run: uv lock --check
+
+  install-guide:
+    name: Every command of the install guide
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v5
+      - run: uv build && pip install pipx
+      - run: python scripts/ci/run_install_guide.py dist/*.whl
+      - if: always()
+        run: docker compose down -v
 
   docker:
     name: docker compose up (fresh checkout, no .env)

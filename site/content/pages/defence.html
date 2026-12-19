@@ -95,7 +95,8 @@ $ docker compose up --build</code></pre>
     <div>
       <p class="label">Data</p>
       <h2 class="h-light" id="leaves">What leaves your network</h2>
-      <p data-brief="leaves" style="margin:0;font-size:18px;line-height:1.6;color:var(--body)">Self-hosted with a local model, OpenOSINT sends nothing to us: the code has no telemetry, analytics, update checks or error reporting. Traffic leaves your network only to the public sources your investigators choose to query; to the target itself, for active checks you opt in to; to an AI provider, only if you configure a remote one; and to EOX for satellite map tiles when someone opens the Globe view. This is based on a review of our own code. Review the optional third-party binaries (sherlock, holehe, sublist3r, phoneinfoga) under your own policy.</p>
+      <p data-brief="leaves" style="margin:0;font-size:18px;line-height:1.6;color:var(--body)">Self-hosted with a local model, OpenOSINT sends nothing to us: our own code has no telemetry, analytics, update checks or error reporting. Traffic goes to the public sources your investigators choose to query; to the target itself, only for the parts you allow; to an AI provider, only if you configure a remote one; and to EOX for satellite map tiles when someone opens the Globe view. With active tools on, two optional third-party tools also check for updates: holehe asks PyPI and upgrades itself, and sherlock asks GitHub. Checked on 17 December 2026, on the code after version 2.41.0, by reading it and recording its traffic on Linux. Not verified: phoneinfoga, and sources whose API key we do not hold. Review sherlock, holehe, sublist3r and phoneinfoga under your own policy.</p>
+      <p style="margin:20px 0 0;font-size:18px;line-height:1.6;color:var(--body)">In releases after 2.41.0, <code>OPENOSINT_INVESTIGATION_ONLY=1</code> switches off those update checks and the map tiles. The hosts we know of, and what we have not verified, are in <a href="https://github.com/OpenOSINT/OpenOSINT/blob/main/docs/self-hosting-for-public-bodies.md">Self-hosting for public bodies</a>.</p>
     </div>
     <div class="card">
       <h3>Passive is not anonymous</h3>
@@ -106,7 +107,8 @@ $ docker compose up --build</code></pre>
 
 <section class="wrap band" aria-labelledby="accountability">
   <p class="label">Accountability</p>
-  <h2 class="h-light" id="accountability" style="max-width:760px;margin-bottom:56px">Built so the work can be checked later.</h2>
+  <h2 class="h-light" id="accountability" style="max-width:760px;margin-bottom:24px">Built so the work can be checked later.</h2>
+  <p style="max-width:760px;margin:0 0 56px;font-size:18px;line-height:1.6;color:var(--body)">This is how the hosted Investigator Board works. Reports from the self-hosted tool start with a list, written by code, of the checks that ran, failed or did not run. The text after it is written by an AI model, is labelled as such, and can contain false statements: the list is the authoritative part. These reports do not keep a source URL and a time for each fact.</p>
   <div class="four">
     <div><h3>Sourced facts</h3><p>Each fact keeps its source URL and the time it was observed.</p></div>
     <div><h3>A person decides</h3><p>The investigator confirms or discards each item before it reaches a report.</p></div>
@@ -135,6 +137,7 @@ $ docker compose up --build</code></pre>
         <li><b>2</b><span data-brief="access">Use the subject &ldquo;Defence access&rdquo;, or &ldquo;Instructor access&rdquo; for a course, and tell us which course you teach</span></li>
         <li><b>3</b><span data-brief="access">We check by hand that the address belongs to a defence body, or to the institution where you teach, and reply within 5 working days.</span></li>
       </ol>
+      <p data-brief="access">Each request is assessed individually and may be declined.</p>
       <p data-brief="access">Hosted access, for defence bodies and instructors alike, is limited to EU and NATO member states.</p>
       <a class="btn btn-secondary" href="mailto:commercial@openosint.tech?subject=Defence%20access">Request access by email <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 7h11M7 2l5 5-5 5"/></svg></a>
     </div>

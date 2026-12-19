@@ -35,7 +35,14 @@ def _is_ip_address(query: str) -> bool:
     return bool(_IP_RE.match(query.strip()))
 
 
+def _require_list(reply: object, field: str) -> None:
+    """Shodan sends this list in each answer, also when it is empty. Without it the reply is not an answer."""
+    if not isinstance(reply, dict) or not isinstance(reply.get(field), list):
+        raise OSINTError("Shodan returned an empty or unexpected reply, so nothing is known about this query.")
+
+
 def _format_host(data: dict, ip: str) -> str:
+    _require_list(data, "data")
     lines = [f"Shodan host intelligence for '{ip}':\n"]
     if data.get("ip_str"):
         lines.append(f"[+] IP: {data['ip_str']}")
@@ -61,11 +68,17 @@ def _format_host(data: dict, ip: str) -> str:
 
 
 def _format_search(results: dict, query: str) -> str:
-    total = results.get("total", 0)
+    _require_list(results, "matches")
+    total = results.get("total")
     matches = results.get("matches", [])
+    if not matches and total is None:
+        raise OSINTError("Shodan sent no results and no total, so nothing is known about this query.")
+    if not matches and total:
+        raise OSINTError(f"Shodan counts {total} results but sent none of them.")
     if not matches:
         return f"No Shodan results found for '{query}'."
-    lines = [f"Shodan search results for '{query}' ({total} total, showing {len(matches)}):\n"]
+    count = "total not sent" if total is None else f"{total} total"
+    lines = [f"Shodan search results for '{query}' ({count}, showing {len(matches)}):\n"]
     for m in matches:
         ip = m.get("ip_str", "unknown")
         port = m.get("port", "?")
@@ -128,7 +141,7 @@ async def run_shodan_osint(query: str, timeout_seconds: int = _DEFAULT_TIMEOUT, 
         logger.warning("Shodan API error: %s", exc)
         return f"Scan error: Shodan API error: {exc}"
     except OSINTError as exc:
-        logger.warning("Shodan scan failed: %s", exc)
+        logger.info("Shodan scan failed: %s", exc)
         return f"Scan error: {exc}"
     except Exception as exc:
         logger.exception("Unexpected error during Shodan lookup.")

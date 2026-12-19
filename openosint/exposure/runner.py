@@ -144,16 +144,20 @@ async def run_exposure(
     resolver: str | None = None,
     public_only: bool = False,
     checks: Iterable[str] | None = None,
+    passive: bool = False,
 ) -> ExposureReport:
     """public_only: the TLS and header checks refuse targets that resolve to non-public addresses (hosted use).
 
     checks: names to run (CHECK_NAMES), or None for all four. PASSIVE_CHECKS (email, registration) never connect to
     the target. A selection is not graded: score and grade are None and `not_run` lists what was left out, because a
     letter computed from some of the checks would read like a full result. Unknown or empty selections raise ValueError.
+
+    passive: the email check asks only the recursive resolver (never the domain's own name servers) and does not probe
+    DKIM selectors. The command line uses it unless the person allowed contact; the default here is the full check.
     """
     selected = select_checks(checks)
     domain = normalize_domain(domain)
-    dns_config = DnsConfig.of(resolver)  # ValueError for a non-IP; applies to the recursive path only
+    dns_config = DnsConfig.of(resolver, passive)  # ValueError for a non-IP; applies to the recursive path only
     registrable = registrable_domain(domain)
     started = time.monotonic()
     loop = asyncio.get_running_loop()

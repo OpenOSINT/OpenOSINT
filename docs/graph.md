@@ -37,10 +37,12 @@ Before it, everything was transient.
   size), not O(erased rows) — so run it off the hot path.
 - A same_as suggestion is an unverified machine hypothesis until a human
   accepts it. Nothing in this module ever auto-merges two entities.
-- The store is local-only. This project never transmits it anywhere.
-- The local web UI makes no external requests: every script, stylesheet, and
-  font it loads is served from the repo itself (vendored or self-hosted), so
-  opening it reveals nothing — not even an IP address — to any third party.
+- The store is local, and this project does not upload it. The MCP tools `graph_export`,
+  `graph_neighbors` and `graph_review_candidates` return its content to the MCP client
+  that calls them, and so to the AI model behind it.
+- Opening the local web UI loads no script, stylesheet or font from a third
+  party: they are served from the repo itself. The Globe view's satellite
+  background is an exception: the local server fetches it from `tiles.maps.eox.at`.
 
 ## Why FtM, not a bespoke schema
 

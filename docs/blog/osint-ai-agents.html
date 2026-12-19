@@ -86,7 +86,8 @@
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/blog/">&larr; Blog</a></nav>
     <h1>How AI Agents Are Changing OSINT</h1>
     <p class="meta"><time datetime="2026-05-24">2026-05-24</time> &middot; 7 min read</p>
-    <div class="indent">
+    <p class="note"><b>Correction, 18 December 2026.</b> This post says &ldquo;Real output. No simulation.&rdquo; That holds for the tools, not for the final text. Tools run as real code, but the text an AI model writes about their results is not guaranteed: it can misread them or state something no tool returned. Releases after 2.41.0 put a list of the checks that ran, written by code, before that text.</p>
+<div class="indent">
 <p>OSINT investigations have always been bottlenecked not by data availability but by analyst bandwidth. The data is out there — enumerable from public APIs, DNS registries, breach aggregates, and social platforms. The problem is that each data source requires a separate tool, a separate command, and a human decision about what to do with the output before moving to the next step. AI agents are restructuring this at the loop level: the AI makes the sequential decisions, the analyst reviews the compiled result.</p>
 </div>
 
@@ -233,6 +234,14 @@ document.querySelectorAll("pre").forEach(function (pre) {
   pre.appendChild(b);
 });
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}'></script>
+<script>
+// Analytics on the public site only: a clone, a Docker install or a saved copy of this page loads nothing.
+if (location.hostname === "openosint.tech") {
+  var cf = document.createElement("script");
+  cf.type = "module"; cf.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  cf.setAttribute("data-cf-beacon", '{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}');
+  document.body.appendChild(cf);
+}
+</script>
 </body>
 </html>

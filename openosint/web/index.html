@@ -463,7 +463,8 @@
       <span x-show="!_isByokReady() && aiBackend === 'claude'">Claude (server)</span>
       <span x-show="!_isByokReady() && aiBackend === 'ollama'">Ollama (server)</span>
       <span x-show="!_isByokReady() && aiBackend === 'openai'">OpenAI (server)</span>
-      <span x-show="!_isByokReady() && aiBackend === 'none' && serverSideFallback">Not configured — add key in Settings</span>
+      <span x-show="!_isByokReady() && aiBackend === 'none' && serverSideFallback && !mustChooseProvider">Not configured — add key in Settings</span>
+      <span x-show="!_isByokReady() && mustChooseProvider" data-testid="choose-provider">Several AI providers configured: choose one with OPENOSINT_PROVIDER</span>
       <span x-show="!_isByokReady() && !serverSideFallback">Demo mode — add key in Settings</span>
     </button>
   </div>
@@ -472,6 +473,7 @@
   <div class="flex items-center gap-1 flex-none">
     <a href="https://github.com/OpenOSINT/OpenOSINT"
        target="_blank" rel="noopener noreferrer"
+       x-show="!investigationOnly"
        class="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-app text-muted hover:text-primary hover:bg-surface text-xs transition-colors flex-none"
        title="Star on GitHub">
       <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -657,6 +659,12 @@
             <div class="space-y-3">
               <template x-for="(part, pi) in msg.parts" :key="pi">
                 <div>
+                  <!-- checks: written by code, never by the model -->
+                  <div x-show="part.type === 'checks'" data-testid="checks"
+                       class="border border-app rounded-md p-3 text-xs text-secondary leading-relaxed">
+                    <div class="md" x-html="part.type === 'checks' ? renderMarkdown(part.content) : ''"></div>
+                  </div>
+
                   <!-- text -->
                   <div x-show="part.type === 'text'" class="text-sm text-primary leading-relaxed">
                     <div class="md" x-html="renderMarkdown(part.content)"></div>
@@ -856,7 +864,7 @@
         id="chat-input"
         aria-label="Message input"
         x-model="input"
-        @keydown.enter.exact.prevent="sendMessage()"
+        @keydown.enter="if (!$event.shiftKey && !$event.isComposing) { $event.preventDefault(); sendMessage(); }"
         @input="autoResize($event.target)"
         :disabled="isStreaming"
         placeholder="Investigate a target or ask a question..."
@@ -945,6 +953,8 @@ document.addEventListener('alpine:init', () => {
     input: '',
     isStreaming: false,
     aiBackend: 'none',
+    mustChooseProvider: false,
+    providerLock: '',   // OPENOSINT_PROVIDER of the server
     showSettings: false,
     showSessionOnly: false,
     clientReady: false, // setup-client.js module loaded
@@ -985,7 +995,7 @@ document.addEventListener('alpine:init', () => {
     byokToolKeys: {},
 
     settings: {
-      chatModel: 'claude',
+      chatModel: '',
       ollamaModel: 'llama3.2',
       ollamaHost: 'http://localhost:11434',
       openaiBaseUrl: '',
@@ -1000,6 +1010,7 @@ document.addEventListener('alpine:init', () => {
     healthLoaded: false,
     firstRunDismissed: false,
     keyPrompted: {},
+    investigationOnly: false, // from /api/health; hides the GitHub star prompt
     boardInvite: null,        // from /api/health; null when the server has it turned off
     boardInviteShown: false,  // once per page session
     boardInviteDismissed: false,
@@ -1116,6 +1127,7 @@ document.addEventListener('alpine:init', () => {
     // Route to client-side ONLY when the selected provider actually has its credential.
     _isByokReady() {
       const p = this.byok.provider;
+      if (this.providerLock && this.providerLock !== p) return false;  // OPENOSINT_PROVIDER names another one
       if (p === 'ollama') return this.ollamaTestOk;
       return !!(this.byok.apiKey || '').trim();
     },
@@ -1153,9 +1165,13 @@ document.addEventListener('alpine:init', () => {
         this.healthLoaded     = true;
         this.version          = d.version    || this.version;
         this.aiBackend        = d.ai_backend || 'none';
+        this.mustChooseProvider = !d.provider && (d.configured_providers || []).length > 1;
         this.serverSideFallback = !d.demo_mode;
         this.boardInvite        = d.board_invite || null;
+        this.investigationOnly  = !!d.investigation_only;
         if (d.ollama_host) this.settings.ollamaHost = d.ollama_host;
+        this.providerLock = d.provider || '';
+        if (this.aiBackend === 'none' && this.settings.chatModel === 'claude') this.settings.chatModel = '';
         if (this.aiBackend === 'ollama') this.settings.chatModel = 'ollama';
         else if (this.aiBackend === 'openai') this.settings.chatModel = 'openai';
         else if (this.aiBackend === 'claude') this.settings.chatModel = 'claude';
@@ -1229,6 +1245,7 @@ document.addEventListener('alpine:init', () => {
           if (testResp.ok) {
             const td = await testResp.json();
             this.aiBackend = td.backend || 'none';
+            if (td.message) { this._pushError(td.message); return; }
           }
         } catch {}
         if (this.aiBackend === 'none') {
@@ -1277,7 +1294,10 @@ document.addEventListener('alpine:init', () => {
       const toolInputMap = {}; // tool_name → last input, for graph normalizer
 
       const onEvent = (evt) => {
-        if (evt.type === 'text') {
+        if (evt.type === 'checks') {
+          this._showChecks(msgIdx, evt.content, evt.if_lost);
+
+        } else if (evt.type === 'text') {
           const parts = this.messages[msgIdx].parts;
           const last = parts.at(-1);
           if (last?.type === 'text' && last.streaming) {
@@ -1352,7 +1372,7 @@ document.addEventListener('alpine:init', () => {
           const parts = this.messages[msgIdx].parts;
           const last = parts.at(-1);
           if (last?.streaming) last.streaming = false;
-          parts.push({ type: 'text', content: `Error: ${evt.message}`, streaming: false, failed: true });
+          parts.push({ type: 'text', content: evt.message.startsWith('The AI model failed') ? evt.message : `Error: ${evt.message}`, streaming: false, failed: true });
           this.scrollToBottom();
 
         } else if (evt.type === 'done') {
@@ -1374,10 +1394,10 @@ document.addEventListener('alpine:init', () => {
       const last = this.messages[msgIdx].parts.at(-1);
       if (last?.streaming) last.streaming = false;
 
-      if (this.messages[msgIdx].parts.length === 0) {
+      if (!this.messages[msgIdx].parts.some(p => p.type !== 'checks')) {
         this.messages[msgIdx].parts.push({ type: 'text', content: 'No response received.', streaming: false });
       }
-      if (fullText.trim()) this.chatHistory.push({ role: 'assistant', content: fullText.trim() });
+      this._remember(msgIdx, fullText);
     },
 
     // Server-side SSE path (self-hosters with env keys)
@@ -1395,6 +1415,7 @@ document.addEventListener('alpine:init', () => {
       };
 
       let fullText = '';
+      let isOver = false;  // the server said that the answer is complete
       try {
         const resp = await fetch('/api/chat', {
           method: 'POST',
@@ -1420,7 +1441,6 @@ document.addEventListener('alpine:init', () => {
         const decoder = new TextDecoder();
         let buffer = '';
         let curText = null;
-        let gotEvent = false;
 
         const flushText = () => { if (curText) { curText.streaming = false; curText = null; } };
 
@@ -1438,9 +1458,12 @@ document.addEventListener('alpine:init', () => {
             if (!raw) continue;
             let evt;
             try { evt = JSON.parse(raw); } catch (e) { console.warn('SSE parse error:', line, e); continue; }
-            gotEvent = true;
+            isOver = ['done', 'error', 'max_rounds', 'max_tool_calls'].includes(evt.type);
 
-            if (evt.type === 'text') {
+            if (evt.type === 'checks') {
+              this._showChecks(msgIdx, evt.content, evt.if_lost);
+
+            } else if (evt.type === 'text') {
               if (!curText) {
                 this.messages[msgIdx].parts.push({ type: 'text', content: '', streaming: true });
                 // Read back through the reactive proxy so incremental content mutations
@@ -1472,7 +1495,7 @@ document.addEventListener('alpine:init', () => {
                 if (parts[i].type === 'tool' && parts[i].tool === evt.tool && parts[i].status === 'running') {
                   parts[i].output = evt.output || '';
                   parts[i].elapsed = evt.elapsed;
-                  parts[i].status = 'done';
+                  parts[i].status = evt.outcome === 'not_checked' ? 'error' : 'done';
                   break;
                 }
               }
@@ -1508,27 +1531,48 @@ document.addEventListener('alpine:init', () => {
 
             } else if (evt.type === 'error') {
               flushText();
-              this.messages[msgIdx].parts.push({ type: 'text', content: `Error: ${evt.message}`, streaming: false, failed: true });
+              this.messages[msgIdx].parts.push({ type: 'text', content: evt.message.startsWith('The AI model failed') ? evt.message : `Error: ${evt.message}`, streaming: false, failed: true });
               break outer;
             }
           }
         }
         flushText();
-        if (this.messages[msgIdx].parts.length === 0) {
+        if (!this.messages[msgIdx].parts.some(p => p.type !== 'checks')) {
           this.messages[msgIdx].parts.push({ type: 'text', content: 'No response received from backend.', streaming: false });
         }
-
-        if (fullText.trim()) {
-          this.chatHistory.push({ role: 'assistant', content: fullText.trim() });
-        } else if (this.messages[msgIdx].parts.some(p => p.type === 'tool')) {
-          const summary = this.messages[msgIdx].parts.filter(p => p.type === 'tool')
-            .map(p => `[Used ${p.tool} on "${p.input}"]`).join(' ');
-          this.chatHistory.push({ role: 'assistant', content: summary });
-        }
-
       } catch (err) {
         this.messages[msgIdx].parts.push({ type: 'text', content: `Connection error: ${err.message}`, streaming: false, failed: true });
       }
+      this._remember(msgIdx, fullText, !isOver);
+    },
+
+    // The list of checks written by code: pinned above the model's text, replaced as tools finish.
+    // ifLost comes before a tool runs: the list for when the connection breaks and nothing newer arrives.
+    _showChecks(msgIdx, content, ifLost = '') {
+      const parts = this.messages[msgIdx].parts;
+      const shown = parts.find(p => p.type === 'checks');
+      const isList = !content.startsWith('*Checks in progress.*');
+      const last = isList ? content : ifLost;
+      if (shown) { shown.content = content; if (last) shown.lastList = last; }
+      else parts.unshift({ type: 'checks', content, lastList: last });
+      this.scrollToBottom();
+    },
+
+    // Kept for every answer, also without text, so that a later message still knows which checks ran.
+    // isLost: the connection broke, perhaps before the page heard of a tool. The server knows this line too.
+    _remember(msgIdx, text, isLost = false) {
+      const unknown = '**The connection broke before the list of checks was ready.**\n\n';
+      const parts = this.messages[msgIdx].parts;
+      for (const p of parts.filter(p => p.type === 'tool' && p.status === 'running')) {
+        p.status = 'error';
+        p.output = 'The connection broke while this check was running, so it did not complete.';
+      }
+      if (isLost && !parts.some(p => p.type === 'checks')) parts.unshift({ type: 'checks', content: unknown, lastList: unknown });
+      const shown = parts.find(p => p.type === 'checks');
+      if (shown && shown.content !== shown.lastList) shown.content = shown.lastList || unknown;  // it broke while a tool ran
+      const list = shown?.content || '';
+      const entry = window._historyEntry(list, text, parts.filter(p => p.type === 'tool'));
+      if (entry) this.chatHistory.push({ role: 'assistant', content: entry });
     },
 
     _pushError(msg) {
@@ -1695,7 +1739,7 @@ document.addEventListener('alpine:init', () => {
 
     get showFirstRun() {
       return this.serverSideFallback && this.healthLoaded && !this.firstRunDismissed
-        && this.aiBackend === 'none' && !this._isByokReady();
+        && this.aiBackend === 'none' && !this.mustChooseProvider && !this._isByokReady();
     },
 
     // The hosted Board invite: once per page session, under an answer built on at least one lookup
@@ -1726,7 +1770,7 @@ document.addEventListener('alpine:init', () => {
     // Mirrors openosint/board_invite.is_finding: not empty, not an error, not "No … found".
     _isFinding(output) {
       const t = (output || '').trim();
-      return !!t && !/^(Scan error|Error|Internal error|No |\[-\]|\[!\])/.test(t) && !t.includes('[key_required]');
+      return !!t && !/^(Scan error|Error|Internal error|Invalid |No |\[GitHub\] No |\[-\]|\[!\])/.test(t) && !t.includes('[key_required]');
     },
 
     // Which backend /api/chat will use: the explicit choice, else what the server detected.
@@ -1829,7 +1873,7 @@ document.addEventListener('alpine:init', () => {
         });
         const d = await r.json();
         if (!d.reachable) {
-          this.openaiTestResult = 'Unreachable — check Base URL / that the endpoint is running';
+          this.openaiTestResult = d.message || 'Unreachable — check Base URL / that the endpoint is running';
         } else if (d.auth_ok) {
           this.openaiTestOk = true; this.openaiTestResult = 'Connected';
         } else {
@@ -1941,6 +1985,8 @@ document.addEventListener('alpine:init', () => {
           body: JSON.stringify(body),
         });
         if (!r.ok) throw new Error('Save failed');
+        const d = await r.json();
+        if (d.rejected?.includes('OPENAI_BASE_URL')) throw new Error(d.message || 'Not saved: the Base URL is not a valid address.');
         this.openaiTestOk = true; this.openaiTestResult = 'Saved';
         await this.fetchHealth();
         setTimeout(() => { if (this.openaiTestResult === 'Saved') this.openaiTestResult = ''; }, 3000);
@@ -1955,7 +2001,7 @@ document.addEventListener('alpine:init', () => {
 <script src="/static/vendor/cytoscape/cytoscape.min.js"></script>
 <script defer src="/static/vendor/alpinejs/alpine.min.js"></script>
 <script type="module">
-  import { runAgentLoop } from '/static/agent-loop.js';
+  import { runAgentLoop, historyEntry } from '/static/agent-loop.js';
   import { makeTargetNode, extractEntities } from '/static/entity-graph.js';
   import { initGraph, addToGraph, clearGraph, resizeGraph, exportPng, exportJson, getNodeRenderedBBox } from '/static/graph-renderer.js';
   import { onEnterGlobe, resizeGlobe, addFinding, clearFindings, setNewsFeatureCollection, fitToFeatures, onBoxSelect, onPointClick, onBasemapUnavailable, isGlobeReady, getFeatureCounts, getNewsFeatures, getFindingsFeatures, pickRenderedPoint, flyTo } from '/static/globe-renderer.js';
@@ -1963,6 +2009,7 @@ document.addEventListener('alpine:init', () => {
   import { safeHttpUrl } from '/static/url-safety.js';
   import * as setupClient from '/static/setup-client.js';
   window._runAgentLoop    = runAgentLoop;
+  window._historyEntry    = historyEntry;
   window._makeTargetNode  = makeTargetNode;
   window._extractEntities = extractEntities;
   window._graphFns        = { initGraph, addToGraph, clearGraph, resizeGraph, exportPng, exportJson, getNodeRenderedBBox };

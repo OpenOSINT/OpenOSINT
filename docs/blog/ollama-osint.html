@@ -86,7 +86,8 @@
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/blog/">&larr; Blog</a></nav>
     <h1>Running OSINT Locally with Ollama: No API Key Required</h1>
     <p class="meta"><time datetime="2026-05-24">2026-05-24</time> &middot; 5 min read</p>
-    <h2>Why local inference matters for OSINT</h2>
+    <p class="note"><b>Correction, 18 December 2026.</b> The setting for the local model is <code>OLLAMA_MODEL</code>, not <code>OPENOSINT_OLLAMA_MODEL</code> as the example below says. <code>OLLAMA_MODEL</code> and <code>OPENOSINT_PROVIDER</code> work in releases after 2.41.0; in earlier ones use <code>--provider ollama --ollama-model NAME</code>.</p>
+<h2>Why local inference matters for OSINT</h2>
 <div class="indent">
 <p>Most AI-assisted OSINT tools send the target identifier &mdash; an email address, IP, domain, or person's name &mdash; to a remote API for processing. For many investigations this is fine. For sensitive ones it is not. Investigators working on insider threat cases, due diligence for acquisitions, or security research involving vulnerable individuals have reasonable concerns about routing investigation targets through a third-party cloud provider's infrastructure. Even with strong data retention policies, the operational security posture of a fully local system is categorically different from one that phones home with every query.</p>
 <p>Ollama provides a clean solution: it runs large language models on your local hardware, exposing the same REST API surface that OpenOSINT uses. With a one-line flag change, OpenOSINT's agentic loop routes through your local Ollama instance instead of Anthropic's API. The tool execution &mdash; the actual OSINT calls to holehe, sherlock, ipinfo.io, and the rest &mdash; was always local. Now the reasoning layer is too.</p>
@@ -238,6 +239,14 @@ document.querySelectorAll("pre").forEach(function (pre) {
   pre.appendChild(b);
 });
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}'></script>
+<script>
+// Analytics on the public site only: a clone, a Docker install or a saved copy of this page loads nothing.
+if (location.hostname === "openosint.tech") {
+  var cf = document.createElement("script");
+  cf.type = "module"; cf.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  cf.setAttribute("data-cf-beacon", '{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}');
+  document.body.appendChild(cf);
+}
+</script>
 </body>
 </html>

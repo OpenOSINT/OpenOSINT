@@ -19,10 +19,14 @@ Excluded by design (see CLAUDE.md investigation notes):
 from __future__ import annotations
 
 import os
-from urllib.parse import urlsplit, urlunsplit
+import re
+from urllib.parse import urlsplit
+
+from openosint import url_credentials
 
 _ENV_VAR = "OPENOSINT_PROXY_URL"
 _SOCKS_INSTALL_HINT = "SOCKS proxy requires: pip install openosint[socks]"
+_SCHEME_RE = re.compile(r"[a-z][a-z0-9+.-]*://", re.IGNORECASE)
 _SUPPORTED_SCHEMES = ("http", "https", "socks5", "socks5h")
 
 _cli_proxy_url: str | None = None
@@ -43,7 +47,15 @@ def _is_socks(url: str) -> bool:
 
 
 def _validate(url: str) -> None:
-    scheme = urlsplit(url).scheme.lower()
+    if not _SCHEME_RE.match(url.strip()):  # what is before a ":" is then the host, or the user name
+        raise ProxyConfigError("The proxy address has no scheme. Start it with http://, https://, or socks5://.")
+    refused = url_credentials.refusal(_ENV_VAR, url)
+    if refused:
+        raise ProxyConfigError(refused)
+    try:
+        scheme = urlsplit(url).scheme.lower()
+    except ValueError:  # its text can quote the password
+        raise ProxyConfigError(f"{_ENV_VAR} (or --proxy) is not a valid address.") from None
     if scheme not in _SUPPORTED_SCHEMES:
         raise ProxyConfigError(
             f"Unsupported proxy scheme '{scheme}://'. Use http://, https://, or socks5://."
@@ -125,13 +137,8 @@ def redact_proxy_url(url: str | None) -> str:
     """Mask user:pass in a proxy URL for safe logging: http://***:***@host:port."""
     if not url:
         return "none"
-    parts = urlsplit(url)
-    if not parts.username and not parts.password:
-        return url
-    netloc = f"***:***@{parts.hostname or ''}"
-    if parts.port:
-        netloc += f":{parts.port}"
-    return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+    scheme, login, address = url_credentials.split(url)
+    return f"{scheme}***:***@{address}" if login else url
 
 
 def log_proxy_status(logger) -> None:

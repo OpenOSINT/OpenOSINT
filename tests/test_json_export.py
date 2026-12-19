@@ -38,7 +38,7 @@ ALL_TOOLS = [
 class TestFormatToolResult:
     def test_required_keys_present(self):
         result = format_tool_result("search_email", "test@example.com", "some output")
-        assert set(result.keys()) == {"tool", "target", "timestamp", "results", "error"}
+        assert set(result.keys()) == {"tool", "target", "timestamp", "outcome", "results", "error"}
 
     def test_tool_name_preserved(self):
         result = format_tool_result("search_ip", "8.8.8.8", "IP intelligence")
@@ -100,7 +100,7 @@ class TestToJson:
     def test_json_matches_format_tool_result_schema(self):
         json_str = to_json("search_whois", "example.com", "WHOIS data here")
         data = json.loads(json_str)
-        assert set(data.keys()) == {"tool", "target", "timestamp", "results", "error"}
+        assert set(data.keys()) == {"tool", "target", "timestamp", "outcome", "results", "error"}
 
     def test_json_error_field(self):
         json_str = to_json("search_email", "t@e.com", "", error="tool not found")

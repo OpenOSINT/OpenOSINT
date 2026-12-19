@@ -26,7 +26,7 @@ SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewB
   <text x="96" y="336" fill="#ffffff" font-size="50" font-weight="700">The OSINT toolkit for AI agents</text>
   <text x="96" y="404" fill="#c9cdd1" font-size="34">Agent Skill, MCP server and CLI.</text>
   <text x="96" y="452" fill="#c9cdd1" font-size="34">Passive by default. No API keys needed to start.</text>
-  <text x="96" y="500" fill="#c9cdd1" font-size="34">Every finding cites the tool call behind it.</text>
+  <text x="96" y="500" fill="#c9cdd1" font-size="34">The skill asks agents to cite their tool calls.</text>
   <text x="96" y="580" fill="#8d949b" font-size="28">openosint.tech  ·  github.com/OpenOSINT/OpenOSINT</text>
 </svg>
 """

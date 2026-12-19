@@ -36,6 +36,7 @@ from openosint.brightdata_response import classify, status_hint
 from openosint.regexes import detect_entity_kind
 from openosint.settings_catalog import missing_from, missing_keys_message
 from openosint.tools.exceptions import OSINTError
+from openosint.utils import network_reason
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +103,7 @@ def _fetch_serp(url: str, api_key: str, zone: str, timeout: int) -> dict:
             timeout=timeout,
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying Bright Data SERP: {exc}{status_hint(exc)}") from exc
+        raise OSINTError(f"Network error querying Bright Data SERP: {network_reason(exc)}{status_hint(exc)}") from exc
 
     error = classify(
         response, api_key=api_key, zone=zone, zone_env="BRIGHTDATA_SERP_ZONE", product="SERP API"
@@ -242,7 +243,7 @@ async def run_footprint_osint(
                 lines.append("")
         except OSINTError as exc:
             error_count += 1
-            logger.warning("Footprint SERP query failed: %s", exc)
+            logger.info("Footprint SERP query failed: %s", exc)
             if getattr(exc, "stop_batch", False):
                 stop_message = str(exc)  # every further query would fail the same way
                 break

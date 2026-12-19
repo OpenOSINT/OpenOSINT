@@ -189,7 +189,9 @@ class TestCli:
         assert "app.openosint.tech" not in self._run(capsys, ["--json", "whois", "example.com"])
 
     def test_not_shown_on_error(self, capsys):
-        assert "app.openosint.tech" not in self._run(capsys, ["whois", "x.com"], output="Scan error: timed out")
+        with pytest.raises(SystemExit):  # a failed lookup also ends with exit code 1
+            self._run(capsys, ["whois", "x.com"], output="Scan error: timed out")
+        assert "app.openosint.tech" not in "".join(capsys.readouterr())
 
     def test_not_shown_when_disabled(self, capsys, monkeypatch):
         monkeypatch.setenv(board_invite.OPT_OUT_ENV, "1")

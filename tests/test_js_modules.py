@@ -3,18 +3,18 @@
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+from tests.node_version import MINIMUM, needs_node, skip_reason
 
 ROOT = Path(__file__).parent.parent
 INDEX = (ROOT / "openosint" / "web" / "index.html").read_text(encoding="utf-8")
 
 
-@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
-@pytest.mark.parametrize("script", ["test_setup_client.mjs", "test_geo_status.mjs", "test_globe_buffering.mjs", "test_agent_loop_tool_cap.mjs"])
+@needs_node
+@pytest.mark.parametrize("script", ["test_setup_client.mjs", "test_geo_status.mjs", "test_globe_buffering.mjs", "test_agent_loop_tool_cap.mjs", "test_agent_loop_checks.mjs", "test_agent_loop_geojson_strip.mjs"])
 def test_node_unit_tests_pass(script):
     result = subprocess.run(
         ["node", str(ROOT / "tests" / script)], capture_output=True, text=True, timeout=60
@@ -161,3 +161,11 @@ def test_user_messages_without_parts_do_not_break_the_message_template():
     # User messages have no `parts`; x-show on them still evaluates the expression.
     assert 'x-show="msg.parts?.length === 0"' in INDEX
     assert 'x-show="msg.parts.length === 0"' not in INDEX
+
+
+def test_an_old_node_skips_with_a_clear_message_and_ci_has_a_new_one():
+    assert skip_reason((18, 20)) == "the browser-code tests need Node 20.11 or later, this is Node 18.20"
+    assert skip_reason(None).endswith("node is not installed") and skip_reason((22, 0)) == ""
+    workflow = (ROOT / ".github/workflows/install-check.yml").read_text(encoding="utf-8")
+    before_pytest = workflow[: workflow.index("- run: pytest tests -q")]
+    assert int(re.findall(r'node-version: "(\d+)"', before_pytest)[-1]) > MINIMUM[0]

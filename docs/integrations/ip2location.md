@@ -55,19 +55,21 @@ openosint ip2location 8.8.8.8
 [IP2Location] Longitude: -122.0775
 [IP2Location] ISP: Google LLC
 [IP2Location] ASN: AS15169 Google LLC
-[IP2Location] Proxy: No
-[IP2Location] VPN: No
-[IP2Location] TOR: No
-[IP2Location] Datacenter: Yes
-[IP2Location] Threat: clean
+[IP2Location] is_proxy: false
+[IP2Location] fraud_score: 0
+[IP2Location] proxy.proxy_type: DCH
+[IP2Location] proxy.threat: -
+[IP2Location] proxy.is_vpn: false
+[IP2Location] proxy.is_tor: false
+[IP2Location] proxy.is_data_center: true
 ```
 
 (Field values above are illustrative — real output depends on your API key's
-plan and IP2Location's current data. The VPN/Proxy/Tor/Datacenter/Threat
-fields only populate when your key is on the Security Plan; a base-plan key
-returns geolocation/ISP/ASN fields only, with those four lines showing "No"
-by default per `_format_ip2location_results()`'s handling of a missing
-`proxy` dict.)
+plan and IP2Location's current data. The proxy fields keep
+the source's own names and values; `-` is its own sign for an empty field. The
+`proxy.*` fields and `fraud_score` come with the Security Plan. When the source
+does not send the proxy details, the result says `[not checked]`. Releases up
+to 2.41.0 printed "No" and "clean" in that case.)
 
 ## Rate limits & cost
 

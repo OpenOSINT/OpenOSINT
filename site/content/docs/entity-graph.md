@@ -34,4 +34,4 @@ The database is `graph.db` in the data directory (`~/.openosint/`), or the path 
 
 ## Personal data
 
-The store holds real data on your disk, such as names, emails and probable links between identities. You are its controller: decide what goes in, how long it stays and who can read it. `GraphStore.erase()` removes every statement about an entity, with its provenance and links. The store is local; OpenOSINT never sends it anywhere.
+The store holds real data on your disk, such as names, emails and probable links between identities. You are its controller: decide what goes in, how long it stays and who can read it. `GraphStore.erase()` removes every statement about an entity, with its provenance and links. The store is local, and OpenOSINT does not upload it. The MCP tools `graph_export`, `graph_neighbors` and `graph_review_candidates` return its content to the MCP client that calls them, and so to the AI model behind it.

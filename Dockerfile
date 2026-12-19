@@ -12,7 +12,7 @@ COPY . .
 
 # Editable on purpose: the docs mount and static files resolve relative to the
 # package root. Keys saved from the UI go to $OPENOSINT_HOME/config.env, in the volume.
-RUN pip install --no-cache-dir -e ".[graph]" \
+RUN pip install --no-cache-dir -e ".[graph,ollama,openai]" \
     && apt-get purge -y --auto-remove build-essential pkg-config
 
 # Optional OSINT binaries available via pip

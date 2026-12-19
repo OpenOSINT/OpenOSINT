@@ -27,9 +27,16 @@ import requests
 from openosint.settings_catalog import missing_keys_message
 from openosint.proxy import get_requests_proxies
 from openosint.tool_policy import disabled_result, is_tool_enabled
+from openosint.outcome import NOT_CHECKED_LINE
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
+from openosint.utils import network_reason
 
 logger = logging.getLogger(__name__)
+
+
+class NotInDatabase(OSINTError):
+    """VirusTotal answered that it has no record of the target."""
+
 
 _BASE_URL = "https://www.virustotal.com/api/v3"
 _DEFAULT_TIMEOUT = 30
@@ -72,28 +79,35 @@ def _validate_response(response: requests.Response) -> None:
     if response.status_code == 429:
         raise OSINTError("VirusTotal rate limit reached. Try again in 60s.")
     if response.status_code == 404:
-        raise OSINTError("Target not found in VirusTotal database.")
+        raise NotInDatabase("No VirusTotal record exists for this target.")
     if response.status_code not in (200, 201):
         raise ToolExecutionError(f"VirusTotal returned HTTP {response.status_code}.")
 
 
-def _extract_stats(attrs: dict) -> dict[str, int]:
-    raw = attrs.get("last_analysis_stats", {})
-    return {
-        "malicious": raw.get("malicious", 0),
-        "suspicious": raw.get("suspicious", 0),
-        "harmless": raw.get("harmless", 0),
-        "undetected": raw.get("undetected", 0),
-    }
+def _attributes(data: object) -> dict:
+    """What VirusTotal says about the target. A reply without it is not an answer."""
+    record = data.get("data") if isinstance(data, dict) else None
+    attrs = record.get("attributes") if isinstance(record, dict) else None
+    if not isinstance(attrs, dict) or not attrs:
+        raise OSINTError("VirusTotal returned an empty reply, so nothing is known about this target.")
+    return attrs
 
 
-def _append_stats(lines: list[str], stats: dict[str, int]) -> None:
-    lines.append(f"[VirusTotal] Malicious: {stats['malicious']}")
-    lines.append(f"[VirusTotal] Suspicious: {stats['suspicious']}")
-    lines.append(f"[VirusTotal] Harmless: {stats['harmless']}")
-    lines.append(f"[VirusTotal] Undetected: {stats['undetected']}")
-    if stats["malicious"] > 0:
-        lines.append(f"⚠️  FLAGGED AS MALICIOUS by {stats['malicious']} engines")
+_COUNTS = ("malicious", "suspicious", "harmless", "undetected")
+
+
+def _append_stats(lines: list[str], raw: dict | None) -> None:
+    received = {n: raw[n] for n in _COUNTS if isinstance(raw.get(n), int)} if isinstance(raw, dict) else {}
+    # All zeros: no engine has looked at it. That is not "0 detections".
+    if not any(received.values()):
+        lines.append(f"{NOT_CHECKED_LINE} scan results: VirusTotal did not send them, or has not finished the scan.")
+        return
+    lines += [f"[VirusTotal] {name.capitalize()}: {count}" for name, count in received.items()]
+    if received.get("malicious", 0) > 0:
+        lines.append(f"⚠️  FLAGGED AS MALICIOUS by {received['malicious']} engines")
+    missing = [name for name in _COUNTS if name not in received]
+    if missing:
+        lines.append(f"{NOT_CHECKED_LINE} scan results ({', '.join(missing)}): VirusTotal did not send these counts.")
 
 
 # ---------------------------------------------------------------------------
@@ -102,7 +116,7 @@ def _append_stats(lines: list[str], stats: dict[str, int]) -> None:
 
 
 def _format_ip(data: dict) -> str:
-    attrs = data.get("data", {}).get("attributes", {})
+    attrs = _attributes(data)
     lines = ["[VirusTotal] Type: ip"]
     country = attrs.get("country", "")
     if country:
@@ -114,12 +128,12 @@ def _format_ip(data: dict) -> str:
     network = attrs.get("network", "")
     if network:
         lines.append(f"[VirusTotal] Network: {network}")
-    _append_stats(lines, _extract_stats(attrs))
+    _append_stats(lines, attrs.get("last_analysis_stats"))
     return "\n".join(lines)
 
 
 def _format_domain(data: dict) -> str:
-    attrs = data.get("data", {}).get("attributes", {})
+    attrs = _attributes(data)
     lines = ["[VirusTotal] Type: domain"]
     registrar = attrs.get("registrar", "")
     if registrar:
@@ -131,29 +145,23 @@ def _format_domain(data: dict) -> str:
     if categories:
         cat_vals = list(categories.values())[:3]
         lines.append(f"[VirusTotal] Categories: {', '.join(cat_vals)}")
-    _append_stats(lines, _extract_stats(attrs))
+    _append_stats(lines, attrs.get("last_analysis_stats"))
     return "\n".join(lines)
 
 
 def _format_url_analysis(data: dict, target_url: str) -> str:
     """Format a GET /analyses/{id} response for a URL scan."""
-    attrs = data.get("data", {}).get("attributes", {})
+    attrs = _attributes(data)
     lines = ["[VirusTotal] Type: url"]
     lines.append(f"[VirusTotal] Final URL: {target_url}")
     # The analysis endpoint uses "stats"; fall back to "last_analysis_stats"
-    raw = attrs.get("stats", attrs.get("last_analysis_stats", {}))
-    stats = {
-        "malicious": raw.get("malicious", 0),
-        "suspicious": raw.get("suspicious", 0),
-        "harmless": raw.get("harmless", 0),
-        "undetected": raw.get("undetected", 0),
-    }
-    _append_stats(lines, stats)
+    is_running = attrs.get("status") in ("queued", "in-progress")
+    _append_stats(lines, None if is_running else attrs.get("stats") or attrs.get("last_analysis_stats"))
     return "\n".join(lines)
 
 
 def _format_hash(data: dict) -> str:
-    attrs = data.get("data", {}).get("attributes", {})
+    attrs = _attributes(data)
     lines = ["[VirusTotal] Type: file"]
     name = attrs.get("meaningful_name", "")
     if name:
@@ -167,7 +175,7 @@ def _format_hash(data: dict) -> str:
     threat_label = attrs.get("popular_threat_classification", {}).get("suggested_threat_label", "")
     if threat_label:
         lines.append(f"[VirusTotal] Threat Label: {threat_label}")
-    _append_stats(lines, _extract_stats(attrs))
+    _append_stats(lines, attrs.get("last_analysis_stats"))
     return "\n".join(lines)
 
 
@@ -185,7 +193,7 @@ def _lookup_ip(api_key: str, ip: str, timeout: int) -> str:
             proxies=get_requests_proxies(),
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying VirusTotal: {exc}") from exc
+        raise OSINTError(f"Network error querying VirusTotal: {network_reason(exc)}") from exc
     _validate_response(response)
     return _format_ip(response.json())
 
@@ -199,7 +207,7 @@ def _lookup_domain(api_key: str, domain: str, timeout: int) -> str:
             proxies=get_requests_proxies(),
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying VirusTotal: {exc}") from exc
+        raise OSINTError(f"Network error querying VirusTotal: {network_reason(exc)}") from exc
     _validate_response(response)
     return _format_domain(response.json())
 
@@ -255,7 +263,7 @@ def _lookup_hash(api_key: str, file_hash: str, timeout: int) -> str:
             proxies=get_requests_proxies(),
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying VirusTotal: {exc}") from exc
+        raise OSINTError(f"Network error querying VirusTotal: {network_reason(exc)}") from exc
     _validate_response(response)
     return _format_hash(response.json())
 
@@ -304,8 +312,10 @@ async def run_virustotal_osint(target: str, timeout_seconds: int = _DEFAULT_TIME
             result = await asyncio.to_thread(_lookup_hash, resolved_key, target, timeout_seconds)
         logger.info("VirusTotal lookup complete for: %s", target)
         return result
+    except NotInDatabase as exc:
+        return str(exc)
     except OSINTError as exc:
-        logger.warning("VirusTotal lookup failed: %s", exc)
+        logger.info("VirusTotal lookup failed: %s", exc)
         return f"Scan error: {exc}"
     except Exception as exc:
         logger.exception("Unexpected error during VirusTotal lookup.")

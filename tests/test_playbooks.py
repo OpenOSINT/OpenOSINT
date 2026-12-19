@@ -299,7 +299,7 @@ class TestPlaybookRunner:
                 recipe, "example.com", is_pdf_disabled=True, reports_dir=tmp_path
             )
 
-        assert "⚠ Step error" in report_path.read_text(encoding="utf-8")
+        assert "⚠ Not checked" in report_path.read_text(encoding="utf-8")
 
     async def test_error_step_does_not_crash(self, tmp_path):
         from openosint.playbooks.loader import load_recipe
@@ -332,7 +332,7 @@ class TestPlaybookRunner:
 
         assert report_path.exists()
 
-    async def test_empty_step_renders_no_results(self, tmp_path):
+    async def test_empty_step_is_not_reported_as_no_results(self, tmp_path):
         from openosint.playbooks.loader import load_recipe
         from openosint.playbooks.runner import TOOL_MAP, run_playbook
 
@@ -343,7 +343,8 @@ class TestPlaybookRunner:
                 recipe, "example.com", is_pdf_disabled=True, reports_dir=tmp_path
             )
 
-        assert "No results found." in report_path.read_text(encoding="utf-8")
+        text = report_path.read_text(encoding="utf-8")
+        assert "No results found" not in text and "Not checked: the tool returned no output" in text
 
     async def test_pdf_skipped_when_disabled(self, tmp_path):
         from openosint.playbooks.loader import load_recipe
@@ -766,7 +767,7 @@ class TestToolErrorDetection:
 
         content = report_path.read_text(encoding="utf-8")
         paste_section = content.split("## Paste Site Mentions")[1].split("##")[0]
-        assert "⚠ Step error" in content, "network error should render as ⚠ Step error"
+        assert "⚠ Not checked" in content, "network error should render as not checked"
         assert "```" not in paste_section, "paste error must not appear in a fenced code block"
 
     async def test_email_invalid_input_renders_not_applicable(self, tmp_path):

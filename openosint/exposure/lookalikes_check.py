@@ -94,6 +94,13 @@ def _evidence(domains: list[str]) -> str:
     return f"{len(domains)} domain(s): {shown}{more}"
 
 
+def _answered_evidence(results: tuple[Lookalike, ...]) -> str:
+    unknown = sum(r.state == "unknown" for r in results)
+    if not unknown:
+        return f"{len(results)} variants checked"
+    return f"{len(results) - unknown} of {len(results)} variants answered; {unknown} not checked"
+
+
 def build_findings(results: tuple[Lookalike, ...]) -> tuple[Finding, ...]:
     registered = [r for r in results if r.state == "registered"]
     with_mx = sorted(r.domain for r in registered if r.has_mx)
@@ -107,7 +114,7 @@ def build_findings(results: tuple[Lookalike, ...]) -> tuple[Finding, ...]:
                              _evidence(no_mx), "Keep an eye on them and consider registering the closest variants."))
     if not registered and any(r.state == "not_registered" for r in results):
         found.append(finding("lookalikes_none_found", CAT, "No registered lookalike found among the variants checked",
-                             f"{len(results)} variants checked", "No action needed."))
+                             _answered_evidence(results), "No action needed."))
     return tuple(found)
 
 

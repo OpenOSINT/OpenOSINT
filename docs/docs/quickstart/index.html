@@ -173,10 +173,10 @@
 </code></pre>
 <p>Output is trimmed here; the addresses will differ. The last line shows passive mode at work: DKIM selector probing is enumeration, so it waits for <code>--allow-active</code>.</p>
 <p>Add <code>--json</code> before the command for structured output: <code>openosint --json email target@example.com</code>.</p>
-<h2 id="2-grade-a-domains-external-exposure">2. Grade a domain's external exposure</h2>
+<h2 id="2-check-a-domains-external-exposure">2. Check a domain's external exposure</h2>
 <pre><code class="language-bash">openosint exposure example.com --checks email,registration
 </code></pre>
-<pre><code class="language-text">Not graded: only some checks were selected (not run: tls, http_headers).
+<pre><code class="language-text">Not graded: a grade needs every check (not run: tls, http_headers).
 
 Checks:
   email         OK       [passive]
@@ -186,7 +186,7 @@ Findings:
   [LOW] DMARC has no aggregate report address (dmarc_no_rua)
       fix: Add rua=mailto:... so you receive reports on who sends mail as your domain.
 </code></pre>
-<p>These two checks never contact the target. See <a href="/docs/exposure/">Exposure report</a>.</p>
+<p>These two checks do not contact the domain. <code>openosint --allow-active exposure example.com</code> adds the ones that do, and the grade. See <a href="/docs/exposure/">Exposure report</a>.</p>
 <h2 id="3-start-the-interactive-repl">3. Start the interactive REPL</h2>
 <p>The REPL lets an AI agent choose and chain tools. It needs one provider:</p>
 <pre><code class="language-bash">export ANTHROPIC_API_KEY=sk-ant-...
@@ -235,7 +235,7 @@ openosint --provider openai --openai-base-url http://localhost:4000/v1
 </tr>
 </tbody>
 </table></div>
-<p>Every result in the session comes from a real tool call and is shown with that call. Treat the AI's summary as a lead to verify.</p>
+<p>The session shows each tool call as it runs. Each answer starts with a list, written by code, of the checks that found something, found nothing, failed or did not run. The text after it is written by the AI model, carries no citations and can be wrong: treat it as a lead to verify.</p>
 <h2 id="4-run-a-fixed-recipe-without-ai">4. Run a fixed recipe without AI</h2>
 <pre><code class="language-bash">openosint playbook domain example.com
 </code></pre>
@@ -322,6 +322,14 @@ document.querySelectorAll("pre").forEach(function (pre) {
   pre.appendChild(b);
 });
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}'></script>
+<script>
+// Analytics on the public site only: a clone, a Docker install or a saved copy of this page loads nothing.
+if (location.hostname === "openosint.tech") {
+  var cf = document.createElement("script");
+  cf.type = "module"; cf.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  cf.setAttribute("data-cf-beacon", '{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}');
+  document.body.appendChild(cf);
+}
+</script>
 </body>
 </html>

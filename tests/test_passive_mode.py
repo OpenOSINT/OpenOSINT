@@ -81,7 +81,7 @@ def test_every_tool_module_is_known():
         "search_github", "search_ip", "search_ip2location", "search_paste", "search_phone", "search_rdap",
         "search_shodan", "search_username", "search_virustotal", "search_whois",
         # helpers, not tools
-        "exceptions", "gdelt_gkg", "search_gdelt_doc",
+        "exceptions", "gdelt_gkg", "search_gdelt_doc", "sherlock_exclusions",
     }
     modules = {m.name for m in pkgutil.iter_modules(tools_pkg.__path__)}
     assert modules <= labeled_modules, f"new tool module(s) need a TOOL_POLICY entry: {modules - labeled_modules}"
@@ -113,6 +113,15 @@ def test_default_is_passive():
     assert not tp.active_enabled()
     assert all(not tp.is_tool_enabled(n) for n in NON_PASSIVE)
     assert tp.is_tool_enabled(PASSIVE_TOOL)
+
+
+@pytest.mark.parametrize("investigation_only", ["", "1"])
+def test_active_tools_are_off_by_default(monkeypatch, investigation_only):
+    """Every non-passive tool needs the opt-in, with or without OPENOSINT_INVESTIGATION_ONLY."""
+    monkeypatch.delenv(tp.ENV_ALLOW_ACTIVE, raising=False)
+    monkeypatch.setenv("OPENOSINT_INVESTIGATION_ONLY", investigation_only)
+    assert {"search_email", "search_username", "search_domain", "search_phone", "scrape_url"} <= set(NON_PASSIVE)
+    assert [name for name in NON_PASSIVE if tp.is_tool_enabled(name)] == []
 
 
 def test_unknown_tool_is_never_enabled(active):
@@ -184,7 +193,7 @@ async def test_virustotal_url_is_disabled_but_hash_lookup_is_not(monkeypatch):
 def _stub_dns(monkeypatch, probes):
     from openosint.tools import search_dns as dns_tool
 
-    monkeypatch.setattr(dns_tool, "_probe_dkim", lambda *a: probes.append(a) or ([], False))
+    monkeypatch.setattr(dns_tool, "_probe_dkim_fully", lambda *a: probes.append(a) or ([], False, False))
     monkeypatch.setattr(dns_tool, "_query", lambda *a: [])
     monkeypatch.setattr(dns_tool.dns.resolver.Resolver, "resolve", lambda *a, **k: [])
     return dns_tool
@@ -405,8 +414,9 @@ async def test_multi_target_shares_one_budget(monkeypatch, tmp_path):
             )
             self.model = "m"
 
-    monkeypatch.setattr(multi_target, "OpenOSINTAgent", FakeAgent)
-    summary = await multi_target.run_multi_target(["a.co", "b.co", "c.co", "d.co", "e.co"], is_pdf_disabled=True)
+    summary = await multi_target.run_multi_target(
+        ["a.co", "b.co", "c.co", "d.co", "e.co"], is_pdf_disabled=True, make_agent=FakeAgent
+    )
     assert handler.await_count == 4  # not 5 targets x 15
     assert "Tool call limit reached" in summary
 

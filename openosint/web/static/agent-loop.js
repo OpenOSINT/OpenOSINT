@@ -6,9 +6,11 @@
  * adapterSettings: { provider, apiKey, baseUrl, model }
  * toolKeys:        { [ENV_VAR_NAME]: "value", ... }  — tool API keys from sessionStorage
  * onEvent:         function({ type, ... }) — same shape as the server SSE events:
+ *   { type: 'checks',         content, if_lost }   — list written by code; replaces the one before it.
+ *                                                    if_lost: the list to show when nothing more arrives
  *   { type: 'text',           content }
  *   { type: 'tool_start',     tool, input }
- *   { type: 'tool_result',    tool, output, elapsed, isDemo }
+ *   { type: 'tool_result',    tool, output, elapsed, isError, isDemo }
  *   { type: 'tool_demo_badge',tool }
  *   { type: 'key_required',   tool, missing_keys, how_to_get, links }
  *   { type: 'max_rounds' }
@@ -37,15 +39,44 @@ async function _fetchToolCatalog() {
   return resp.json();
 }
 
-async function _fetchMaxToolCalls() {
-  try {
-    const base = (window.OPENOSINT_CONFIG?.proxyBaseUrl || '').replace(/\/$/, '');
-    const resp = await fetch(`${base}/api/policy`);
-    const n = resp.ok ? (await resp.json()).max_tool_calls : NaN;
-    return Number.isInteger(n) && n >= 1 ? n : DEFAULT_MAX_TOOL_CALLS;
-  } catch {
-    return DEFAULT_MAX_TOOL_CALLS;
-  }
+// Throws when the server does not answer: without its settings we cannot know that this provider is allowed.
+async function _fetchPolicy() {
+  const base = (window.OPENOSINT_CONFIG?.proxyBaseUrl || '').replace(/\/$/, '');
+  const resp = await fetch(`${base}/api/policy`);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const { max_tool_calls: n, provider } = await resp.json();
+  return { maxToolCalls: Number.isInteger(n) && n >= 1 ? n : DEFAULT_MAX_TOOL_CALLS, provider };
+}
+
+// The list of checks and the filtered text, both made by the server's code.
+async function _fetchChecks(request) {
+  const base = (window.OPENOSINT_CONFIG?.proxyBaseUrl || '').replace(/\/$/, '');
+  const resp = await fetch(`${base}/api/checks`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(request),
+  });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return resp.json();
+}
+
+// The answer without the list code wrote: a model that sees earlier lists imitates them. An answer without
+// model text has no label line, so its list is recognised by its own lines.
+const _withoutList = text => {
+  const at = text.indexOf('*The text below was written by an AI model');
+  if (at >= 0) return text.slice(at).replace(/^[^\n]*\n*/, '');
+  return text
+    .replace(/^## Checks\n\*[^\n]*\n\n(?:- \*\*[^\n]*(?:\n|$))+(?:\n\*Earlier checks[^\n]*)?\s*/, '')
+    .replace(/^\*\*(?:No (?:new )?checks were run|The connection broke before the list)[^\n]*\s*/, '');
+};
+
+/**
+ * What the conversation keeps of an answer: its list of checks, so that a later message still knows which
+ * checks ran, then the text or, when the model wrote none, the tools it used. '' when there is nothing to keep.
+ */
+export function historyEntry(list, text, tools) {
+  const used = tools.map(t => `[Used ${t.tool} on "${t.input}"]`).join(' ');
+  return list || text.trim() || used ? `${list}${text.trim() || used}` : '';
 }
 
 // ---------------------------------------------------------------------------
@@ -122,6 +153,10 @@ function _keysForTool(tool, allToolKeys) {
 // Type-A proxy call with per-tool AbortController
 // ---------------------------------------------------------------------------
 
+// The status of a check is the server's word, never read from the text here. No valid status: no answer.
+const _NOT_CHECKED = 'not_checked';
+const _outcome = data => (['found', 'not_found'].includes(data?.outcome) ? data.outcome : _NOT_CHECKED);
+
 async function _callTypeA(tool, inputValue, toolKeys, outerSignal) {
   const base = (window.OPENOSINT_CONFIG?.proxyBaseUrl || '').replace(/\/$/, '');
   const apiKeys = _keysForTool(tool, toolKeys);
@@ -143,32 +178,26 @@ async function _callTypeA(tool, inputValue, toolKeys, outerSignal) {
     });
   } catch (err) {
     clearTimeout(timer);
-    if (err.name === 'AbortError') return { output: 'Tool call timed out or was cancelled.', isError: true };
-    return { output: `Network error calling ${tool.name}: ${err.message}`, isError: true };
+    if (err.name === 'AbortError') return { output: 'Tool call timed out or was cancelled.', outcome: _NOT_CHECKED };
+    return { output: `Network error calling ${tool.name}: ${err.message}`, outcome: _NOT_CHECKED };
   } finally {
     clearTimeout(timer);
   }
 
   const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
 
-  if (resp.status === 429) {
-    return { output: 'Rate limit exceeded — please wait before retrying.', isError: true, elapsed };
-  }
-
   let data;
   try { data = await resp.json(); } catch {
-    return { output: `Malformed response from proxy (HTTP ${resp.status})`, isError: true, elapsed };
+    return { output: `Malformed response from proxy (HTTP ${resp.status})`, outcome: _NOT_CHECKED, elapsed };
   }
 
-  if (data.key_required) {
+  if (data?.key_required) {
     return { keyRequired: true, missingKeys: data.missing_keys || [], howToGet: data.how_to_get || {}, links: data.links || [], elapsed };
   }
 
-  if (data.status === 'error') {
-    return { output: data.output || data.error || 'Tool returned an error.', isError: true, elapsed };
-  }
-
-  return { output: data.output || '', elapsed: data.elapsed ?? elapsed };
+  const outcome = _outcome(data);
+  const output = data?.output || data?.error || (outcome === _NOT_CHECKED ? 'The tool returned no answer.' : '');
+  return { output, outcome, elapsed: data?.elapsed ?? elapsed };
 }
 
 // ---------------------------------------------------------------------------
@@ -187,6 +216,18 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
   const toolDefs = _buildToolDefs(catalog);
   const toolMap = Object.fromEntries(catalog.map(t => [t.name, t]));
 
+  let policy;
+  try {
+    policy = await _fetchPolicy();
+  } catch (err) {
+    onEvent({ type: 'error', message: `Cannot read the server's settings: ${err.message}. Nothing was sent.` });
+    return;
+  }
+  if (policy.provider && policy.provider !== adapterSettings.provider) {
+    onEvent({ type: 'error', message: `OPENOSINT_PROVIDER is set to ${policy.provider}, so nothing was sent to ${adapterSettings.provider}. Change the provider in Settings.` });
+    return;
+  }
+
   let adapter;
   try {
     adapter = createAdapter(adapterSettings.provider, adapterSettings);
@@ -199,14 +240,32 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
   let messages = [];
   for (const h of history) {
     if ((h.role === 'user' || h.role === 'assistant') && h.content) {
-      messages.push({ role: h.role, content: h.content });
+      messages.push({ role: h.role, content: h.role === 'assistant' ? _withoutList(h.content) : h.content });
     }
   }
   messages.push({ role: 'user', content: message });
 
   // One budget per user message. Every round makes at least one call, so
   // rounds are bounded by the call cap too.
-  const maxToolCalls = await _fetchMaxToolCalls();
+  const { maxToolCalls } = policy;
+  const ran = [];
+  let hasText = false, lostText = false;
+  // Emits the list, then the text. Without the list, the text is not shown. The states are those of
+  // POST /api/checks; only a finished turn (answered, stopped) can say that no checks were run.
+  const report = async (state, text = '', started) => {
+    try {
+      const request = { calls: ran, history, text, state, has_text: hasText, lost_text: lostText, started };
+      const { checks, text: shown, has_text: has, if_lost } = await _fetchChecks(request);
+      hasText = has;
+      lostText = lostText || (!!text.trim() && !shown);
+      onEvent({ type: 'checks', content: checks, if_lost });
+      if (shown) onEvent({ type: 'text', content: shown });
+      return true;
+    } catch (err) {
+      onEvent({ type: 'error', message: `The list of checks could not be made (${err.message}), so the model's answer is not shown.` });
+      return false;
+    }
+  };
   let toolCallsUsed = 0;
   let rounds = 0;
 
@@ -221,14 +280,14 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
     try {
       response = await adapter.chat(messages, toolDefs, outerSignal);
     } catch (err) {
-      if (err.name === 'AbortError') { onEvent({ type: 'done' }); return; }
-      onEvent({ type: 'error', message: err.message });
+      await report('stopped');
+      onEvent(err.name === 'AbortError' ? { type: 'done' } : { type: 'error', message: `The AI model failed: ${err.message}` });
       return;
     }
 
-    if (response.text) {
-      onEvent({ type: 'text', content: response.text });
-    }
+    const isLast = !response.toolCalls?.length;
+    const state = isLast ? 'answered' : ran.length ? 'waiting' : 'running';
+    if ((response.text || isLast) && !(await report(state, response.text || ''))) return;
 
     if (!response.toolCalls?.length) {
       onEvent({ type: 'done' });
@@ -237,6 +296,7 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
 
     for (const call of response.toolCalls) {
       if (toolCallsUsed >= maxToolCalls) {
+        await report('stopped');
         onEvent({
           type: 'max_tool_calls',
           limit: maxToolCalls,
@@ -251,10 +311,12 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
         Object.values(call.input || {}).find(v => typeof v === 'string') ||
         '';
 
+      if (!(await report('running', '', { tool: call.name, input: String(inputValue) }))) return;
       // tool_start fires immediately — triggers spinner in the UI.
       onEvent({ type: 'tool_start', tool: call.name, input: String(inputValue) });
 
       let resultText;
+      let outcome = _NOT_CHECKED;
 
       if (tool && tool.enabled === false) {
         // The model asked for a tool this mode doesn't offer: say so, don't run it.
@@ -275,6 +337,10 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
         const result = await _callTypeA(tool, inputValue, toolKeys, outerSignal);
 
         if (result.keyRequired) {
+          const output = 'Error: an API key is missing';
+          onEvent({ type: 'tool_result', tool: call.name, output, elapsed: result.elapsed ?? 0, isError: true });
+          ran.push({ tool: call.name, input: String(inputValue), output, outcome });
+          await report('stopped');
           onEvent({
             type: 'key_required',
             tool: call.name,
@@ -286,14 +352,18 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
         }
 
         resultText = result.output || '';
+        outcome = result.outcome;
         onEvent({
           type: 'tool_result',
           tool: call.name,
           output: resultText,
           elapsed: result.elapsed ?? 0,
-          isError: result.isError || false,
+          isError: outcome === _NOT_CHECKED,
         });
       }
+
+      ran.push({ tool: call.name, input: String(inputValue), output: resultText, outcome });
+      if (!(await report('waiting'))) return;
 
       // Feed the result back into the conversation (provider-specific
       // format). Strip any geojson fence first — the provider gets resent

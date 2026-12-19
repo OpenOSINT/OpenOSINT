@@ -265,8 +265,12 @@
 [IP2Location] Country: United States (US)
 [IP2Location] City: Mountain View
 [IP2Location] ISP: Google LLC
-[IP2Location] VPN: No  |  Proxy: No  |  TOR: No
-[IP2Location] Datacenter: Yes</pre>
+[IP2Location] is_proxy: false
+[IP2Location] proxy.is_vpn: false
+[IP2Location] proxy.is_tor: false
+[IP2Location] proxy.is_data_center: true
+[IP2Location] proxy.threat: -</pre>
+<p>The proxy fields keep the source's own names and values; <code>-</code> is its sign for an empty field. A field the source did not send is listed as <code>[not checked]</code>.</p>
 <p>See <a href="/blog/ip-reputation-osint.html">the IP reputation guide</a> for usage patterns.</p>
 </div>
 
@@ -465,6 +469,14 @@ document.querySelectorAll("pre").forEach(function (pre) {
 });
 </script>
 <script src="/assets/tools-filter.js" defer></script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}'></script>
+<script>
+// Analytics on the public site only: a clone, a Docker install or a saved copy of this page loads nothing.
+if (location.hostname === "openosint.tech") {
+  var cf = document.createElement("script");
+  cf.type = "module"; cf.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  cf.setAttribute("data-cf-beacon", '{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}');
+  document.body.appendChild(cf);
+}
+</script>
 </body>
 </html>

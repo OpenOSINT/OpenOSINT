@@ -41,6 +41,7 @@ from urllib.parse import urlsplit
 import requests
 
 from openosint.proxy import get_requests_proxies
+from openosint.utils import network_reason
 
 logger = logging.getLogger(__name__)
 
@@ -236,7 +237,7 @@ def _download(url: str, max_bytes: int, timeout_seconds: int) -> bytes:
     except requests.Timeout as exc:
         raise GkgError(f"GDELT file server timed out after {timeout_seconds}s.") from exc
     except requests.RequestException as exc:
-        raise GkgError(f"Network error reaching GDELT file server: {exc}") from exc
+        raise GkgError(f"Network error reaching GDELT file server: {network_reason(exc)}") from exc
 
 
 def parse_lastupdate(text: str) -> str:

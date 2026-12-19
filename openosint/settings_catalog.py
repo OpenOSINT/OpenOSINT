@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from openosint import investigation_only
 from openosint.brightdata import (
     DISCLOSURE_ONLY_PLACEHOLDER,
     DISCLOSURE_PLACEHOLDER,
@@ -180,6 +181,12 @@ def setting(key: str) -> SettingKey | None:
     return _BY_KEY.get(key)
 
 
+def _key_url(entry: SettingKey) -> str:
+    """Where to get the key; without campaign parameters in investigation-only mode."""
+    url = resolve(entry.url)
+    return investigation_only.plain_url(url) if investigation_only.is_on() else url
+
+
 def public_catalog() -> list[dict]:
     """The form's field list: AI provider first, then tool keys. Never any values."""
     ordered = sorted(SETTINGS, key=lambda s: (s.group != GROUP_AI, s.optional))
@@ -188,7 +195,7 @@ def public_catalog() -> list[dict]:
             "key": s.key,
             "label": s.label,
             "group": s.group,
-            "url": resolve(s.url),
+            "url": _key_url(s),
             "used_by": list(s.used_by),
             "secret": s.secret,
             "optional": s.optional,
@@ -239,7 +246,7 @@ def key_links(missing: list[str]) -> list[dict[str, str]]:
     for entry in (setting(name) for name in sorted(missing, key=lambda n: n != "BRIGHTDATA_API_KEY")):
         if not entry or (has_account and entry.key.startswith("BRIGHTDATA")):
             continue
-        url = resolve(entry.url)
+        url = _key_url(entry)
         if url and url not in (link["url"] for link in links):
             links.append({"url": url, "note": resolve(entry.note)})
     return links

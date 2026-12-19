@@ -31,7 +31,9 @@ from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.text import Text
 
-from openosint import __version__, board_invite
+from openosint import __version__, board_invite, investigation_only
+from openosint.checks_report import NO_TEXT, failure_line, narrative_of
+from openosint.model_errors import safe_url
 from openosint.settings_catalog import KEY_REQUIRED_TAG
 from openosint.tool_policy import active_enabled, max_tool_calls
 from openosint.agent import OllamaAgent, OpenAICompatibleAgent, OpenOSINTAgent
@@ -134,6 +136,8 @@ def _print_banner(provider: str, model: str) -> None:
     console.print(
         "  Type a target or question. [dim]'help'[/] for commands. [dim]'exit'[/] to quit.\n"
     )
+    if investigation_only.is_on():
+        return
     Console(stderr=True).print(
         "[yellow]⭐[/] [dim]If OpenOSINT is useful, star it → https://github.com/OpenOSINT/OpenOSINT[/]"
     )
@@ -253,9 +257,9 @@ def _print_config(
     if provider == "anthropic":
         rows.append(f"[bold]API Key:[/]  {masked}")
     elif provider == "openai":
-        rows.append(f"[bold]Endpoint:[/] {openai_base_url}")
+        rows.append(f"[bold]Endpoint:[/] {safe_url(openai_base_url)}")
     else:
-        rows.append(f"[bold]Ollama:[/]   {ollama_host}")
+        rows.append(f"[bold]Ollama:[/]   {safe_url(ollama_host)}")
     rows += [
         "[bold]Reports:[/]  ./reports/",
         f"[bold]PDF:[/]      {'disabled' if is_pdf_disabled else 'enabled'}",
@@ -369,10 +373,6 @@ class OpenOSINTRepl:
             on_tool_call=self._handle_tool_call,
         )
 
-        if response.error:
-            _print_error(response.error)
-            return
-
         # Track tools and targets from this turn
         for tc in response.tool_calls:
             if tc.name not in self._session_tools:
@@ -383,14 +383,21 @@ class OpenOSINTRepl:
 
         self._show_key_prompts(response.tool_calls)
 
-        if response.content:
-            self._last_response = response.content
-            _print_result(response.content)
+        self._last_response = response.report
+        if response.error:
+            _print_result(f"{response.checks}\n\n{failure_line(response.error)}")
+            help_text = response.error.partition("\n")[2].strip()
+            if help_text:
+                _print_error(help_text)
+            return
+
+        _print_result(response.content or f"{response.checks}\n\n{NO_TEXT}")
 
         # Auto-save structured report
-        if "##" in response.content and len(response.content) > _MIN_REPORT_CHARS:
+        narrative = narrative_of(response.content)
+        if "##" in narrative and len(narrative) > _MIN_REPORT_CHARS:
             try:
-                path = _save_report(response.content)
+                path = _save_report(response.report)
                 self._session_report_path = str(path)
                 console.print(f"  [dim]✓ Report saved → {path}[/]")
                 if not self._is_pdf_disabled:

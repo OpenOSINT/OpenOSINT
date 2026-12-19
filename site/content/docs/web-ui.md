@@ -41,7 +41,7 @@ Open Settings and pick one:
 
 Settings can also save tool keys on this computer. They go to `config.env` in the data directory (`~/.openosint/`, or `$OPENOSINT_HOME`), never into the installed package. Values are not logged or sent back to the browser. See [Configuration](/docs/configuration/).
 
-Active tools are off by default. On a local install, Settings has an "Enable active tools" switch; a public or demo instance can never enable them. See [Safety](/docs/safety/).
+Active tools are off by default. On a local install, Settings has an "Enable active tools" switch; a demo instance, or one reached over the network, cannot enable them (exceptions: [Safety](/docs/safety/)).
 
 ## Reaching it by another name
 
@@ -49,7 +49,7 @@ On a loopback bind the server only answers requests whose `Host` is `127.0.0.1`,
 
 ### Keys follow the bind address (v2.28 and later)
 
-Bound to `127.0.0.1` or `localhost` (the default), keys in your `.env` work as before. Bound to any other interface (`--host 0.0.0.0`, which already requires `--allow-remote`), the web UI never uses a key from your environment to serve a request: every caller must supply their own, and breach lookups (`search_breach`) are disabled outright. This applies regardless of any environment variable, including `OPENOSINT_DEMO_MODE`, which can only add restriction. If you were exposing the web UI on a LAN with your own keys and no per-caller authentication in front of it, that pattern no longer works.
+Bound to `127.0.0.1` or `localhost` (the default), keys in your `.env` work as before. Bound to any other interface (`--host 0.0.0.0`, which already requires `--allow-remote`), the web UI never uses a key from your environment to serve a request: every caller must supply their own, and breach lookups (`search_breach`) are disabled outright. `OPENOSINT_DEMO_MODE` can only add restriction. The one exception is `OPENOSINT_PUBLISHED_BIND=127.0.0.1`, which the Docker Compose file sets because it publishes the port on this computer only. If you were exposing the web UI on a LAN with your own keys and no per-caller authentication in front of it, that pattern no longer works.
 
 ### Behind a reverse proxy
 
@@ -66,6 +66,24 @@ docker compose up --build
 ```
 
 The container publishes `127.0.0.1:8080` only. A browser reaches the container over the Docker network, so it cannot save keys by default. Set the keys in your compose environment or `.env`, or set `OPENOSINT_SETUP_TOKEN` to a long random string and enter it in the UI's key panel.
+
+To use [Ollama](https://ollama.com) on the same computer, put this line in `.env` next to `docker-compose.yml`. Inside the container `localhost` is the container itself.
+
+```bash
+OLLAMA_HOST=http://host.docker.internal:11434
+```
+
+On Linux, Ollama must also listen on the Docker bridge address, not only on `127.0.0.1` (its own `OLLAMA_HOST` setting).
+
+The image serves these documentation pages at `http://localhost:8080/docs/`, without the videos. A `pip` install does not include them.
+
+## AI provider
+
+The chat follows the rule of the command line: `OPENOSINT_PROVIDER` first, also over a key typed in the browser; otherwise the only provider that is configured. With several (`ANTHROPIC_API_KEY`, `OPENAI_BASE_URL`, `OLLAMA_HOST`) and no choice, it stops, says so and sends nothing. With none, it looks for Ollama on `localhost:11434`.
+
+## Reading an answer
+
+The box at the top lists the checks that found something, found nothing, failed or did not run. Code writes it and updates it as tools finish; until then it says "Checks in progress". A message that runs no tool says so and points to the earlier lists. If the model fails or returns no text, the list stays and a line says why. The text below is written by an AI model and can be wrong; see [Safety](/docs/safety/).
 
 ## Files it writes
 

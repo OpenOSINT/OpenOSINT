@@ -156,7 +156,7 @@
         </ol>
       </nav>
       <h1>Agent Skill and Claude Code plugin</h1>
-      <p>OpenOSINT ships as an <a href="https://agentskills.io/">Agent Skill</a> and as a Claude Code plugin. An agent that has it can investigate a domain, IP address or organization with real, passive tools, and must cite the tool call behind every finding. It needs <a href="https://docs.astral.sh/uv/getting-started/installation/"><code>uv</code></a> and network access. It needs no API key and no OpenOSINT AI provider: your agent is the model.</p>
+      <p>OpenOSINT ships as an <a href="https://agentskills.io/">Agent Skill</a> and as a Claude Code plugin. An agent that has it can investigate a domain, IP address or organization with real, passive tools, and is told to cite the tool call behind each finding. It needs <a href="https://docs.astral.sh/uv/getting-started/installation/"><code>uv</code></a> and network access. It needs no API key and no OpenOSINT AI provider: your agent is the model.</p>
 <h2 id="install">Install</h2>
 <h3 id="claude-code-plugin">Claude Code (plugin)</h3>
 <p>The plugin bundles both skills and a passive <a href="/docs/mcp/">MCP server</a>, pinned to release 2.41.0.</p>
@@ -189,14 +189,14 @@
 <tr>
 <td><code>exposure</code></td>
 <td>"How exposed is this domain?"</td>
-<td><code>openosint exposure DOMAIN</code>: an A to F grade for email authentication, TLS, registration and security headers</td>
+<td><code>openosint exposure DOMAIN</code>: email authentication and registration, then, once you allow contact with the domain, TLS, security headers and an A to F grade</td>
 </tr>
 </tbody>
 </table></div>
 <p>Both call the <a href="/docs/cli/">CLI</a> with <code>--json</code> through <code>uvx --from openosint==2.41.0 openosint ...</code>, so they work on any agent without an MCP server. When the <code>openosint</code> MCP server is already connected, the <code>osint</code> skill uses its tools instead; they return the same data.</p>
 <p>The report has four parts: target and scope, findings (each with its citation), what was not checked or needs a key, and leads to verify.</p>
 <h2 id="the-passive-rules">The passive rules</h2>
-<p>The skills hold the agent to these rules:</p>
+<p>The skills give the agent these rules. They are instructions to an AI model, so check that the answer follows them:</p>
 <ol>
 <li><strong>Passive by default.</strong> No <code>--allow-active</code>, no <code>OPENOSINT_ALLOW_ACTIVE</code>, and no <code>scrape</code>, <code>username</code>, <code>email</code> or subdomain brute-force unless you ask for that tool by name. If an active tool would help, the agent says so and asks.</li>
 <li><strong>Authorization.</strong> Only targets you own or are authorized to assess. If the target looks like a private individual, the agent stops and asks what the legitimate purpose is. OpenOSINT is not designed for people search.</li>
@@ -204,7 +204,7 @@
 <li><strong>Summaries are leads, not proof.</strong> The agent reports what a tool returned, and shows errors and empty results as such.</li>
 <li><strong>A missing key is named, not skipped.</strong> The agent tells you which variable to set. See <a href="/docs/configuration/">Configuration</a>.</li>
 </ol>
-<p>One thing still contacts the target: the <code>exposure</code> TLS and header checks make a connection on port 443. For zero contact, ask for <code>exposure DOMAIN --checks email,registration</code> (DNS and registry only, not graded). More in <a href="/docs/safety/">Safety</a>.</p>
+<p>The <code>exposure</code> TLS and header checks connect to the domain on port 443. The skill runs the email and registration checks first, and the others after you say yes; the grade needs both. In the pinned release 2.41.0 the email check also asks the domain's own name servers and probes DKIM; later releases do that only with <code>--allow-active</code>.</p>
 <h2 id="troubleshooting">Troubleshooting</h2>
 <h3 id="uvx-is-not-found"><code>uvx</code> is not found</h3>
 <p>Install uv (<code>curl -LsSf https://astral.sh/uv/install.sh | sh</code> on macOS and Linux), then open a new terminal so it is on your <code>PATH</code>. Desktop apps often start with a minimal <code>PATH</code>: for the plugin's MCP server, or any MCP client, use the absolute path from <code>which uvx</code> (macOS, Linux) or <code>where uvx</code> (Windows) as the command.</p>
@@ -292,6 +292,14 @@ document.querySelectorAll("pre").forEach(function (pre) {
   pre.appendChild(b);
 });
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}'></script>
+<script>
+// Analytics on the public site only: a clone, a Docker install or a saved copy of this page loads nothing.
+if (location.hostname === "openosint.tech") {
+  var cf = document.createElement("script");
+  cf.type = "module"; cf.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  cf.setAttribute("data-cf-beacon", '{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}');
+  document.body.appendChild(cf);
+}
+</script>
 </body>
 </html>

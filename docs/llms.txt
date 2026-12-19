@@ -1,11 +1,11 @@
 # OpenOSINT
-> The OSINT toolkit for AI agents: Agent Skill, MCP server and CLI. Passive by default, no API keys needed to start, and every finding cites the tool call that produced it.
+> The OSINT toolkit for AI agents: Agent Skill, MCP server and CLI. Passive by default, no API keys needed to start. Before any AI text, code lists which checks ran, failed or did not run.
 
 ## Agent Skill and Claude Code plugin
 Requires [uv](https://docs.astral.sh/uv/getting-started/installation/). No API keys for the default flow.
 - Claude Code plugin (skills + passive MCP server): `/plugin marketplace add OpenOSINT/OpenOSINT`, `/plugin install openosint@openosint`, then `/openosint:osint example.com`
 - Any Agent Skills client (Codex, Gemini CLI, Cursor, ...): `npx skills add OpenOSINT/OpenOSINT`, then `/osint example.com`
-- Skills: `osint` (passive recon of a domain, IP or organization) and `exposure` (A-F external exposure grade). Passive only; every finding cites its tool call.
+- Skills: `osint` (passive recon of a domain, IP or organization) and `exposure` (external exposure of a domain). Both start with passive checks. The A-F grade needs checks that contact the domain, which run only after the user says yes. The skills ask the agent to cite the tool call behind each finding.
 - Keyless CLI commands the skills use: `exposure`, `dns`, `rdap`, `whois`, `ip`, `gdelt`, `dorks`.
 
 ## Overview
@@ -23,7 +23,7 @@ With a key: `claude mcp add openosint -e SHODAN_API_KEY=your-key -- uvx --from o
 Optional, enables active tools (noisy; see README "Passive by default"): append `--allow-active` or set OPENOSINT_ALLOW_ACTIVE=1
 Claude Desktop / Cursor: `{"mcpServers": {"openosint": {"command": "uvx", "args": ["--from", "openosint", "openosint-mcp"], "env": {}}}}`
 
-## Available MCP tools (20)
+## Tools (21; the active ones are off by default)
 - `search_email` — enumerate online services registered against an email address (via holehe)
 - `search_username` — search a username across 400+ platforms (via sherlock); noisy, off by default (--allow-active)
 - `search_breach` — check if an email appears in known data breaches (HaveIBeenPwned v3 API, requires HIBP_API_KEY)

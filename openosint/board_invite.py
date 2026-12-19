@@ -17,7 +17,9 @@ from __future__ import annotations
 import os
 from urllib.parse import urlsplit
 
-from openosint.settings_catalog import KEY_REQUIRED_TAG, SHOW_USER_TAG
+from openosint import investigation_only
+from openosint.outcome import Outcome, classify
+from openosint.settings_catalog import SHOW_USER_TAG
 
 BOARD_URL = "https://app.openosint.tech"
 
@@ -57,9 +59,6 @@ PITCH = (
     "requests and builds a PDF report with every source, lookup time and an AI use log."
 )
 
-# Tool results that are errors or empty (see openosint/tools: "Scan error: …", "No … found").
-_NOT_A_FINDING = ("Scan error", "Error", "Internal error", "No ", "[-]", "[!]")
-
 # Placements already shown in this process: one REPL session, one CLI command, one MCP server.
 _shown: set[str] = set()
 
@@ -87,7 +86,7 @@ def is_hosted_endpoint(base_url: str | None) -> bool:
 
 
 def is_enabled(provider: str | None = None, base_url: str | None = None) -> bool:
-    if os.environ.get(OPT_OUT_ENV, "").strip().lower() in _TRUTHY:
+    if investigation_only.is_on() or os.environ.get(OPT_OUT_ENV, "").strip().lower() in _TRUTHY:
         return False
     provider = (provider or "").lower()
     if provider == OPENAI_COMPATIBLE:
@@ -97,8 +96,7 @@ def is_enabled(provider: str | None = None, base_url: str | None = None) -> bool
 
 def is_finding(result: str | None) -> bool:
     """True for a tool result that found something: not empty, not an error, not a missing key."""
-    text = (result or "").strip()
-    return bool(text) and not text.startswith(_NOT_A_FINDING) and KEY_REQUIRED_TAG not in text
+    return classify(result) is Outcome.FOUND
 
 
 def take(placement: str, provider: str | None = None, base_url: str | None = None) -> bool:

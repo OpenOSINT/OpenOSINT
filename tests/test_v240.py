@@ -6,7 +6,7 @@ and PDF report generation.
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
@@ -74,16 +74,16 @@ class TestMultiTargetMaxTargets:
 
         targets = [f"target{i}@example.com" for i in range(11)]
         with pytest.raises(ValueError, match="10"):
-            await run_multi_target(targets, api_key="fake-key")
+            await run_multi_target(targets, make_agent=MagicMock())
 
     async def test_raises_value_error_for_many_targets(self):
         from openosint.multi_target import run_multi_target
 
         targets = [f"t{i}" for i in range(50)]
         with pytest.raises(ValueError, match="10"):
-            await run_multi_target(targets, api_key="fake-key")
+            await run_multi_target(targets, make_agent=MagicMock())
 
-    async def test_10_targets_does_not_raise_immediately(self, monkeypatch):
+    async def test_10_targets_does_not_raise_immediately(self, monkeypatch, tmp_path):
         """10 targets is the maximum — should not raise the size error."""
         from openosint.multi_target import MAX_TARGETS, run_multi_target
 
@@ -91,23 +91,21 @@ class TestMultiTargetMaxTargets:
         targets = [f"t{i}@example.com" for i in range(10)]
         # We don't actually run the investigation — just verify no ValueError is raised
         # by patching the agent so it returns immediately.
-        with patch("openosint.multi_target.OpenOSINTAgent") as MockAgent:
-            instance = MockAgent.return_value
-            from openosint.agent import AgentResponse
+        from openosint.agent import AgentResponse
 
-            instance.run = AsyncMock(return_value=AgentResponse(content="## Summary\n\nok"))
-            # Should not raise ValueError
-            try:
-                await run_multi_target(targets, api_key="fake-key", is_pdf_disabled=True)
-            except ValueError:
-                pytest.fail("ValueError raised for exactly 10 targets")
+        agent = MagicMock(run=AsyncMock(return_value=AgentResponse(content="## Summary\n\nok")))
+        monkeypatch.chdir(tmp_path)
+        try:
+            await run_multi_target(targets, is_pdf_disabled=True, make_agent=lambda: agent)
+        except ValueError:
+            pytest.fail("ValueError raised for exactly 10 targets")
 
     def test_empty_targets_returns_message(self):
         import asyncio
 
         from openosint.multi_target import run_multi_target
 
-        result = asyncio.run(run_multi_target([], api_key="fake"))
+        result = asyncio.run(run_multi_target([], make_agent=MagicMock()))
         assert "No targets" in result
 
 

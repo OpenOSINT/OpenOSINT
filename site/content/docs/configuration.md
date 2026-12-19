@@ -36,9 +36,13 @@ These tools need no key: <!-- gen:keyless -->. Tools that are noisy or touch the
 
 ## Behaviour settings
 
+In a user name or password inside an address, write `/` as `%2F`, `#` as `%23` and `?` as `%3F`; in a path, write `@` as `%40`. An address with one of the first three before an `@` is refused. This applies to `OPENAI_BASE_URL`, `OLLAMA_HOST` and `OPENOSINT_PROXY_URL`, in releases after 2.41.0.
+
 | Variable | Default | Purpose |
 |---|---|---|
 | `OPENOSINT_ALLOW_ACTIVE` | off | `1` enables active tools. Same as `--allow-active`. |
+| `OPENOSINT_PROVIDER` | unset | `anthropic`, `ollama` or `openai`: the AI provider for the REPL, `multi`, the MCP tool `investigate_multi` and the web chat. `--provider` overrides it on the command line; in the web interface nothing overrides it, also not a key typed in the browser. In releases after 2.41.0. |
+| `OLLAMA_HOST`, `OLLAMA_MODEL` | `http://localhost:11434`, `llama3.2` | The Ollama server and model. A login in the address (`http://user:password@host`) works in the web page only, not in the shell, `multi` or MCP. |
 | `OPENOSINT_MAX_TOOL_CALLS` | %%MAX_CALLS%% | Maximum calls per user request. |
 | `OPENOSINT_MAX_TOOL_CALLS_MULTI` | %%MAX_CALLS_MULTI%% | One shared cap for `investigate_multi` across all targets. |
 | `ANTHROPIC_MODEL` | `%%DEFAULT_MODEL%%` | Model requested from Anthropic. `OPENOSINT_MODEL` still works but is deprecated. |
@@ -54,6 +58,7 @@ These tools need no key: <!-- gen:keyless -->. Tools that are noisy or touch the
 | `OPENOSINT_GDELT_MAX_ARTICLES` | 30000 | Hard cap on stored news articles; oldest are dropped first. |
 | `OPENOSINT_GDELT_USE_PROXY` | off | Route GDELT downloads through the proxy. |
 | `OPENOSINT_NO_BOARD_INVITE` | off | `1` hides the one-time note about the hosted Investigator Board shown after a successful investigation, in every interface. Set it in the environment or in `config.env`. It is already off with Ollama, and with an OpenAI-compatible endpoint whose address is localhost, a loopback or private address, a `.local` or `.internal` name, or any host that is not a well-known hosted API (the list is `HOSTED_MODEL_HOSTS` in `openosint/board_invite.py`; api.openai.com is on it). The same rule applies in the web UI. |
+| `OPENOSINT_INVESTIGATION_ONLY` | off | `1` switches off the Globe view's satellite background, the update checks of holehe and sherlock, the Investigator Board note and the "Star on GitHub" prompt. Sponsor names stay, and their links go straight to the site without campaign or referral parameters. If an update check cannot be skipped, that search refuses to run. It does not change which tools are on, and does not cover phoneinfoga, whose traffic has not been verified. Set it in the environment or in `config.env`. In releases after 2.41.0. Details: [Self-hosting for public bodies](https://github.com/OpenOSINT/OpenOSINT/blob/main/docs/self-hosting-for-public-bodies.md). |
 
 A real environment variable always wins over a saved value, and the web UI says so when that happens.
 

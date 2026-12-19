@@ -156,9 +156,29 @@
         </ol>
       </nav>
       <h1>External exposure report</h1>
-      <p><code>openosint exposure</code> checks one domain from the outside and gives it a grade from A to F. It is passive and point-in-time, needs no AI provider and no API key, and is in <strong>beta</strong>: checks, scoring and the report format may change between releases.</p>
-<pre><code class="language-bash">openosint exposure example.com
+      <p><code>openosint exposure</code> checks one domain from the outside and gives it a grade from A to F. It is point-in-time, needs no AI provider and no API key, and is in <strong>beta</strong>: checks, scoring and the report format may change between releases.</p>
+<pre><code class="language-bash">openosint --allow-active exposure example.com
 </code></pre>
+<p>Some checks contact the domain. They run only when you allow it, and the grade appears only when they ran:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Where it runs</th>
+<th>Without <code>--allow-active</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>An interactive terminal</td>
+<td>Asks first: <code>This will contact example.com directly. Continue? [y/N]</code>. Anything but yes means no.</td>
+</tr>
+<tr>
+<td>A script, a pipe or no terminal</td>
+<td>Does not ask. Runs the passive parts and says what it skipped.</td>
+</tr>
+</tbody>
+</table></div>
+<p>This applies to releases after 2.41.0. Version 2.41.0 and earlier contact the domain without asking, unless you pass <code>--checks email,registration</code>.</p>
 <h2 id="what-it-checks">What it checks</h2>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -171,8 +191,8 @@
 <tbody>
 <tr>
 <td><code>email</code></td>
-<td>SPF, DMARC, DKIM and MX</td>
-<td>DNS only</td>
+<td>SPF, DMARC and MX</td>
+<td>Your DNS resolver. When contact is allowed, also the domain's own name servers, and DKIM selector probes</td>
 </tr>
 <tr>
 <td><code>registration</code></td>
@@ -201,6 +221,10 @@
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><code>--allow-active</code></td>
+<td>Contact the domain without asking. Also accepted before the command.</td>
+</tr>
 <tr>
 <td><code>--json</code></td>
 <td>Structured JSON output.</td>
@@ -234,8 +258,8 @@
 <h2 id="run-only-the-passive-checks">Run only the passive checks</h2>
 <pre><code class="language-bash">openosint exposure example.com --checks email,registration
 </code></pre>
-<p><code>email</code> and <code>registration</code> never connect to the target. A selection is <strong>not graded</strong>: the output has no letter and no score, because a grade from some of the checks would read like a full result.</p>
-<pre><code class="language-text">Not graded: only some checks were selected (not run: tls, http_headers).
+<p><code>email</code> and <code>registration</code> do not contact the domain. A selection is <strong>not graded</strong>: the output has no letter and no score, because a grade from some of the checks would read like a full result.</p>
+<pre><code class="language-text">Not graded: a grade needs every check (not run: tls, http_headers).
 
 Checks:
   email         OK       [passive]
@@ -326,6 +350,14 @@ document.querySelectorAll("pre").forEach(function (pre) {
   pre.appendChild(b);
 });
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}'></script>
+<script>
+// Analytics on the public site only: a clone, a Docker install or a saved copy of this page loads nothing.
+if (location.hostname === "openosint.tech") {
+  var cf = document.createElement("script");
+  cf.type = "module"; cf.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  cf.setAttribute("data-cf-beacon", '{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}');
+  document.body.appendChild(cf);
+}
+</script>
 </body>
 </html>

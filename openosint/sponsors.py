@@ -11,6 +11,8 @@ import json
 from pathlib import Path
 from typing import TypedDict
 
+from openosint import investigation_only
+
 _SPONSORS_FILE = Path(__file__).parent / "sponsors.json"
 
 VALID_TIERS = {"featured", "integration", "supporter"}
@@ -74,6 +76,8 @@ def load_sponsors(path: Path | None = None) -> list[Sponsor]:
             raise SponsorsValidationError(f"sponsors.json entry {i}: must be an object")
         _validate(entry, i)
 
+    if investigation_only.is_on():
+        return [{**entry, "url": investigation_only.plain_url(entry["url"])} for entry in raw]  # type: ignore[return-value]
     return raw  # type: ignore[return-value]
 
 

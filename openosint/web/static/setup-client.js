@@ -51,6 +51,7 @@ export function describeSetupResult(status, data) {
     );
   }
   if (rejected.length) parts.push(`Not accepted: ${rejected.join(', ')}.`);
+  if (d.message) parts.push(d.message);
   if (!parts.length) return { ok: false, message: 'Nothing to save.' };
   return { ok: applied.length > 0, message: parts.join(' ') };
 }

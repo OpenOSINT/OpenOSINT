@@ -15,6 +15,7 @@ import requests
 
 from openosint.proxy import get_requests_proxies
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
+from openosint.utils import network_reason
 
 logger = logging.getLogger(__name__)
 
@@ -41,15 +42,20 @@ def _fetch_paste_data(query: str, timeout_seconds: int) -> list[dict]:
             proxies=get_requests_proxies(),
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error querying psbdmp.ws: {exc}") from exc
+        raise OSINTError(f"Network error querying psbdmp.ws: {network_reason(exc)}") from exc
 
     if response.status_code == 404:
         return []
     if response.status_code != 200:
         raise ToolExecutionError(f"psbdmp.ws returned HTTP {response.status_code}.")
 
-    data = response.json()
-    return data.get("data", []) if isinstance(data, dict) else []
+    try:
+        pastes = response.json().get("data")
+    except (ValueError, AttributeError):
+        pastes = None
+    if not isinstance(pastes, list):
+        raise ToolExecutionError("psbdmp.ws sent an answer in an unknown format.")
+    return pastes
 
 
 def _format_paste_results(pastes: list[dict], query: str) -> str:
@@ -97,7 +103,7 @@ async def run_paste_osint(
         logger.info("Paste search complete for: %s", query)
         return result
     except OSINTError as exc:
-        logger.warning("Paste search failed: %s", exc)
+        logger.info("Paste search failed: %s", exc)
         return f"Scan error: {exc}"
     except Exception as exc:
         logger.exception("Unexpected error during paste search.")

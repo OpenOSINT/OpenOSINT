@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import logging
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import anthropic
@@ -46,6 +46,9 @@ from openosint.tools.search_virustotal import run_virustotal_osint
 from openosint.tools.search_whois import run_whois_osint
 from openosint.tools.search_footprint import run_footprint_osint
 from openosint.pivot import investigate_graph_for_agent
+from openosint.checks_report import Check, finalize, section, target_of
+from openosint.model_errors import CUT_OFF, is_cut_off, reason, safe_url
+from openosint.url_credentials import refusal
 from openosint.tool_policy import (
     ToolBudget,
     current_budget,
@@ -561,13 +564,14 @@ INVESTIGATION STRATEGY:
 REPORTING:
 After completing the investigation write a structured report:
 ## Summary
-## Online Presence
-## Data Breaches (if any)
+## one section per tool that returned something, named after what it found
 ## Conclusion & Recommendations
+Do not write a section about anything you did not look up. OpenOSINT adds the list of checks itself.
 
 CRITICAL RULES:
 - NEVER invent, guess, or fabricate information not returned by tools.
 - If a tool returns no results, report exactly that.
+- A tool that failed or was not run is NOT "nothing found". Say that it was not checked.
 - Be honest about ambiguity — if multiple people share the name, say so.
 - Never ask the user for API keys or credentials, and never decline a tool call on the assumption that a credential is missing — call the tool and report whatever error it returns.
 - For general questions or chat, respond normally without calling tools."""
@@ -595,6 +599,8 @@ class AgentResponse:
     tool_calls: list[ToolCall] = field(default_factory=list)
     error: str = ""
     limit_reached: bool = False
+    checks: str = ""  # the list for this message, written by code; also at the top of a non-empty content
+    report: str = ""  # never empty after run(): every check of the conversation once, then this answer or why there is none
 
 
 # ---------------------------------------------------------------------------
@@ -610,11 +616,24 @@ def _extract_first_text(content: list[Any]) -> str:
     return ""
 
 
-async def _execute_tool(
+async def _record_tool(
     tool_name: str,
     tool_input: dict[str, Any],
     on_tool_call: Any,
+    tool_calls: list[ToolCall],
 ) -> str:
+    """Run the tool and record it in *tool_calls*, also when it raises. Returns its text."""
+    try:
+        result = await _execute_tool(tool_name, tool_input, on_tool_call)
+    except Exception as exc:
+        logger.debug("Tool %s raised.", tool_name, exc_info=True)
+        result = f"Internal error: {exc}"
+    tool_calls.append(ToolCall(name=tool_name, input=tool_input, result=result))
+    logger.info("Tool executed: %s → %d chars", tool_name, len(result))
+    return result
+
+
+async def _execute_tool(tool_name: str, tool_input: dict[str, Any], on_tool_call: Any) -> str:
     """Invoke on_tool_call callback then run the tool, returning its string result.
 
     A tool the current mode doesn't offer returns a structured "disabled" result even
@@ -645,16 +664,33 @@ def _system_prompt() -> str:
 
 
 def _capped_response(
-    budget: ToolBudget, tool_calls: list[ToolCall], last_text: str, history: list[dict[str, Any]]
+    budget: ToolBudget, last_text: str, history: list[dict[str, Any]]
 ) -> AgentResponse:
     """End the turn with an explicit message when the model asked for more calls than allowed."""
     content = f"{last_text}\n\n⚠ {budget.message()}".strip()
     history.append({"role": "assistant", "content": content})
-    return AgentResponse(content=content, tool_calls=tool_calls, limit_reached=True)
+    return AgentResponse(content=content, limit_reached=True)
+
+
+def _marked(text: str, stop_reason: str | None) -> str:
+    """*text*, with a last line when the provider cut the answer off."""
+    return f"{text}\n\n{CUT_OFF}".strip() if is_cut_off(stop_reason) else text
+
+
+_NO_ANSWER = "(no answer)"  # kept in the history: providers refuse an empty assistant message
+
+
+def _failed(exc: Exception) -> AgentResponse:
+    """A model error in our own words; the provider's text can contain the key, so it goes to the debug log only."""
+    logger.info("The AI model failed: %s", reason(exc))
+    logger.debug("Provider error.", exc_info=True)
+    return AgentResponse(content="", error=reason(exc))
 
 
 class _BudgetedRun:
-    """Mixin: ``run()`` gives each user request its own tool-call budget (or a shared one)."""
+    """Mixin: ``run()`` gives each user request its own tool-call budget (or a shared one) and adds the checks."""
+
+    _checks: list[Check] = []  # replaced, never mutated
 
     async def run(
         self,
@@ -681,8 +717,21 @@ class _BudgetedRun:
         AgentResponse
             Final text response and list of tool calls made.
         """
+        # Owned here, so that no way of ending the loop can lose a tool run.
+        tool_calls: list[ToolCall] = []
         with use_budget(budget or ToolBudget()):
-            return await self._run(prompt, on_tool_call)  # type: ignore[attr-defined]
+            response = await self._run(prompt, on_tool_call, tool_calls)  # type: ignore[attr-defined]
+        earlier = self._checks
+        new = [Check(c.name, target_of(c.input), c.result) for c in tool_calls]
+        self._checks = [*earlier, *new]  # a later message may sum up earlier results
+        has_text = bool(response.content) and not response.error
+        return replace(
+            response,
+            tool_calls=tool_calls,
+            content=finalize(response.content, new, earlier) if has_text else "",
+            checks=section(new, earlier),
+            report=finalize(response.content, self._checks, error=response.error),
+        )
 
 
 async def _process_tool_turn(
@@ -696,9 +745,7 @@ async def _process_tool_turn(
     for block in response_content:
         if block.type != "tool_use":
             continue
-        result = await _execute_tool(block.name, block.input, on_tool_call)
-        tool_calls.append(ToolCall(name=block.name, input=block.input, result=result))
-        logger.info("Tool executed: %s → %d chars", block.name, len(result))
+        result = await _record_tool(block.name, block.input, on_tool_call, tool_calls)
         # The provider gets the stripped text — every subsequent round of
         # this investigation resends the whole message list, and raw
         # coordinates are dead weight to a model. ToolCall.result above
@@ -742,9 +789,7 @@ async def _process_ollama_tool_turn(
     for ollama_tool_call in ollama_msg.tool_calls:
         tool_name = ollama_tool_call.function.name
         tool_input = dict(ollama_tool_call.function.arguments)
-        result = await _execute_tool(tool_name, tool_input, on_tool_call)
-        tool_calls.append(ToolCall(name=tool_name, input=tool_input, result=result))
-        logger.info("Ollama tool executed: %s → %d chars", tool_name, len(result))
+        result = await _record_tool(tool_name, tool_input, on_tool_call, tool_calls)
         messages.append({"role": "tool", "content": result})
 
 
@@ -775,11 +820,11 @@ class OpenOSINTAgent(_BudgetedRun):
     def clear_history(self) -> None:
         """Reset conversation memory."""
         self.history = []
+        self._checks = []
 
-    async def _run(self, prompt: str, on_tool_call: Any = None) -> AgentResponse:
+    async def _run(self, prompt: str, on_tool_call: Any, tool_calls: list[ToolCall]) -> AgentResponse:
         self.history.append({"role": "user", "content": prompt})
         messages: list[dict[str, Any]] = list(self.history)
-        tool_calls: list[ToolCall] = []
         budget = current_budget() or ToolBudget()
         try:
             while True:
@@ -792,17 +837,18 @@ class OpenOSINTAgent(_BudgetedRun):
                 )
                 if response.stop_reason == "end_turn":
                     text = _extract_first_text(response.content)
-                    self.history.append({"role": "assistant", "content": response.content})
-                    return AgentResponse(content=text, tool_calls=tool_calls)
+                    self.history.append({"role": "assistant", "content": response.content or _NO_ANSWER})
+                    return AgentResponse(content=text)
                 if response.stop_reason == "tool_use":
                     messages.append({"role": "assistant", "content": response.content})
                     await _process_tool_turn(messages, tool_calls, on_tool_call, response.content)
                     if budget.denied:
                         return _capped_response(
-                            budget, tool_calls, _extract_first_text(response.content), self.history
+                            budget, _extract_first_text(response.content), self.history
                         )
                 else:
-                    break
+                    why = "the answer reached the length limit" if response.stop_reason == "max_tokens" else "it stopped early"
+                    return AgentResponse(content="", error=why)
         except anthropic.AuthenticationError:
             return AgentResponse(
                 content="",
@@ -825,9 +871,7 @@ class OpenOSINTAgent(_BudgetedRun):
                 error=f"Model '{name}' not found. Check ANTHROPIC_MODEL, or remove it to use the default.",
             )
         except Exception as exc:
-            logger.exception("Unexpected error in Anthropic agent loop.")
-            return AgentResponse(content="", error=str(exc))
-        return AgentResponse(content="", error="Unexpected agent loop exit.")
+            return _failed(exc)
 
 
 # ---------------------------------------------------------------------------
@@ -875,10 +919,17 @@ class OllamaAgent(_BudgetedRun):
     def clear_history(self) -> None:
         """Reset conversation memory."""
         self.history = []
+        self._checks = []
 
-    async def _run(self, prompt: str, on_tool_call: Any = None) -> AgentResponse:
+    async def _run(self, prompt: str, on_tool_call: Any, tool_calls: list[ToolCall]) -> AgentResponse:
+        # The library reads OLLAMA_HOST when it is imported, also when self.host is another address.
+        refused = refusal("OLLAMA_HOST", self.host) or refusal("OLLAMA_HOST", os.environ.get("OLLAMA_HOST"))
+        if refused:
+            return AgentResponse(content="", error=refused)
         try:
             import ollama  # type: ignore
+        except ValueError:  # its text can quote the password
+            return AgentResponse(content="", error="OLLAMA_HOST is not a valid address.")
         except ImportError:
             return AgentResponse(
                 content="",
@@ -902,7 +953,6 @@ class OllamaAgent(_BudgetedRun):
             {"role": "system", "content": _system_prompt()},
             *self.history,
         ]
-        tool_calls: list[ToolCall] = []
         budget = current_budget() or ToolBudget()
 
         try:
@@ -916,11 +966,11 @@ class OllamaAgent(_BudgetedRun):
                 msg = response.message
                 if not msg.tool_calls:
                     text = msg.content or ""
-                    self.history.append({"role": "assistant", "content": text})
-                    return AgentResponse(content=text, tool_calls=tool_calls)
+                    self.history.append({"role": "assistant", "content": text or _NO_ANSWER})
+                    return AgentResponse(content=_marked(text, getattr(response, "done_reason", None)))
                 await _process_ollama_tool_turn(messages, tool_calls, on_tool_call, msg)
                 if budget.denied:
-                    return _capped_response(budget, tool_calls, msg.content or "", self.history)
+                    return _capped_response(budget, msg.content or "", self.history)
         except Exception as exc:
             err_str = str(exc)
             # Surface a clear, actionable error when the Ollama server is not running
@@ -933,11 +983,11 @@ class OllamaAgent(_BudgetedRun):
                     "cannot connect",
                 )
             ):
-                logger.debug("Ollama server unreachable at %s: %s", self.host, err_str)
+                logger.debug("Ollama server unreachable.", exc_info=True)
                 return AgentResponse(
                     content="",
                     error=(
-                        f"[ERROR] Ollama server is not running at {self.host}\n\n"
+                        f"[ERROR] Ollama server is not running at {safe_url(self.host)}\n\n"
                         "Make sure Ollama is installed (https://ollama.com) and running:\n"
                         "  macOS/Linux:  curl -fsSL https://ollama.com/install.sh | sh\n"
                         "  Windows:      https://ollama.com/download/windows\n\n"
@@ -946,8 +996,12 @@ class OllamaAgent(_BudgetedRun):
                         "Then retry:  openosint --provider ollama"
                     ),
                 )
-            logger.exception("Unexpected error in Ollama agent loop.")
-            return AgentResponse(content="", error=err_str)
+            if getattr(exc, "status_code", None) == 404:
+                return AgentResponse(
+                    content="",
+                    error=f"The model '{self.model}' is not installed in Ollama. Install it with: ollama pull {self.model}",
+                )
+            return _failed(exc)
 
 
 # ---------------------------------------------------------------------------
@@ -992,9 +1046,7 @@ async def _process_openai_tool_turn(
             tool_input = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
         except (json.JSONDecodeError, TypeError):
             tool_input = {"input": raw_args}
-        result = await _execute_tool(tool_name, tool_input, on_tool_call)
-        tool_calls.append(ToolCall(name=tool_name, input=tool_input, result=result))
-        logger.info("OpenAI tool executed: %s → %d chars", tool_name, len(result))
+        result = await _record_tool(tool_name, tool_input, on_tool_call, tool_calls)
         messages.append(
             {
                 "role": "tool",
@@ -1031,8 +1083,12 @@ class OpenAICompatibleAgent(_BudgetedRun):
     def clear_history(self) -> None:
         """Reset conversation memory."""
         self.history = []
+        self._checks = []
 
-    async def _run(self, prompt: str, on_tool_call: Any = None) -> AgentResponse:
+    async def _run(self, prompt: str, on_tool_call: Any, tool_calls: list[ToolCall]) -> AgentResponse:
+        refused = refusal("OPENAI_BASE_URL", self.base_url)
+        if refused:
+            return AgentResponse(content="", error=refused)
         try:
             import openai  # type: ignore
         except ImportError:
@@ -1050,7 +1106,6 @@ class OpenAICompatibleAgent(_BudgetedRun):
             {"role": "system", "content": _system_prompt()},
             *self.history,
         ]
-        tool_calls: list[ToolCall] = []
         budget = current_budget() or ToolBudget()
 
         try:
@@ -1067,31 +1122,31 @@ class OpenAICompatibleAgent(_BudgetedRun):
                     return AgentResponse(
                         content="",
                         error=(
-                            f"OpenAI endpoint returned no choices from {self.base_url}. "
+                            f"OpenAI endpoint returned no choices from {safe_url(self.base_url)}. "
                             "Verify the model supports tool/function calling."
                         ),
                     )
                 msg = response.choices[0].message
                 if not msg.tool_calls:
                     text = msg.content or ""
-                    self.history.append({"role": "assistant", "content": text})
-                    return AgentResponse(content=text, tool_calls=tool_calls)
+                    self.history.append({"role": "assistant", "content": text or _NO_ANSWER})
+                    return AgentResponse(content=_marked(text, getattr(response.choices[0], "finish_reason", None)))
                 await _process_openai_tool_turn(messages, tool_calls, on_tool_call, msg)
                 if budget.denied:
-                    return _capped_response(budget, tool_calls, msg.content or "", self.history)
+                    return _capped_response(budget, msg.content or "", self.history)
         except openai.AuthenticationError:
             return AgentResponse(
                 content="",
                 error=(
                     f"Authentication failed for the OpenAI-compatible endpoint at "
-                    f"{self.base_url}.  Check your API key (OPENAI_API_KEY)."
+                    f"{safe_url(self.base_url)}.  Check your API key (OPENAI_API_KEY)."
                 ),
             )
         except openai.APIConnectionError:
             return AgentResponse(
                 content="",
                 error=(
-                    f"[ERROR] Cannot reach the OpenAI-compatible server at {self.base_url}\n\n"
+                    f"[ERROR] Cannot reach the OpenAI-compatible server at {safe_url(self.base_url)}\n\n"
                     "This provider expects a self-hosted OpenAI-compatible gateway "
                     "(LiteLLM, vLLM, LM Studio, llama.cpp, …) — it does NOT talk to "
                     "OpenAI's own API by default. Verify your server is running, e.g.:\n"
@@ -1105,5 +1160,4 @@ class OpenAICompatibleAgent(_BudgetedRun):
                 ),
             )
         except Exception as exc:
-            logger.exception("Unexpected error in OpenAI-compatible agent loop.")
-            return AgentResponse(content="", error=str(exc))
+            return _failed(exc)

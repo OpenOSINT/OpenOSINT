@@ -32,6 +32,9 @@ class Brief:
     pdf_title: str
     hosted_label: str
     access_contact: str
+    top_mm: int = 18
+    bottom_mm: int = 16
+    side_mm: int = 20
 
     @property
     def page(self) -> Path:
@@ -60,6 +63,9 @@ BRIEFS = (
         pdf_title="OpenOSINT for defence: one-page brief",
         hosted_label="B. Hosted Investigator Board, for training only.",
         access_contact=f"Defence access: {EMAIL}, subject “Defence access”",
+        top_mm=11,
+        bottom_mm=8,
+        side_mm=17,
     ),
 )
 
@@ -164,8 +170,8 @@ def build(brief: Brief, blocks: dict[str, list[str]], out: Path) -> int:
         para("For authorised research and investigation only. Passive does not mean anonymous.", sub),
     ]
     out.parent.mkdir(parents=True, exist_ok=True)
-    doc = SimpleDocTemplate(str(out), pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm,
-                            bottomMargin=16 * mm, title=brief.pdf_title,
+    doc = SimpleDocTemplate(str(out), pagesize=A4, leftMargin=brief.side_mm * mm, rightMargin=brief.side_mm * mm, topMargin=brief.top_mm * mm,
+                            bottomMargin=brief.bottom_mm * mm, title=brief.pdf_title,
                             author="Tommaso Bertocchi", subject=brief.url, keywords=fingerprint(blocks))
     doc.build(story)
     return doc.page

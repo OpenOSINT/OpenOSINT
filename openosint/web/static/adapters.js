@@ -4,6 +4,7 @@
  * Each adapter exposes:
  *   chat(messages, tools, signal?)
  *     → Promise<{ text: string|null, toolCalls: [{id, name, input}], stopReason: string }>
+ *     The text of an answer that the provider cut off ends with CUT_OFF.
  *
  *   appendToolResult(messages, call, content)
  *     → new messages array (immutable — never mutates original)
@@ -15,6 +16,41 @@
 // ---------------------------------------------------------------------------
 // Anthropic adapter
 // ---------------------------------------------------------------------------
+
+// Why a provider refused, in our own words: its reply can repeat the request or the key, so it is never shown.
+// Keep in step with openosint/model_errors.py.
+const _BY_STATUS = {
+  400: 'the provider refused the request',
+  401: 'the provider refused the API key',
+  403: 'the provider refused access',
+  404: 'the model or the address was not found',
+  408: 'the request timed out',
+  413: 'the request is too large for the model',
+  429: "the provider's rate limit or quota was reached",
+};
+const _KNOWN = [
+  ['does not support tools', 'this model cannot use tools; choose another one'],
+  ['credit balance', 'the provider says that the credit balance is too low'],
+  ['context length', 'the conversation is too long for this model'],
+  ['prompt is too long', 'the conversation is too long for this model'],
+];
+async function _statusReason(resp) {
+  let body = '';
+  try { body = JSON.stringify(await resp.json()).toLowerCase(); } catch { /* the status is enough */ }
+  const known = _KNOWN.find(([theirs]) => body.includes(theirs))?.[1];
+  const other = resp.status >= 500 ? 'the provider had an internal error' : 'the provider gave an unexpected reply';
+  return `${known || _BY_STATUS[resp.status] || other} (HTTP ${resp.status})`;
+}
+
+// Keep in step with openosint/model_errors.py.
+const CUT_OFF = '⚠ This answer was cut off by the AI provider.';
+const _CUT_OFF_REASONS = ['max_tokens', 'length', 'model_context_window_exceeded'];
+const _marked = (text, toolCalls, reason) =>
+  !toolCalls.length && _CUT_OFF_REASONS.includes(reason) ? `${text || ''}\n\n${CUT_OFF}`.trim() : text;
+
+async function _json(resp) {
+  try { return await resp.json(); } catch { throw new Error('the provider gave an unexpected reply'); }
+}
 
 class AnthropicAdapter {
   constructor({ apiKey, model }) {
@@ -46,22 +82,20 @@ class AnthropicAdapter {
       });
     } catch (err) {
       if (err.name === 'AbortError') throw err;
-      throw new Error(`Anthropic API unreachable: ${err.message}`);
+      throw new Error('the Anthropic API could not be reached');
     }
 
     if (!resp.ok) {
-      let msg = `Anthropic API error ${resp.status}`;
-      try { const d = await resp.json(); msg += ': ' + (d.error?.message || JSON.stringify(d)); } catch {}
-      throw new Error(msg);
+      throw new Error(await _statusReason(resp));
     }
 
-    const data = await resp.json();
+    const data = await _json(resp);
     const text = (data.content || []).filter(b => b.type === 'text').map(b => b.text).join('') || null;
     const toolCalls = (data.content || [])
       .filter(b => b.type === 'tool_use')
       .map(b => ({ id: b.id, name: b.name, input: b.input || {}, _rawContent: data.content }));
 
-    return { text, toolCalls, stopReason: data.stop_reason || 'end_turn', _rawContent: data.content };
+    return { text: _marked(text, toolCalls, data.stop_reason), toolCalls, stopReason: data.stop_reason || 'end_turn', _rawContent: data.content };
   }
 
   appendToolResult(messages, call, content) {
@@ -124,18 +158,16 @@ class OpenAIAdapter {
       });
     } catch (err) {
       if (err.name === 'AbortError') throw err;
-      throw new Error(`OpenAI-compat endpoint unreachable: ${err.message}`);
+      throw new Error('the OpenAI-compatible endpoint could not be reached');
     }
 
     if (!resp.ok) {
-      let msg = `OpenAI-compat error ${resp.status}`;
-      try { const d = await resp.json(); msg += ': ' + (d.error?.message || JSON.stringify(d)); } catch {}
-      throw new Error(msg);
+      throw new Error(await _statusReason(resp));
     }
 
-    const data = await resp.json();
+    const data = await _json(resp);
     const choices = data.choices || [];
-    if (!choices.length) throw new Error('OpenAI-compat returned no choices: ' + JSON.stringify(data).slice(0, 200));
+    if (!choices.length) throw new Error('the endpoint returned no choices; check that the model supports tool calling');
 
     const msg = choices[0].message || {};
     const text = msg.content || null;
@@ -146,7 +178,7 @@ class OpenAIAdapter {
       return { id: tc.id || String(Math.random()), name: tc.function?.name || '', input, _rawCalls: rawCalls };
     });
 
-    return { text, toolCalls, stopReason: toolCalls.length ? 'tool_use' : 'end_turn' };
+    return { text: _marked(text, toolCalls, choices[0].finish_reason), toolCalls, stopReason: toolCalls.length ? 'tool_use' : 'end_turn' };
   }
 
   appendToolResult(messages, call, content) {
@@ -207,16 +239,14 @@ class OllamaAdapter {
       const hint = isCors
         ? ` Ollama may be blocking this origin — start with: OLLAMA_ORIGINS="${window.location.origin}" ollama serve`
         : '';
-      throw new Error(`Ollama unreachable: ${err.message}.${hint}`);
+      throw new Error(`Ollama could not be reached.${hint}`);
     }
 
     if (!resp.ok) {
-      let msg = `Ollama error ${resp.status}`;
-      try { const d = await resp.json(); msg += ': ' + (d.error || JSON.stringify(d)); } catch {}
-      throw new Error(msg);
+      throw new Error(await _statusReason(resp));
     }
 
-    const data = await resp.json();
+    const data = await _json(resp);
     const msg = data.message || {};
     const text = msg.content || null;
     const rawCalls = msg.tool_calls || [];
@@ -226,7 +256,7 @@ class OllamaAdapter {
       return { id: `ollama-${i}`, name: tc.function?.name || '', input };
     });
 
-    return { text, toolCalls, stopReason: toolCalls.length ? 'tool_use' : 'end_turn' };
+    return { text: _marked(text, toolCalls, data.done_reason), toolCalls, stopReason: toolCalls.length ? 'tool_use' : 'end_turn' };
   }
 
   appendToolResult(messages, call, content) {

@@ -281,6 +281,7 @@
 <p>The Bright Data key and zones are created in the <a href="https://get.brightdata.com/openosint-signup?sid1=docs&amp;sid2=docs&amp;utm_source=openosint&amp;utm_medium=docs&amp;utm_campaign=docs">Bright Data dashboard</a> (a free tier is available). That is a referral link: OpenOSINT earns a commission if you sign up through it, at no extra cost to you. Promo code openosintbd: 30% off your first SERP API / Web Unlocker payment, until 2027-03-13.</p>
 <p>These tools need no key: <code>search_email</code>, <code>search_username</code>, <code>search_whois</code>, <code>search_ip</code>, <code>search_domain</code>, <code>generate_dorks</code>, <code>search_paste</code>, <code>search_phone</code>, <code>search_github</code>, <code>search_rdap</code>, <code>search_dns</code>, <code>search_gdelt_geo</code>. Tools that are noisy or touch the target also need <code>--allow-active</code>; see the <a href="/tools/">tools reference</a>.</p>
 <h2 id="behaviour-settings">Behaviour settings</h2>
+<p>In a user name or password inside an address, write <code>/</code> as <code>%2F</code>, <code>#</code> as <code>%23</code> and <code>?</code> as <code>%3F</code>; in a path, write <code>@</code> as <code>%40</code>. An address with one of the first three before an <code>@</code> is refused. This applies to <code>OPENAI_BASE_URL</code>, <code>OLLAMA_HOST</code> and <code>OPENOSINT_PROXY_URL</code>, in releases after 2.41.0.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -294,6 +295,16 @@
 <td><code>OPENOSINT_ALLOW_ACTIVE</code></td>
 <td>off</td>
 <td><code>1</code> enables active tools. Same as <code>--allow-active</code>.</td>
+</tr>
+<tr>
+<td><code>OPENOSINT_PROVIDER</code></td>
+<td>unset</td>
+<td><code>anthropic</code>, <code>ollama</code> or <code>openai</code>: the AI provider for the REPL, <code>multi</code>, the MCP tool <code>investigate_multi</code> and the web chat. <code>--provider</code> overrides it on the command line; in the web interface nothing overrides it, also not a key typed in the browser. In releases after 2.41.0.</td>
+</tr>
+<tr>
+<td><code>OLLAMA_HOST</code>, <code>OLLAMA_MODEL</code></td>
+<td><code>http://localhost:11434</code>, <code>llama3.2</code></td>
+<td>The Ollama server and model. A login in the address (<code>http://user:password@host</code>) works in the web page only, not in the shell, <code>multi</code> or MCP.</td>
 </tr>
 <tr>
 <td><code>OPENOSINT_MAX_TOOL_CALLS</code></td>
@@ -369,6 +380,11 @@
 <td><code>OPENOSINT_NO_BOARD_INVITE</code></td>
 <td>off</td>
 <td><code>1</code> hides the one-time note about the hosted Investigator Board shown after a successful investigation, in every interface. Set it in the environment or in <code>config.env</code>. It is already off with Ollama, and with an OpenAI-compatible endpoint whose address is localhost, a loopback or private address, a <code>.local</code> or <code>.internal</code> name, or any host that is not a well-known hosted API (the list is <code>HOSTED_MODEL_HOSTS</code> in <code>openosint/board_invite.py</code>; api.openai.com is on it). The same rule applies in the web UI.</td>
+</tr>
+<tr>
+<td><code>OPENOSINT_INVESTIGATION_ONLY</code></td>
+<td>off</td>
+<td><code>1</code> switches off the Globe view's satellite background, the update checks of holehe and sherlock, the Investigator Board note and the "Star on GitHub" prompt. Sponsor names stay, and their links go straight to the site without campaign or referral parameters. If an update check cannot be skipped, that search refuses to run. It does not change which tools are on, and does not cover phoneinfoga, whose traffic has not been verified. Set it in the environment or in <code>config.env</code>. In releases after 2.41.0. Details: <a href="https://github.com/OpenOSINT/OpenOSINT/blob/main/docs/self-hosting-for-public-bodies.md">Self-hosting for public bodies</a>.</td>
 </tr>
 </tbody>
 </table></div>
@@ -454,6 +470,14 @@ document.querySelectorAll("pre").forEach(function (pre) {
   pre.appendChild(b);
 });
 </script>
-<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}'></script>
+<script>
+// Analytics on the public site only: a clone, a Docker install or a saved copy of this page loads nothing.
+if (location.hostname === "openosint.tech") {
+  var cf = document.createElement("script");
+  cf.type = "module"; cf.src = "https://static.cloudflareinsights.com/beacon.min.js";
+  cf.setAttribute("data-cf-beacon", '{"token": "8c1e6e8590b649a5803fbbd3356aa7d2"}');
+  document.body.appendChild(cf);
+}
+</script>
 </body>
 </html>

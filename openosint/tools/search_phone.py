@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 
+from openosint import validate
 from openosint.proxy import get_subprocess_env
 from openosint.tool_policy import requires_active
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
@@ -31,17 +32,15 @@ async def _run_phoneinfoga(phone: str, timeout_seconds: int) -> str:
         install_hint=_INSTALL_HINT,
         env=get_subprocess_env(),
     )
-    if not result.stdout:
+    if not result.stdout or result.return_code != 0:
         raise ToolExecutionError(
-            f"phoneinfoga produced no output for '{phone}'. stderr: {result.stderr}"
+            f"phoneinfoga failed (exit code {result.return_code}) for '{phone}'. stderr: {result.stderr}"
         )
     return result.stdout
 
 
 def _format_phone_results(raw: str, phone: str) -> str:
     """Return a structured string suitable for CLI display and LLM consumption."""
-    if not raw:
-        return f"No data found for phone number '{phone}'."
     return f"Phone intelligence for '{phone}':\n\n{raw}"
 
 
@@ -70,12 +69,13 @@ async def run_phone_osint(
     """
     logger.info("Starting phone scan for: %s", phone)
     try:
+        phone = validate.phone(phone)
         raw = await _run_phoneinfoga(phone, timeout_seconds)
         result = _format_phone_results(raw, phone)
         logger.info("Phone scan complete for: %s", phone)
         return result
     except OSINTError as exc:
-        logger.warning("Phone scan failed: %s", exc)
+        logger.info("Phone scan failed: %s", exc)
         return f"Scan error: {exc}"
     except Exception as exc:
         logger.exception("Unexpected error during phone scan.")
