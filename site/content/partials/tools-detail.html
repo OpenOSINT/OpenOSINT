@@ -24,6 +24,16 @@
 
 <hr>
 
+<h2 id="search_leakcheck"><code>search_leakcheck</code></h2>
+<div class="indent">
+<p>Looks up an email address or a username in LeakCheck's breach data (sponsored integration). Without a key it returns the number of matches, the types of field that were exposed, and the names and dates of the breaches. With your own key it also returns the records, and takes phone numbers and domains. Passwords, password hashes, government IDs and payment details are never shown: the result only says <code>[hidden]</code>.</p>
+<p><b>MCP parameters:</b> <code>query</code> (string), <code>search_type</code> (optional: <code>auto</code>, <code>email</code>, <code>username</code>, <code>phone</code> or <code>domain</code>) &nbsp;|&nbsp; <b>Optional:</b> <code>LEAKCHECK_API_KEY</code> (your own key; do not share one between people)</p>
+<p><b>CLI:</b> <code>openosint leakcheck &lt;query&gt; [--type &lt;type&gt;] [--limit &lt;n&gt;] [-t &lt;seconds&gt;]</code></p>
+<p>Every result says which type was searched. Set the type when the detection is wrong, for example for a username that looks like a domain.</p>
+</div>
+
+<hr>
+
 <h2 id="search_breach"><code>search_breach</code></h2>
 <div class="indent">
 <p>Checks data breach exposure via <a href="https://haveibeenpwned.com/API/v3" target="_blank" rel="noopener">HaveIBeenPwned v3 API</a>. Returns breach name, date, and leaked data categories.</p>

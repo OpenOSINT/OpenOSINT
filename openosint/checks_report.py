@@ -68,7 +68,8 @@ _DMARC = r"\bdmarc\b|_dmarc|v=dmarc1"
 _TOPICS: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = tuple(
     (re.compile(pattern, re.IGNORECASE), frozenset(tools))
     for pattern, tools in (
-        (r"breach|\bleak|compromis|\bpwned|violazion|datenleck|fuites? de donn|filtraci", {"search_breach"}),
+        (r"breach|\bleak|compromis|\bpwned|violazion|datenleck|fuites? de donn|filtraci",
+         {"search_breach", "search_leakcheck"}),
         (r"\bpastes?\b|pastebin", {"search_paste"}),
         (r"subdomain|sottodomin", {"search_domain"}),
         (r"\b(social|online|registered|user|linked|associated) (media |network )?(accounts?|profiles?|presence)\b|account registrat",
@@ -379,6 +380,7 @@ def checks_from_text(text: str) -> list[Check]:
 
 def target_of(tool_input: object) -> str:
     """The text a tool was asked about, for the list."""
-    values = tool_input.values() if isinstance(tool_input, dict) else [tool_input]
+    # search_type says what the target is; it is never the target.
+    values = [v for k, v in tool_input.items() if k != "search_type"] if isinstance(tool_input, dict) else [tool_input]
     first = next((v for v in values if isinstance(v, str) and v.strip()), "")
     return re.sub(r"[\s()*,;#]+", " ", first).strip()[:80]

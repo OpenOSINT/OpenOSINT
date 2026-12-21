@@ -38,6 +38,7 @@ from openosint.tools.search_gdelt_geo import run_gdelt_geo_osint, split_geojson_
 from openosint.tools.search_github import run_github_osint
 from openosint.tools.search_ip import run_ip_osint
 from openosint.tools.search_ip2location import run_ip2location_osint
+from openosint.tools.search_leakcheck import KEY_ENV as LEAKCHECK_KEY_ENV, SEARCH_TYPE_SCHEMA, run_leakcheck_osint
 from openosint.tools.search_paste import run_paste_osint
 from openosint.tools.search_phone import run_phone_osint
 from openosint.tools.search_shodan import run_shodan_osint
@@ -126,6 +127,23 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
                 "username": {"type": "string", "description": "Target username or alias."}
             },
             "required": ["username"],
+        },
+    },
+    {
+        "name": "search_leakcheck",
+        "description": (
+            "Look up an email address or a username in LeakCheck's breach data. Sponsored integration. "
+            "Without a key: breach names, dates and exposed field types. With the user's own LEAKCHECK_API_KEY: "
+            "also the records, and phone and domain lookups. Passwords are never returned. "
+            "Never pass a full name."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string", "description": "Email address, username, phone number or domain."},
+                "search_type": SEARCH_TYPE_SCHEMA,
+            },
+            "required": ["query"],
         },
     },
     {
@@ -502,6 +520,10 @@ _TOOL_MAP: dict[str, Any] = {
     "search_email": lambda a: run_email_osint(a["email"], timeout_seconds=120),
     "search_username": lambda a: run_username_osint(a["username"], timeout_seconds=180),
     "search_breach": lambda a: run_breach_osint(a["email"], timeout_seconds=15),
+    # "keyless" is set by the pivot engine only (see pivot.py).
+    "search_leakcheck": lambda a: run_leakcheck_osint(
+        a["query"], a.get("search_type", "auto"), timeout_seconds=30, api_key="" if a.get("keyless") else None
+    ),
     "search_whois": lambda a: run_whois_osint(a["domain"], timeout_seconds=15),
     "search_ip": lambda a: run_ip_osint(a["ip"], timeout_seconds=10),
     "search_domain": lambda a: run_domain_osint(a["domain"], timeout_seconds=120),
@@ -545,8 +567,8 @@ SYSTEM_PROMPT = """You are OpenOSINT, an expert OSINT analyst assistant running 
 
 INVESTIGATION STRATEGY:
 - For a full name target: always start with generate_dorks to discover real identifiers.
-- For an email: run search_email and search_breach.
-- For a username: run search_username and search_paste.
+- For an email: run search_email, search_leakcheck and search_breach.
+- For a username: run search_username, search_leakcheck and search_paste.
 - For a domain: run search_whois, search_rdap, search_domain, and search_dns to reveal subdomains, registration data, DNS records, and email security posture.
 - For an IP: run search_ip and optionally search_shodan or search_censys for open ports/services.
 - For a GitHub username or handle: use search_github to retrieve profile data, repos, and commit-discovered emails.
@@ -559,6 +581,7 @@ INVESTIGATION STRATEGY:
 - For real-time geolocated news coverage of a region or event (no key required): use search_gdelt_geo. If the user has selected a map area, pass its bbox with query "*". Tell the user how far back the result covers.
 - Chain tools intelligently: use findings from each step to decide the next.
 - Never run search_email or search_breach with a full name — only with actual email addresses.
+- Never run search_leakcheck with a full name — only with an email address, username, phone number or domain.
 - Never run search_username with spaces in the name.
 
 REPORTING:
@@ -653,10 +676,14 @@ async def _execute_tool(tool_name: str, tool_input: dict[str, Any], on_tool_call
     return await _TOOL_MAP[tool_name](tool_input)
 
 
+_LEAKCHECK_KEY_STRATEGY = "\n\nLEAKCHECK: a key is set, so for a phone number or a domain, also run search_leakcheck."
+
+
 def _system_prompt() -> str:
     """SYSTEM_PROMPT plus a note that only the offered tools exist in this mode."""
     return (
         SYSTEM_PROMPT
+        + (_LEAKCHECK_KEY_STRATEGY if os.environ.get(LEAKCHECK_KEY_ENV, "").strip() else "")
         + "\n\nAVAILABLE TOOLS: use only the tools you are given; some tools mentioned above may be "
         "disabled in this mode. If a tool result says a tool is disabled, do not retry it; tell the "
         "user how to enable it. Each user request has a tool-call limit; prefer the most informative calls."

@@ -2,7 +2,7 @@
 
 <div align="center">
   <img src="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/docs/assets/logo.svg" alt="OpenOSINT" width="270">
-  <p><strong>OpenOSINT is an open-source OSINT agent for investigators and security researchers: 21 public-source tools behind a natural-language interface, with an MCP server.</strong></p>
+  <p><strong>OpenOSINT is an open-source OSINT agent for investigators and security researchers: 22 public-source tools behind a natural-language interface, with an MCP server.</strong></p>
 </div>
 
 <div align="center">
@@ -76,6 +76,7 @@ What it can look up. Per-tool docs: [openosint.tech/tools](https://openosint.tec
 | [`generate_dorks`](https://openosint.tech/tools/#generate_dorks) | Search-dork URLs for a target | No |
 | [`search_paste`](https://openosint.tech/tools/#search_paste) | Paste-site mentions | No |
 | [`search_github`](https://openosint.tech/tools/#search_github) | Repos, code and users | Optional |
+| [`search_leakcheck`](https://openosint.tech/tools/#search_leakcheck) | Breaches for an email or username (LeakCheck) *(sponsored)* | Optional |
 | [`search_breach`](https://openosint.tech/tools/#search_breach) | Breaches for an email (HaveIBeenPwned) | Yes |
 | [`search_shodan`](https://openosint.tech/tools/#search_shodan) | Open ports and banners | Yes |
 | [`search_censys`](https://openosint.tech/tools/#search_censys) | Hosts and certificates | Yes |

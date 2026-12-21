@@ -65,6 +65,7 @@ from openosint.tools.search_email import run_email_osint  # noqa: E402
 from openosint.tools.search_footprint import run_footprint_osint  # noqa: E402
 from openosint.tools.search_github import run_github_osint  # noqa: E402
 from openosint.tools.search_ip2location import run_ip2location_osint  # noqa: E402
+from openosint.tools.search_leakcheck import DEFAULT_LIMIT, MAX_LIMIT, SEARCH_TYPES, run_leakcheck_osint  # noqa: E402
 from openosint.tools.search_paste import run_paste_osint  # noqa: E402
 from openosint.tools.search_shodan import run_shodan_osint  # noqa: E402
 from openosint.tools.search_username import run_username_osint  # noqa: E402
@@ -129,6 +130,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "  openosint censys 8.8.8.8                   # Censys host lookup\n"
             "  openosint censys example.com               # Censys certificate search\n"
             "  openosint ip2location 8.8.8.8              # IP2Location lookup\n"
+            "  openosint leakcheck target@example.com     # LeakCheck breach lookup\n"
             "  openosint multi targets.txt                 # multi-target from file\n"
             "  openosint multi a@x.com,b@y.com             # multi-target inline\n"
             "  openosint --parallel email target@example.com\n"
@@ -472,6 +474,43 @@ def _build_parser() -> argparse.ArgumentParser:
         help="IPv4 or IPv6 address to check.",
     )
     abuseipdb_cmd.add_argument(
+        "-t",
+        "--timeout",
+        type=int,
+        default=30,
+        metavar="SECONDS",
+        help="Request timeout (default: 30).",
+    )
+
+    # leakcheck
+    leakcheck_cmd = subparsers.add_parser(
+        "leakcheck",
+        help=(
+            "LeakCheck breach lookup for an email or username (no AI, no key needed). "
+            "With your own LEAKCHECK_API_KEY: also records, phone numbers and domains."
+        ),
+    )
+    leakcheck_cmd.add_argument(
+        "query",
+        type=str,
+        metavar="QUERY",
+        help="Email address or username; with a key, also a phone number or domain.",
+    )
+    leakcheck_cmd.add_argument(
+        "--type",
+        dest="search_type",
+        choices=SEARCH_TYPES,
+        default="auto",
+        help="What QUERY is (default: auto, detected from QUERY).",
+    )
+    leakcheck_cmd.add_argument(
+        "--limit",
+        type=int,
+        default=DEFAULT_LIMIT,
+        metavar="N",
+        help=f"Most records or sources to show, 1 to {MAX_LIMIT} (default: {DEFAULT_LIMIT}).",
+    )
+    leakcheck_cmd.add_argument(
         "-t",
         "--timeout",
         type=int,
@@ -1092,6 +1131,21 @@ async def _handle_ip2location(
         _print_result(result)
 
 
+async def _handle_leakcheck(
+    query: str,
+    search_type: str,
+    limit: int,
+    timeout: int,
+    json_output: bool = False,
+) -> None:
+    print(f"[*] LeakCheck lookup: {query}", file=sys.stderr)
+    result = await run_leakcheck_osint(query, search_type, timeout, limit=limit)
+    if json_output:
+        _emit_json(format_tool_result("search_leakcheck", query, result))
+    else:
+        _print_result(result)
+
+
 async def _handle_dorks_live(
     target: str,
     max_dorks: int = 5,
@@ -1502,6 +1556,8 @@ async def _async_main() -> None:
         )
     elif args.command == "abuseipdb":
         await _handle_abuseipdb(args.ip, args.timeout, json_output=json_output)
+    elif args.command == "leakcheck":
+        await _handle_leakcheck(args.query, args.search_type, args.limit, args.timeout, json_output=json_output)
     elif args.command == "ip2location":
         await _handle_ip2location(args.ip, args.timeout, json_output=json_output)
     elif args.command == "search-dorks-live":

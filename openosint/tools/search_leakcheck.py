@@ -35,6 +35,15 @@ logger = logging.getLogger(__name__)
 
 KEY_ENV = "LEAKCHECK_API_KEY"
 SEARCH_TYPES = ("auto", "email", "username", "phone", "domain")
+# The search_type parameter, the same in the agent, the MCP server and the web chat.
+SEARCH_TYPE_SCHEMA = {
+    "type": "string",
+    "enum": list(SEARCH_TYPES),
+    "description": (
+        "What the query is. 'auto' (default) detects it; set it when that would be wrong, "
+        "for example 'username' for a username that looks like a domain."
+    ),
+}
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 1000
 

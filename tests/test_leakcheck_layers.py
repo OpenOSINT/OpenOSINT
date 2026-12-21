@@ -1,0 +1,217 @@
+"""search_leakcheck in every interface: how it is called, and what may reach saved files and the graph."""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from unittest.mock import AsyncMock, patch
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from tests.test_leakcheck import KEY, PUBLIC, ROW, SECRET, Reply, pro
+from tests.test_leakcheck import _no_key_and_no_waiting as _no_key_and_no_waiting
+from tests.test_leakcheck import api as api
+
+from openosint import agent, cli, mcp_server, pivot, repl, session_history
+from openosint import web_server as ws
+from openosint.agent import AgentResponse, ToolCall
+from openosint.checks_report import Check, finalize, target_of
+from openosint.correlation import EntityType, make_entity
+from openosint.extractors import EXTRACTOR_REGISTRY
+from openosint.graph.mapping import map_breach
+from openosint.outcome import Outcome, classify
+from openosint.tools import search_leakcheck as lc
+
+NAME = "search_leakcheck"
+EMAIL = make_entity(EntityType.EMAIL, "example@example.com", 1.0)
+# What must never get past the tool: rows over the limit, and fields that are always hidden.
+ROWS = [{**ROW, "username": f"invented-{i}", "source": {"name": f"Shop-{i}"}} for i in range(5)]
+NOT_SHOWN = [SECRET, "000-FAKE", "Nowhere", *(f"{word}-{i}" for word in ("invented", "Shop") for i in (2, 3, 4))]
+
+
+@pytest.fixture
+async def shown(api):
+    """A keyed answer with 5 rows, of which 2 are shown."""
+    api.reply = Reply(pro(*ROWS))
+    return await lc.run_leakcheck_osint("example@example.com", api_key=KEY, limit=2)
+
+
+def assert_clean(text: str) -> None:
+    assert not [value for value in NOT_SHOWN if value in text]
+
+
+# --- the graph ---------------------------------------------------------------
+
+
+async def test_only_breach_names_of_shown_rows_become_entities(shown):
+    entities, relationships = EXTRACTOR_REGISTRY[NAME](shown, EMAIL)
+    assert [(e.type, e.value) for e in entities] == [(EntityType.ORG, "Shop-0"), (EntityType.ORG, "Shop-1")]
+    assert {(r.kind, r.source_tool) for r in relationships} == {("found_in_breach", NAME)}
+    assert_clean(repr(entities) + repr(relationships))
+
+
+async def test_keyless_sources_become_entities_once(api):
+    twice = {**PUBLIC, "sources": [*PUBLIC["sources"], PUBLIC["sources"][0], {"date": "2020"}]}
+    api.reply = Reply(twice)
+    entities, _ = EXTRACTOR_REGISTRY[NAME](await lc.run_leakcheck_osint("example"), EMAIL)
+    assert [e.value for e in entities] == ["Invented Shop", "Madeup.example"]
+
+
+async def test_the_statement_graph_gets_breach_names_only(shown):
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    result = map_breach(shown, EMAIL, run_id="r", collected_at=now, tool=NAME)
+    text = repr([(s.dataset, s.prop, s.value) for s in result.statements]) + repr(result.provenance)
+    assert "Shop-0" in text and "Shop-1" in text and "openosint:leakcheck" in text
+    assert "invented-" not in text  # not even the shown rows' values
+    assert_clean(text)
+    username = make_entity(EntityType.USERNAME, "example", 1.0)
+    assert not map_breach(shown, username, run_id="r", collected_at=now, tool=NAME).statements
+
+
+async def test_pivot_is_keyless_even_with_a_key(api, monkeypatch):
+    monkeypatch.setenv("LEAKCHECK_API_KEY", KEY)
+    for seed in ("example@example.com", "example"):
+        api.calls.clear()
+        api.reply = Reply(PUBLIC)
+        graph = json.loads((await _pivot(seed, monkeypatch)).to_json())
+        ((url, kwargs),) = api.calls
+        assert url == lc._PUBLIC_URL and KEY not in repr(kwargs)
+        assert "Invented Shop" in json.dumps(graph)
+
+
+async def _pivot(seed, monkeypatch):
+    monkeypatch.setattr(pivot, "_TOOL_ROUTES", {k: [t for t in v if t == NAME] for k, v in pivot._TOOL_ROUTES.items()})
+    return await pivot.investigate_graph(seed, max_depth=1)
+
+
+def test_pivot_routes_email_and_username_only():
+    assert {k for k, v in pivot._TOOL_ROUTES.items() if NAME in v} == {EntityType.EMAIL, EntityType.USERNAME}
+
+
+# --- session history and saved reports ---------------------------------------
+
+
+async def test_session_history_and_report_hold_nothing_hidden(shown, monkeypatch, tmp_path):
+    call = ToolCall(NAME, {"search_type": "email", "query": "example@example.com"}, shown)
+    report = finalize("## Summary\n" + "Found in two breaches. " * 20, [Check(NAME, target_of(call.input), shown)])
+    response = AgentResponse(content=report, tool_calls=[call], report=report)
+    monkeypatch.setattr(session_history, "HISTORY_DIR", tmp_path / "history")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(repl.console, "print", lambda *a, **k: None)
+    session = _repl_session(response)
+    await session._run_investigation("check example@example.com")
+    session._save_session()
+    saved = {p.name: p.read_text(encoding="utf-8") for p in tmp_path.rglob("*") if p.is_file()}
+    (record,) = [json.loads(text) for name, text in saved.items() if name.endswith("_session.json")]
+    assert record["tools_used"] == [NAME] and record["targets"] == ["example@example.com"]
+    assert len(saved) == 2, "the session record and the report"
+    for text in saved.values():
+        assert_clean(text)
+
+
+def _repl_session(response):
+    session = object.__new__(repl.OpenOSINTRepl)
+    vars(session).update(
+        _agent=type("Agent", (), {"run": AsyncMock(return_value=response)})(),
+        _provider="ollama", _openai_base_url="", _session_prompts=[], _session_tools=[], _session_targets=[],
+        _key_prompted=set(), _last_response="", _session_report_path="", _is_pdf_disabled=True,
+        _session_start=datetime(2026, 1, 1),
+    )
+    return session
+
+
+# --- how each interface calls it ---------------------------------------------
+
+
+@pytest.mark.parametrize("handler", [agent._TOOL_MAP[NAME], mcp_server._HANDLERS[NAME][0]])
+async def test_ai_and_mcp_can_set_the_type(api, handler):
+    out = await handler({"query": "example.com", "search_type": "username"})
+    assert "Searched as: username (as requested)" in out
+    api.calls.clear()
+    assert classify(await handler({"query": "example", "search_type": "password"})) is Outcome.NOT_CHECKED
+    assert api.calls == []
+
+
+def test_every_schema_offers_the_same_types():
+    ours = next(t for t in agent.TOOL_DEFINITIONS if t["name"] == NAME)["input_schema"]
+    mcp = next(t for t in mcp_server._all_tools() if t.name == NAME).inputSchema
+    web = next(t for t in ws._CLAUDE_TOOLS if t["name"] == NAME)["input_schema"]
+    for schema in (ours, mcp, web):
+        assert schema["properties"]["search_type"]["enum"] == list(lc.SEARCH_TYPES)
+        assert "search_type" not in schema["required"]
+
+
+def test_the_agent_offers_phone_and_domain_only_with_a_key(monkeypatch):
+    assert "phone number or a domain, also run search_leakcheck" not in agent._system_prompt()
+    monkeypatch.setenv("LEAKCHECK_API_KEY", KEY)
+    assert "phone number or a domain, also run search_leakcheck" in agent._system_prompt()
+
+
+def test_the_type_is_never_taken_for_the_target():
+    assert target_of({"search_type": "username", "query": "example"}) == "example"
+    assert ws._tool_call_args({"search_type": "username", "value": "example"}) == ("example", "username")
+    assert ws._tool_call_args({"search_type": "username"}) == ("", "username")
+    assert ws._tool_call_args({"input": "example"}) == ("example", "auto")
+
+
+def test_cli(api, capsys):
+    argv = ["openosint", "--json", "leakcheck", "example.com", "--type", "username", "--limit", "1", "-t", "7"]
+    with patch("sys.argv", argv):
+        cli.main()
+    data = json.loads(capsys.readouterr().out)
+    assert data["tool"] == NAME and data["target"] == "example.com"
+    assert "Showing 1 of the 2 sources" in json.dumps(data)
+    assert api.calls[0][1]["timeout"] == 7
+
+
+def test_cli_refuses_an_unknown_type(api, capsys):
+    with patch("sys.argv", ["openosint", "leakcheck", "example", "--type", "password"]), pytest.raises(SystemExit):
+        cli.main()
+    assert api.calls == []
+
+
+# --- the web server ----------------------------------------------------------
+
+
+async def _post(body, host="127.0.0.1", path=f"/api/run/{NAME}"):
+    ws._RATE_STORE.clear()
+    app = ws.create_app(host=host)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://127.0.0.1") as client:
+        return await (client.get(path) if body is None else client.post(path, json=body))
+
+
+async def test_web_run_passes_the_type_and_the_callers_key(api):
+    api.reply = Reply(pro(ROW))
+    answer = (await _post({"input": "example.com", "search_type": "username", "api_keys": {"LEAKCHECK_API_KEY": KEY}})).json()
+    assert answer["outcome"] == "found" and "Searched as: username" in answer["output"]
+    assert api.calls[0][1]["headers"]["X-API-Key"] == KEY and KEY not in json.dumps(answer)
+
+
+@pytest.mark.parametrize("search_type", ["password", "hash", "origin", "keyword", "phash", "", "EMAIL"])
+async def test_web_run_refuses_other_types_before_any_request(api, search_type):
+    answer = (await _post({"input": "example", "search_type": search_type})).json()
+    assert answer["outcome"] == "not_checked" and "Invalid search type" in answer["output"]
+    assert await ws._run_tool(NAME, "example", search_type=search_type or "x") == answer["output"]
+    assert api.calls == []
+
+
+@pytest.mark.parametrize("search_type", ["username", "password"])
+async def test_the_restricted_block_comes_before_the_type_check(api, search_type):
+    body = {"input": "example", "search_type": search_type, "api_keys": {"LEAKCHECK_API_KEY": KEY}}
+    reply = await _post(body, host="0.0.0.0")
+    assert reply.status_code == 403 and "Breach-data lookups are disabled" in reply.json()["output"]
+    stream = await _post(None, host="0.0.0.0", path=f"/api/stream/{NAME}?input=example")
+    assert "Breach-data lookups are disabled" in stream.text
+    assert api.calls == []
+
+
+# --- the list of checks ------------------------------------------------------
+
+
+@pytest.mark.parametrize("claim", ["No data breaches were found.", "The address has not been leaked."])
+def test_a_breach_claim_needs_a_leakcheck_answer_or_another_breach_check(claim):
+    answered = Check(NAME, "example", "No matches in LeakCheck for 'example'.")
+    failed = Check(NAME, "example", "Scan error: LeakCheck returned HTTP 500.")
+    assert claim in finalize(claim, [answered])
+    assert claim not in finalize(claim, [failed])
+

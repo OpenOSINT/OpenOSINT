@@ -157,7 +157,7 @@ function _keysForTool(tool, allToolKeys) {
 const _NOT_CHECKED = 'not_checked';
 const _outcome = data => (['found', 'not_found'].includes(data?.outcome) ? data.outcome : _NOT_CHECKED);
 
-async function _callTypeA(tool, inputValue, toolKeys, outerSignal) {
+async function _callTypeA(tool, inputValue, toolKeys, outerSignal, searchType) {
   const base = (window.OPENOSINT_CONFIG?.proxyBaseUrl || '').replace(/\/$/, '');
   const apiKeys = _keysForTool(tool, toolKeys);
 
@@ -173,7 +173,7 @@ async function _callTypeA(tool, inputValue, toolKeys, outerSignal) {
     resp = await fetch(`${base}/api/run/${tool.name}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ input: inputValue, timeout: 120, api_keys: apiKeys }),
+      body: JSON.stringify({ input: inputValue, timeout: 120, api_keys: apiKeys, search_type: searchType }),
       signal: ac.signal,
     });
   } catch (err) {
@@ -308,7 +308,7 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
       const tool = toolMap[call.name];
       const inputValue =
         call.input?.input ||
-        Object.values(call.input || {}).find(v => typeof v === 'string') ||
+        Object.entries(call.input || {}).find(([k, v]) => k !== 'search_type' && typeof v === 'string')?.[1] ||
         '';
 
       if (!(await report('running', '', { tool: call.name, input: String(inputValue) }))) return;
@@ -334,7 +334,7 @@ export async function runAgentLoop(message, history, adapterSettings, toolKeys, 
         onEvent({ type: 'tool_demo_badge', tool: call.name });
       } else {
         // Type-A: proxy call.
-        const result = await _callTypeA(tool, inputValue, toolKeys, outerSignal);
+        const result = await _callTypeA(tool, inputValue, toolKeys, outerSignal, call.input?.search_type && String(call.input.search_type));
 
         if (result.keyRequired) {
           const output = 'Error: an API key is missing';

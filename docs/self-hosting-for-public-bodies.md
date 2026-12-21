@@ -13,7 +13,7 @@ for public sources, and the project is maintained by one person.
 | How | reading OpenOSINT's own code, and recording the traffic of single commands on Linux (Docker) |
 | Traffic recorded | the tools that need no API key, `exposure`, sherlock 0.16.2, holehe 1.61, sublist3r 1.0, the web interface |
 | **Not verified** | **phoneinfoga** (`search_phone`): its traffic was never recorded |
-| **Not verified** | calls that need an API key: `search_breach`, `search_shodan`, `search_censys`, `search_virustotal`, `search_abuseipdb`, `search_ip2location`, `search_footprint`, `scrape_url`. Their hosts below come from the code or from the source's own library |
+| **Not verified** | `search_leakcheck`, added after this check, and calls that need an API key: `search_breach`, `search_shodan`, `search_censys`, `search_virustotal`, `search_abuseipdb`, `search_ip2location`, `search_footprint`, `scrape_url`. Their hosts below come from the code or from the source's own library |
 | **Not verified** | traffic on macOS and Windows; nothing was tested on Windows |
 
 This is the project's own check, not an independent audit. The lists name the hosts we know of. Other versions
@@ -70,6 +70,7 @@ Only when a person, or the AI model acting on a person's request, runs the tool.
 | `search_ip` | `ipinfo.io` | passive |
 | `search_ip2location` | `api.ip2location.io` | passive |
 | `search_abuseipdb` | `api.abuseipdb.com` | passive |
+| `search_leakcheck` | `leakcheck.io`; receives the email address or username in clear (with a key, also a phone number or domain). `investigate_graph` runs it too, always without the key | passive |
 | `search_breach` | `haveibeenpwned.com` | passive |
 | `search_github` | `api.github.com` | passive |
 | `search_paste` | `psbdmp.ws` | passive |

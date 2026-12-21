@@ -6,6 +6,9 @@ search_username:
   method: sherlock
   finds: Accounts across 300+ platforms (noisy, off by default)
   binary: sherlock
+search_leakcheck:
+  method: LeakCheck API
+  finds: Breaches for an email or username (sponsored)
 search_breach:
   method: HaveIBeenPwned API
   finds: Data breach exposure

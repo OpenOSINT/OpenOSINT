@@ -78,7 +78,7 @@ def test_every_tool_module_is_known():
     labeled_modules = {
         "generate_dorks", "scrape_url", "search_abuseipdb", "search_breach", "search_censys", "search_dns",
         "search_domain", "search_dorks_live", "search_email", "search_footprint", "search_gdelt_geo",
-        "search_github", "search_ip", "search_ip2location", "search_paste", "search_phone", "search_rdap",
+        "search_github", "search_ip", "search_ip2location", "search_leakcheck", "search_paste", "search_phone", "search_rdap",
         "search_shodan", "search_username", "search_virustotal", "search_whois",
         # helpers, not tools
         "exceptions", "gdelt_gkg", "search_gdelt_doc", "sherlock_exclusions",

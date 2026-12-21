@@ -64,8 +64,8 @@ def _detect_entity_type(value: str) -> Entity:
 # ---------------------------------------------------------------------------
 
 _TOOL_ROUTES: dict[EntityType, list[str]] = {
-    EntityType.EMAIL: ["search_email", "search_breach", "search_footprint"],
-    EntityType.USERNAME: ["search_username", "search_github", "search_footprint"],
+    EntityType.EMAIL: ["search_email", "search_breach", "search_footprint", "search_leakcheck"],
+    EntityType.USERNAME: ["search_username", "search_github", "search_footprint", "search_leakcheck"],
     EntityType.DOMAIN: ["search_dns", "search_whois", "search_domain", "search_footprint"],
     EntityType.IP: ["search_ip", "search_shodan", "search_abuseipdb"],
     EntityType.PHONE: ["search_phone", "search_footprint"],
@@ -117,9 +117,11 @@ def _get_routable_tools(entity: Entity) -> list[str]:
 def _build_arg_map(tool_name: str, entity: Entity) -> dict[str, Any]:
     """Map entity value to the correct parameter name expected by each tool."""
     value = entity.value
-    param_map: dict[str, dict[str, str]] = {
+    param_map: dict[str, dict[str, Any]] = {
         "search_email": {"email": value},
         "search_breach": {"email": value},
+        # Keyless even when a key is set: the graph only takes breach names, so records are never fetched.
+        "search_leakcheck": {"query": value, "search_type": entity.type.value, "keyless": True},
         "search_username": {"username": value},
         "search_github": {"query": value},
         "search_dns": {"domain": value},

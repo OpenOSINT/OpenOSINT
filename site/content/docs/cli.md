@@ -47,6 +47,7 @@ Each needs the API key named in [Configuration](/docs/configuration/).
 | `openosint virustotal TARGET [-t N]` | `VIRUSTOTAL_API_KEY` | IP, domain, URL or file hash |
 | `openosint censys TARGET [-t N]` | `CENSYS_API_ID`, `CENSYS_SECRET` | IP gives a host view; a domain gives a certificate search |
 | `openosint abuseipdb IP [-t N]` | `ABUSEIPDB_API_KEY` | Abuse confidence score and reports |
+| `openosint leakcheck QUERY [--type T] [--limit N] [-t N]` | `LEAKCHECK_API_KEY` (optional) | Breaches for an email or username. With your own key also records, phone numbers and domains |
 | `openosint ip2location IP [-t N]` | `IP2LOCATION_API_KEY` | Geolocation, ISP, VPN, proxy, Tor and datacenter flags |
 | `openosint github QUERY [-t N]` | `GITHUB_TOKEN` (optional) | Profile, repos, commit-discovered emails, or a keyword search |
 | `openosint search-dorks-live TARGET [--max-dorks N] [-t N]` | Bright Data key and SERP zone | Live Google results for dork queries. Default 5, max 12; each is billable |

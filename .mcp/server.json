@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.OpenOSINT/openosint",
   "title": "OpenOSINT",
-  "description": "AI-powered OSINT agent & MCP server. 21 tools: email, breach, IP, WHOIS, DNS, Shodan, GitHub & more.",
+  "description": "AI-powered OSINT agent & MCP server. 22 tools: email, breach, IP, WHOIS, DNS, Shodan, GitHub & more.",
   "version": "2.42.0",
   "websiteUrl": "https://openosint.tech",
   "repository": {
@@ -36,6 +36,13 @@
         {
           "name": "IPINFO_TOKEN",
           "description": "ipinfo.io token for higher IP lookup rate limits (search_ip tool)",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "LEAKCHECK_API_KEY",
+          "description": "Your own LeakCheck API key (search_leakcheck tool). Email and username lookups work without it",
           "isRequired": false,
           "isSecret": true,
           "format": "string"

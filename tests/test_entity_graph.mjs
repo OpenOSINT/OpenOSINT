@@ -112,6 +112,21 @@ console.log('\nsearch_breach');
 }
 
 // ---------------------------------------------------------------------------
+// search_leakcheck (the shape of _format_pro in search_leakcheck.py)
+// ---------------------------------------------------------------------------
+console.log('\nsearch_leakcheck');
+{
+  const output = `[LeakCheck] Mode: Pro API v2, with your API key. Quota left: 9\n[LeakCheck] Searched as: username (as requested). To search another type, set it.\n[LeakCheck] Rows returned by the source: 5. Rows shown: 2.\n[LeakCheck] Source: Invented Shop (2019-07)\n[LeakCheck]   username: invented-0\n[LeakCheck]   password: [hidden]\n[LeakCheck]   city: [not shown]\n[LeakCheck] Source: Made (up).example (no date given)\n[LeakCheck]   name: Source: Fake (2020)`;
+  const { nodes, edges } = extractEntities('search_leakcheck', 'example', output);
+  assert(nodes.map(n => `${n.type}|${n.label}`).join() === 'breach|Invented Shop,breach|Made (up).example', 'only breach names become nodes');
+  assert(nodes[0].data.date === '2019-07', 'breach date preserved');
+  assertEdge(edges, 'breached in');
+  assert(edges[0].source === makeTargetNode('example').id, 'edge sources from the username node');
+  assert(!/invented-0|hidden|Fake/.test(JSON.stringify({ nodes, edges })), 'no row value in the graph');
+  assert(extractEntities('search_leakcheck', 'example', "No matches in LeakCheck for 'example'.").nodes.length === 0, 'nothing found: no nodes');
+}
+
+// ---------------------------------------------------------------------------
 // search_dns (verbatim from _build_output in search_dns.py)
 // ---------------------------------------------------------------------------
 console.log('\nsearch_dns');
