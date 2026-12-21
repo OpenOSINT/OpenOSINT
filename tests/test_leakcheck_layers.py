@@ -169,6 +169,76 @@ def test_cli(api, capsys):
     assert api.calls[0][1]["timeout"] == 7
 
 
+# --- the line that offers full records ---------------------------------------
+
+OFFER = "Full records with your own key: https://leakcheck.io/?from=gh_openosint"
+
+
+def _cli(capsys, *argv) -> str:
+    with patch("sys.argv", ["openosint", *argv]):
+        try:
+            cli.main()
+        except SystemExit:
+            pass  # a failed check exits with 1
+    return capsys.readouterr().out
+
+
+async def _mcp(**arguments) -> str:
+    return "\n".join(block.text for block in (await mcp_server.call_tool(NAME, arguments)).content)
+
+
+def test_the_cli_offers_full_records_once(api, capsys):
+    assert _cli(capsys, "leakcheck", "example").splitlines().count(OFFER) == 1
+
+
+async def test_the_mcp_server_offers_full_records_once(api):
+    assert (await _mcp(query="example")).splitlines().count(OFFER) == 1
+
+
+async def test_the_offer_has_no_referral_in_investigation_only_mode(api, monkeypatch):
+    monkeypatch.setenv("OPENOSINT_INVESTIGATION_ONLY", "1")
+    out = await _mcp(query="example")
+    assert "Full records with your own key: https://leakcheck.io/" in out.splitlines() and "from=" not in out
+
+
+@pytest.mark.parametrize("reply,key,query", [
+    (Reply({"success": False, "error": "Not found"}), "", "example"),
+    (Reply({}, 500), "", "example"),
+    (Reply(PUBLIC), "", "example.com"),
+    (Reply(pro(ROW)), KEY, "example"),
+], ids=["no matches", "failed", "needs a key", "has a key"])
+async def test_no_offer_without_keyless_matches(api, monkeypatch, reply, key, query):
+    monkeypatch.setenv("LEAKCHECK_API_KEY", key)
+    api.reply = reply
+    assert "Full records" not in await _mcp(query=query)
+
+
+async def test_the_offer_stays_out_of_json_the_ai_agent_and_the_web_page(api, capsys):
+    outputs = [
+        await _mcp(query="example", json_output=True),
+        await agent._TOOL_MAP[NAME]({"query": "example"}),
+        await ws._run_tool(NAME, "example"),
+        (await _post({"input": "example"})).text,
+        (await _post(None, path=f"/api/stream/{NAME}?input=example")).text,
+    ]
+    assert not [out for out in outputs if "Full records" in out]
+
+
+def test_the_offer_stays_out_of_json_on_the_command_line(api, capsys):
+    assert "Full records" not in _cli(capsys, "--json", "leakcheck", "example")
+
+
+async def test_the_offer_adds_nothing_to_the_graph_or_the_checks(api):
+    """Even if a printed result is fed back in."""
+    result = await lc.run_leakcheck_osint("example@example.com")
+    printed = lc.with_key_offer(result)
+    assert printed != result
+    assert EXTRACTOR_REGISTRY[NAME](printed, EMAIL) == EXTRACTOR_REGISTRY[NAME](result, EMAIL)
+    assert classify(printed) is classify(result)
+    lists = [finalize("", [Check(NAME, "example@example.com", text)]) for text in (result, printed)]
+    assert lists[0] == lists[1] and "Full records" not in lists[1]
+
+
 def test_cli_refuses_an_unknown_type(api, capsys):
     with patch("sys.argv", ["openosint", "leakcheck", "example", "--type", "password"]), pytest.raises(SystemExit):
         cli.main()
@@ -291,7 +361,7 @@ async def test_behind_a_trusted_proxy_a_caller_may_use_their_own_key(api, truste
 async def test_the_integration_page_shows_what_the_tool_prints(api, reply, key):
     page = (ROOT / "docs/integrations/leakcheck.md").read_text(encoding="utf-8")
     api.reply = Reply(reply)
-    assert f"```\n{await lc.run_leakcheck_osint('example@example.com', api_key=key)}\n```" in page
+    assert f"```\n{lc.with_key_offer(await lc.run_leakcheck_osint('example@example.com', api_key=key))}\n```" in page
 
 
 def test_every_leakcheck_sign_up_link_is_the_sponsors_exact_address():

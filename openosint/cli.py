@@ -65,7 +65,7 @@ from openosint.tools.search_email import run_email_osint  # noqa: E402
 from openosint.tools.search_footprint import run_footprint_osint  # noqa: E402
 from openosint.tools.search_github import run_github_osint  # noqa: E402
 from openosint.tools.search_ip2location import run_ip2location_osint  # noqa: E402
-from openosint.tools.search_leakcheck import DEFAULT_LIMIT, MAX_LIMIT, SEARCH_TYPES, run_leakcheck_osint  # noqa: E402
+from openosint.tools.search_leakcheck import DEFAULT_LIMIT, MAX_LIMIT, SEARCH_TYPES, run_leakcheck_osint, with_key_offer  # noqa: E402
 from openosint.tools.search_paste import run_paste_osint  # noqa: E402
 from openosint.tools.search_shodan import run_shodan_osint  # noqa: E402
 from openosint.tools.search_username import run_username_osint  # noqa: E402
@@ -1143,7 +1143,7 @@ async def _handle_leakcheck(
     if json_output:
         _emit_json(format_tool_result("search_leakcheck", query, result))
     else:
-        _print_result(result)
+        _print_result(with_key_offer(result))
 
 
 async def _handle_dorks_live(

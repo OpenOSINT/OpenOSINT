@@ -64,6 +64,8 @@ Setting it means you choose to serve credentialed lookups to whoever your revers
 - Send your own key with the request. A LeakCheck key saved in the page's Settings is stored on the server, so it is not used either. Call the API: `POST /api/run/search_leakcheck` with `{"input": "example.com", "api_keys": {"LEAKCHECK_API_KEY": "your-key"}}`.
 - Use the command line, which reads the key as usual: `openosint leakcheck example.com`.
 
+LeakCheck does permit an organisation to use its own key behind its own reverse proxy if only its own staff can reach the instance, never clients, contractors or the public. The web UI does not support this yet. Until it does, staff can use the CLI or the [MCP server](/docs/mcp/).
+
 ## Docker
 
 ```bash

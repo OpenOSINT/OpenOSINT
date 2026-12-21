@@ -27,7 +27,7 @@ import requests
 from openosint import __version__, validate
 from openosint.proxy import ProxyConfigError, get_requests_proxies
 from openosint.regexes import detect_entity_kind
-from openosint.settings_catalog import missing_keys_message
+from openosint.settings_catalog import key_links, missing_keys_message
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
 from openosint.utils import network_reason
 
@@ -55,10 +55,12 @@ _KEYLESS_TYPES = ("email", "username")
 _MAX_VALUE_LENGTH = 200
 _MAX_BODY_BYTES = 5_000_000  # after decompression; the largest reply seen was 0.42 MB, for 2,071 rows
 _CHUNK_BYTES = 65_536
-_PUBLIC_COUNT_CAP = 1000
+_PUBLIC_COUNT_CAP = 1000  # usernames only; the count for an email is exact
+_PUBLIC_MODE = "public API, without a key"
 
 _HEADER_SAFE_RE = re.compile(r"[\x21-\x7e]+")  # the key's real format is not documented
 _EMAIL_HASH_RE = re.compile(r"[0-9a-fA-F]{24}|[0-9a-fA-F]{64}")
+_PHONE_DIGITS_RE = re.compile(r"[0-9]{6,}")
 
 _FLAGS = ("unverified", "passwordless", "compilation")
 # The fields LeakCheck documents. Rows also carry others (seen: ssn, ip, city): named, never shown.
@@ -133,15 +135,18 @@ def _type_line(kind: str, search_type: str) -> str:
     )
 
 
-def _error_reason(status: int, body: object) -> str:
+def _error_reason(status: int, body: object, kind: str | None) -> str:
     """Our own words for a refused request; LeakCheck's text could repeat the key or the query."""
+    # A key in the wrong format gets a 400, a well-formed unknown key a 401.
     told = str(body.get("error", "")).lower() if isinstance(body, dict) else ""
     if status == 401 or (status == 400 and "x-api-key" in told):
         return "LeakCheck did not accept the API key."
     if status == 403 and "limit" in told:
         return "the query quota of your LeakCheck plan is used up."
+    if status == 403 and kind == "domain":
+        return "domain search needs LeakCheck's Enterprise plan."
     if status == 403 and "plan" in told:
-        return "this lookup needs an active paid plan (domain searches may need a higher one)."
+        return "this lookup needs an active paid plan."
     if status == 429:
         return "LeakCheck's rate limit was exceeded. Wait a moment, then run this again."
     return f"LeakCheck returned HTTP {status}."
@@ -175,12 +180,12 @@ def _get(url: str, params: dict, headers: dict, timeout: int) -> object:
     except requests.RequestException as exc:
         raise OSINTError(f"Network error querying LeakCheck: {network_reason(exc)}") from exc
     if status != 200:
-        raise ToolExecutionError(_error_reason(status, body))
+        raise ToolExecutionError(_error_reason(status, body, params.get("type")))
     return body
 
 
 def _is_public_not_found(body: object) -> bool:
-    """The public API answers a target it does not know with success: false and this exact error."""
+    """LeakCheck's normal reply for an unknown target. Any other success: false means it did not accept the value."""
     if not isinstance(body, dict) or body.get("success") is not False:
         return False
     return str(body.get("error")).strip().casefold() == "not found"
@@ -189,7 +194,7 @@ def _is_public_not_found(body: object) -> bool:
 def _require_answer(body: object, list_name: str) -> list[dict]:
     """The rows or sources of a usable reply. ``found`` and the list must agree."""
     if isinstance(body, dict) and body.get("success") is False:
-        raise ToolExecutionError("LeakCheck answered with an error, so nothing is known about this target.")
+        raise ToolExecutionError("LeakCheck did not accept this value, so nothing is known about this target.")
     found = body.get("found") if isinstance(body, dict) and body.get("success") is True else None
     if isinstance(found, int) and not isinstance(found, bool):
         items = body.get(list_name, [] if found == 0 and list_name == "sources" else None)
@@ -232,9 +237,9 @@ def _row_lines(row: dict) -> list[str]:
     return lines + [f"[LeakCheck]   {detail}" for detail in details]
 
 
-def _format_public(body: dict, sources: list[dict], limit: int) -> list[str]:
+def _format_public(body: dict, sources: list[dict], kind: str, limit: int) -> list[str]:
     fields, found = body.get("fields"), body["found"]
-    note = " (the public endpoint may cap this count)" if found == _PUBLIC_COUNT_CAP else ""
+    note = " (the public endpoint may cap this count)" if kind == "username" and found == _PUBLIC_COUNT_CAP else ""
     lines = [
         f"[LeakCheck] Matches: {found}{note}",
         f"[LeakCheck] Exposed field types: {_clean(fields) if isinstance(fields, list) and fields else 'not given'}",
@@ -245,8 +250,9 @@ def _format_public(body: dict, sources: list[dict], limit: int) -> list[str]:
     return lines
 
 
-def _format_pro(rows: list[dict], limit: int) -> list[str]:
-    """Only the rows shown leave this function: on email searches the API ignores the limit and sends them all."""
+def _format_pro(rows: list[dict], kind: str, limit: int) -> list[str]:
+    """Only the rows shown leave this function. The API's limit counts matched addresses, not rows, so an
+    email search returns every row for that address."""
     shown = rows[:limit]
     lines = [
         f"[LeakCheck] Rows returned by the source: {len(rows)}. Rows shown: {len(shown)}.",
@@ -254,8 +260,8 @@ def _format_pro(rows: list[dict], limit: int) -> list[str]:
     ]
     if len(rows) > limit:
         lines.append("[LeakCheck] Raise the limit to see more.")
-    elif len(rows) == limit:
-        lines.append(f"[LeakCheck] This is as many rows as were requested ({limit}). There may be more that were not requested.")
+    elif len(rows) == limit and kind != "email":
+        lines.append(f"[LeakCheck] LeakCheck was asked for at most {limit} matches. There may be more.")
     return lines
 
 
@@ -265,14 +271,14 @@ def _lookup(value: str, kind: str, key: str, limit: int, timeout: int) -> tuple[
         _PUBLIC_THROTTLE.wait()
         body = _get(_PUBLIC_URL, {"check": value}, {}, timeout)
         sources = [] if _is_public_not_found(body) else _require_answer(body, "sources")
-        mode = "public API, without a key (names sources and field types, never values)"
-        return mode, _format_public(body, sources, limit) if sources else []
+        mode = f"{_PUBLIC_MODE} (names sources and field types, never values)"
+        return mode, _format_public(body, sources, kind, limit) if sources else []
     _PRO_THROTTLE.wait()
     body = _get(_PRO_URL + quote(value, safe=""), {"type": kind, "limit": limit}, {"X-API-Key": key}, timeout)
     rows = _require_answer(body, "result")
     quota = body.get("quota")
     mode = "Pro API v2, with your API key" + (f". Quota left: {quota}" if isinstance(quota, int) else "")
-    return mode, _format_pro(rows, limit) if rows else []
+    return mode, _format_pro(rows, kind, limit) if rows else []
 
 
 def _check_settings(key: str, limit: int) -> None:
@@ -280,6 +286,16 @@ def _check_settings(key: str, limit: int) -> None:
         raise OSINTError(f"{KEY_ENV} contains a space, a line break or a non-ASCII character. Copy the key again.")
     if not 1 <= limit <= MAX_LIMIT:
         raise validate.InvalidInput(f"Invalid limit: use a number from 1 to {MAX_LIMIT}.")
+
+
+def with_key_offer(result: str) -> str:
+    """For the text a person reads in the CLI or an MCP client: after keyless matches, where to get full records.
+
+    Not part of the result itself, so it never reaches the graph, the list of checks, the AI agent or the web page.
+    """
+    if not result.startswith(f"[LeakCheck] Mode: {_PUBLIC_MODE}"):
+        return result
+    return f"{result}\nFull records with your own key: {key_links([KEY_ENV])[0]['url']}"
 
 
 async def run_leakcheck_osint(
@@ -313,6 +329,11 @@ async def run_leakcheck_osint(
             raise validate.InvalidInput(
                 "Invalid LeakCheck query: without a key, LeakCheck reads 24 or 64 hexadecimal characters as an "
                 "email hash, not as a username. Hash lookups are not supported."
+            )
+        if not key and kind == "username" and _PHONE_DIGITS_RE.fullmatch(value):
+            raise validate.InvalidInput(
+                "Invalid LeakCheck query: without a key, LeakCheck reads 6 or more digits as a phone number, "
+                "not as a username. This username can be searched with your own key."
             )
         logger.info("Starting LeakCheck lookup for: %s", value)
         mode, found = await asyncio.to_thread(_lookup, value, kind, key, limit, timeout_seconds)

@@ -30,6 +30,10 @@ What you search for is sent to LeakCheck in clear.
   `search_type`
 - **`investigate_graph`:** always without the key, also when one is set
 
+Without a key, a username of 6 or more digits, or of 24 or 64 hexadecimal
+characters, is refused: the public API would read it as a phone number or an email
+hash.
+
 The type (`email`, `username`, `phone` or `domain`) is detected on your computer,
 and every result says which one was used. Set it when the detection is wrong, for
 example for a username that looks like a domain: `--type username`.
@@ -42,8 +46,8 @@ example for a username that looks like a domain: `--type username`.
 - Get a key: [leakcheck.io](https://leakcheck.io/?from=gh_openosint)
 - Where it's read: `run_leakcheck_osint()`, from the environment, `.env` or
   `config.env`. Without it the tool uses the public API.
-- **Domain searches need LeakCheck's Enterprise plan**, according to
-  [their overview](https://docs.leakcheck.io/overview).
+- **Domain searches need LeakCheck's Enterprise plan**
+  ([overview](https://docs.leakcheck.io/overview)).
 
 ### Bring your own key
 
@@ -59,6 +63,12 @@ part of this rule:
   searches need a key sent with the request (see
   [Web UI](https://openosint.tech/docs/web-ui/)).
 - **OpenOSINT Cloud:** does not offer this tool.
+
+LeakCheck permits one more case: an organisation may use its own key behind its own
+reverse proxy if only its own staff can reach the instance, never clients,
+contractors or the public. The web UI does not support this yet: the server's key
+stays unused for web requests. Until it does, staff can use the CLI or the MCP
+server.
 
 ## Hidden values
 
@@ -88,7 +98,13 @@ openosint leakcheck example@example.com
 [LeakCheck] Exposed field types: username, password
 [LeakCheck] Source: Invented Shop (2019-07)
 [LeakCheck] Source: Madeup.example (no date given)
+Full records with your own key: https://leakcheck.io/?from=gh_openosint
 ```
+
+The last line appears in the CLI and in MCP results. With
+`OPENOSINT_INVESTIGATION_ONLY=1` its link has no `from` parameter. The number of
+matches is exact for an email; for a username LeakCheck counts up to 1,000, and the
+result says so when it reaches that number.
 
 With your own key:
 
@@ -111,8 +127,9 @@ openosint leakcheck example@example.com --limit 5
 [LeakCheck]   city: [not shown]
 ```
 
-A result shows 20 rows unless you set `--limit` (1 to 1000). LeakCheck can return
-more rows than requested; the result prints both numbers.
+A result shows 20 rows unless you set `--limit` (1 to 1000). LeakCheck applies the
+limit to matched addresses, not to rows, so an email search returns every row for
+that address. The tool cuts the rows to the limit and prints both numbers.
 
 ## Rate limits & cost
 

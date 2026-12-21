@@ -15,6 +15,7 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   - With your own key: also phone numbers and domains (domains need LeakCheck's Enterprise plan). Returns records. Passwords, password hashes, government IDs, payment cards and bank details are never shown; the result says `[hidden]`.
 - `LEAKCHECK_API_KEY`, optional, in the environment, `.env`, `config.env` or the web UI's Settings. Use your own key and do not share it: its results may not be served to other people.
 - Where `search_leakcheck` is limited for that reason: a web instance in restricted mode refuses it, with or without a key; with `OPENOSINT_TRUSTED_PROXY=true` the server's key is never used for web requests, and phone and domain searches say so; OpenOSINT Cloud does not offer it. `investigate_graph` runs it without the key.
+- After keyless matches, the CLI and the MCP server add one line with a link to get a LeakCheck key. It is not part of JSON results, the entity graph, the list of checks or the web UI.
 - `docs/integrations/leakcheck.md`.
 - LeakCheck is the Featured Integration sponsor for Breach / Compromised-Credential Data: named in the README, on the website, in the CLI banner, in `openosint sponsors` and in the web UI, which shows "Powered by LeakCheck" under its results.
 

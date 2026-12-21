@@ -170,7 +170,7 @@ async def test_keyed_zero_with_rows_or_without_a_list_is_a_failed_check(api):
 @pytest.mark.parametrize("status,error,expected", [
     (401, "Invalid X-API-Key", "did not accept the API key"), (400, "Invalid X-API-Key", "did not accept the API key"),
     (400, "Invalid query", "HTTP 400"), (403, "Active plan required", "paid plan"), (403, "Limit reached", "quota"),
-    (403, "", "HTTP 403"), (422, "", "HTTP 422"), (429, "Too many requests", "rate limit"),
+    (403, "", "HTTP 403"), (400, "Invalid API key format", "HTTP 400"), (422, "", "HTTP 422"), (429, "Too many requests", "rate limit"),
     (500, "", "HTTP 500"), (503, None, "HTTP 503"), (301, None, "HTTP 301"), (302, None, "HTTP 302"),
 ])
 async def test_error_statuses_are_failed_checks_and_are_not_retried(api, status, error, expected):
@@ -216,6 +216,38 @@ async def test_the_public_api_would_read_these_as_an_email_hash(api, length):
     assert out.startswith("Scan error: Invalid") and "hash" in out and not api.calls
 
 
+@pytest.mark.parametrize("value", ["123456", "390401234567"])
+async def test_without_a_key_six_digits_are_not_searched_as_a_username(api, value):
+    """The public API reads them as a phone number, so the result would carry the wrong label."""
+    out = await lc.run_leakcheck_osint(value, "username")
+    assert out.startswith("Scan error: Invalid") and "phone number" in out and "your own key" in out
+    assert classify(out) is Outcome.NOT_CHECKED and not api.calls
+
+
+@pytest.mark.parametrize("value", ["12345", "user123456", "123456a"])
+async def test_other_usernames_with_digits_work_without_a_key(api, value):
+    assert classify(await lc.run_leakcheck_osint(value, "username")) is Outcome.FOUND
+
+
+async def test_with_a_key_a_username_of_digits_is_searched_as_one(api):
+    api.reply = Reply(pro(ROW))
+    assert classify(await lc.run_leakcheck_osint("390401234567", "username", api_key=KEY)) is Outcome.FOUND
+    assert api.calls[0][1]["params"]["type"] == "username"
+
+
+@pytest.mark.parametrize("value,error,expected", [
+    ("example.com", "Active plan required secret-detail", "domain search needs LeakCheck's Enterprise plan"),
+    ("example.com", "secret-detail", "domain search needs LeakCheck's Enterprise plan"),
+    ("example.com", "Limit reached secret-detail", "quota"),
+    ("example@example.com", "Active plan required secret-detail", "needs an active paid plan"),
+])
+async def test_a_403_says_what_is_missing_in_our_own_words(api, value, error, expected):
+    api.reply = Reply({"success": False, "error": error}, 403)
+    out = await lc.run_leakcheck_osint(value, api_key=KEY)
+    assert out.startswith("Scan error: ") and expected in out and "secret-detail" not in out
+    assert ("Enterprise" in out) is ("Enterprise" in expected)
+
+
 @pytest.mark.parametrize("limit", [0, -1, 1001])
 async def test_limit_out_of_range(api, limit):
     assert (await lc.run_leakcheck_osint("example", api_key=KEY, limit=limit)).startswith("Scan error: Invalid limit")
@@ -225,7 +257,7 @@ async def test_limit_out_of_range(api, limit):
 # --- how much is shown -----------------------------------------------------
 
 
-async def test_rows_are_cut_here_because_the_api_can_ignore_the_limit(api):
+async def test_rows_are_cut_here_because_the_api_limits_addresses_not_rows(api):
     api.reply = Reply(pro(*[ROW] * 7))
     out = await lc.run_leakcheck_osint("example@example.com", api_key=KEY, limit=3)
     assert out.count("Source:") == 3 and "by the source: 7. Rows shown: 3." in out
@@ -235,6 +267,8 @@ async def test_a_full_page_says_there_may_be_more(api):
     api.reply = Reply(pro(ROW, ROW))
     assert "may be more" in await lc.run_leakcheck_osint("example", api_key=KEY, limit=2)
     assert "may be more" not in await lc.run_leakcheck_osint("example", api_key=KEY, limit=3)
+    # One address: LeakCheck sends all its rows, whatever the limit.
+    assert "may be more" not in await lc.run_leakcheck_osint("example@example.com", api_key=KEY, limit=2)
 
 
 async def test_keyless_sources_are_cut_too(api):
@@ -356,10 +390,12 @@ async def test_every_other_success_false_is_a_failed_check(api, key, body, statu
     assert classify(await lc.run_leakcheck_osint("example", api_key=key)) is Outcome.NOT_CHECKED
 
 
-@pytest.mark.parametrize("found,capped", [(999, False), (1000, True), (1001, False)])
-async def test_a_keyless_count_of_exactly_1000_is_marked(api, found, capped):
+@pytest.mark.parametrize("value,found,capped", [
+    ("example", 999, False), ("example", 1000, True), ("example", 1001, False), ("example@example.com", 1000, False),
+])
+async def test_only_a_keyless_username_count_of_1000_is_marked(api, value, found, capped):
     api.reply = Reply({**PUBLIC, "found": found})
-    out = await lc.run_leakcheck_osint("example")
+    out = await lc.run_leakcheck_osint(value)
     note = " (the public endpoint may cap this count)" if capped else ""
     assert f"[LeakCheck] Matches: {found}{note}" in out.splitlines()
 
