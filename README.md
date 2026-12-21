@@ -13,6 +13,7 @@
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-published-blueviolet?style=flat-square)](https://registry.modelcontextprotocol.io/servers/io.github.OpenOSINT/openosint)
 [![Sponsored by IP2Location](https://img.shields.io/badge/sponsored%20by-IP2Location.io-FF6B35?style=flat-square)](https://go.openosint.tech/ip2location/readme-badge)
 [![Sponsored by TestMu AI](https://img.shields.io/badge/sponsored%20by-TestMu%20AI-000000?style=flat-square)](https://go.openosint.tech/testmu/readme-badge)
+[![Sponsored by LeakCheck](https://img.shields.io/badge/sponsored%20by-LeakCheck-5446F8?style=flat-square)](https://go.openosint.tech/leakcheck/readme-badge)
 
 <img src="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/docs/assets/demo-chat.gif" width="720" alt="The hosted Quick check answering a question about an email sender: lookups with their times, then a verdict with the source of each reason">
 
@@ -170,7 +171,13 @@ Keys go in the web UI Settings, `~/.openosint/config.env` or the environment. [A
 
 > TestMu AI (formerly LambdaTest) is an AI-native testing cloud platform built for modern engineering teams. It covers everything from autonomous test creation and fast execution to testing AI agents, chatbots and voice assistants.
 
-_Open: Breach / Compromised-Credential Data · Email / Identity Lookup · Residential Proxies — see [SPONSORSHIP.md](SPONSORSHIP.md)._
+<a href="https://go.openosint.tech/leakcheck/readme-card" rel="noopener sponsored"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/assets/sponsors/leakcheck-logo-on-dark.svg"><img src="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/assets/sponsors/leakcheck-logo-on-light.svg" alt="LeakCheck logo" width="192"></picture></a>
+
+**[LeakCheck](https://go.openosint.tech/leakcheck/readme-card)** — powers `search_leakcheck` · [Integration guide](docs/integrations/leakcheck.md)
+
+> Search 10B+ leaked records by email, username, phone or domain
+
+_Open: Email / Identity Lookup · Residential Proxies — see [SPONSORSHIP.md](SPONSORSHIP.md)._
 
 <!-- SPONSORS:END -->
 

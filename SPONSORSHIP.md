@@ -37,7 +37,7 @@ Fiscal host: Open Collective / Open Source Collective — [opencollective.com/op
 - Sponsor badge in the README badge row
 - "Featured (sponsored)" label, listed first in the Integrations table
 - CLI startup banner on every `openosint` invocation
-- Tool documentation page, sponsor-labeled, with a direct API-key sign-up link — see [docs/integrations/](docs/integrations/index.md) for the live examples (IP2Location.io)
+- Tool documentation page, sponsor-labeled, with a direct API-key sign-up link — see [docs/integrations/](docs/integrations/index.md) for the live examples (IP2Location.io, LeakCheck)
 - Web UI settings panel — Featured integrations list
 - `openosint sponsors` CLI subcommand output
 - MCP Registry listing credit
@@ -57,7 +57,7 @@ This is the core mechanic: **one sponsor per category, full stop.** A taken cate
 
 | Category | Status |
 |----------|--------|
-| Breach / Compromised-Credential Data | **OPEN** |
+| Breach / Compromised-Credential Data | TAKEN — LeakCheck |
 | Email / Identity Lookup | **OPEN** |
 | IP Geolocation & Threat Intelligence | TAKEN — IP2Location.io |
 
@@ -75,7 +75,7 @@ Your product doesn't map to a category above? Email us — new categories get cr
 2. Custom terms, multi-year contracts, or invoicing: email [commercial@openosint.tech](mailto:commercial@openosint.tech?subject=OpenOSINT%20Sponsorship%20Inquiry).
 3. Once payment is confirmed we'll ask for a logo, tagline, sign-up URL, and API-key docs — placement typically ships within a few days.
 
-Current sponsors: **[IP2Location.io](https://www.ip2location.io)** (IP Geolocation & Threat Intelligence)
+Current sponsors: **[IP2Location.io](https://www.ip2location.io)** (IP Geolocation & Threat Intelligence), **[LeakCheck](https://leakcheck.io/?from=gh_openosint)** (Breach / Compromised-Credential Data)
 
 ---
 

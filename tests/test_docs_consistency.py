@@ -142,11 +142,12 @@ def test_no_retired_product_promotion():
     assert not hits, "retired product promotion found:\n" + "\n".join(hits)
 
 
-# IP2Location and TestMu AI are paid, active sponsors: their placements on the
+# IP2Location, TestMu AI and LeakCheck are paid, active sponsors: their placements on the
 # home page and in the README must survive any future cleanup.
 _SPONSOR_MARKERS = {
     "IP2Location": ["IP2Location", "https://go.openosint.tech/ip2location/", "ip2location-logo.png"],
     "TestMu AI": ["TestMu AI", "https://go.openosint.tech/testmu/", "testmu-ai.svg"],
+    "LeakCheck": ["LeakCheck", "https://go.openosint.tech/leakcheck/", "leakcheck-logo-on-light.svg"],
 }
 
 

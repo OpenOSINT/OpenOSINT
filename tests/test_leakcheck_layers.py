@@ -23,6 +23,7 @@ from openosint.correlation import EntityType, make_entity
 from openosint.extractors import EXTRACTOR_REGISTRY
 from openosint.graph.mapping import map_breach
 from openosint.outcome import Outcome, classify
+from openosint.sponsors import load_sponsors
 from openosint.tools import search_leakcheck as lc
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -303,6 +304,48 @@ async def test_troubleshooting_quotes_the_real_message(api, trusted_proxy):
     page = (ROOT / "site/content/docs/troubleshooting.md").read_text(encoding="utf-8")
     heading = next(line for line in page.splitlines() if line.startswith("## `the server's LeakCheck key"))
     assert heading.removeprefix("## ").strip("`") in await ws._run_tool(NAME, "example.com")
+
+
+# --- the sponsor's placements ------------------------------------------------
+
+
+def test_the_sponsor_entry_uses_the_agreed_words_and_address():
+    entry, = [s for s in load_sponsors() if s["name"] == "LeakCheck"]
+    assert entry["url"] == "https://leakcheck.io/?from=gh_openosint"
+    assert entry["tagline"] == "Search 10B+ leaked records by email, username, phone or domain"
+    assert (entry["tier"], entry["tool"]) == ("featured", NAME)
+    assert (ROOT / entry["integration_doc"]).is_file()
+    for field in ("html_logo", "html_logo_dark"):
+        assert (ROOT / entry[field].split("/main/")[1]).is_file()
+
+
+@pytest.mark.parametrize("path", ["SPONSORSHIP.md", "docs/integrations/index.md"])
+def test_the_breach_category_is_taken(path):
+    row, = [r for r in (ROOT / path).read_text(encoding="utf-8").splitlines() if r.startswith("| Breach /")]
+    assert "LeakCheck" in row and "open" not in row.lower()
+
+
+def test_the_readme_lists_it_directly_above_search_breach():
+    rows = [r for r in (ROOT / "README.md").read_text(encoding="utf-8").splitlines() if r.startswith("| [`search_")]
+    at = next(i for i, r in enumerate(rows) if r.startswith("| [`search_breach`]"))
+    assert rows[at - 1].startswith(f"| [`{NAME}`]") and "*(sponsored)*" in rows[at - 1]
+
+
+def test_the_web_page_credits_leakcheck_under_its_results():
+    page = (ROOT / "openosint/web/index.html").read_text(encoding="utf-8")
+    link = page[page.index('data-testid="powered-by-leakcheck"'):].split("</a>")[0]
+    assert "part.tool === 'search_leakcheck'" in link and "part.output" in link
+    assert ':href="leakcheckUrl()"' in link and 'rel="noopener sponsored"' in link and "Powered by LeakCheck" in link
+
+
+@pytest.mark.parametrize("on,url", [("", "https://leakcheck.io/?from=gh_openosint"), ("1", "https://leakcheck.io/")])
+async def test_the_credit_link_carries_the_referral_only_outside_investigation_only_mode(monkeypatch, on, url):
+    """The page takes the address from /api/sponsors; its fallback has no referral parameter."""
+    monkeypatch.setenv("OPENOSINT_INVESTIGATION_ONLY", on)
+    sponsors = (await _post(None, path="/api/sponsors")).json()["sponsors"]
+    assert [s["url"] for s in sponsors if s.get("tool") == NAME] == [url]
+    page = (ROOT / "openosint/web/index.html").read_text(encoding="utf-8")
+    assert "gh_openosint" not in page and "|| 'https://leakcheck.io/'" in page
 
 
 # --- investigation-only mode -------------------------------------------------
