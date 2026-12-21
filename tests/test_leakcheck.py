@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from types import SimpleNamespace
 
 import pytest
 import requests
@@ -73,7 +74,8 @@ def api(monkeypatch):
             raise Api.reply
         return Api.reply
 
-    monkeypatch.setattr(lc.requests, "get", get)
+    # Only this tool's view of requests: a background thread of another tool must not end up in api.calls.
+    monkeypatch.setattr(lc, "requests", SimpleNamespace(get=get, RequestException=requests.RequestException))
     return Api
 
 
