@@ -14,9 +14,11 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 
 import aiohttp
 
+from openosint import validate
 from openosint.outcome import NOT_CHECKED_LINE
 from openosint.proxy import get_aiohttp_connector, get_aiohttp_proxy
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
@@ -25,6 +27,8 @@ from openosint.utils import network_reason
 logger = logging.getLogger(__name__)
 
 _API_BASE = "https://api.github.com"
+# Also managed accounts (name_company), old names ending in "-" and apps (name[bot]).
+_LOGIN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,38}(?:\[bot\])?")
 _DEFAULT_TIMEOUT = 30
 _MAX_REPOS = 10
 _COMMIT_REPOS_SAMPLE = 3
@@ -56,7 +60,7 @@ async def _get(
 
 
 async def _fetch_user(session: aiohttp.ClientSession, login: str) -> dict | None:
-    result = await _get(session, f"{_API_BASE}/users/{login}")
+    result = await _get(session, f"{_API_BASE}/users/{validate.path_segment(login)}")
     if result is None:  # 404: no such user
         return None
     if not isinstance(result, dict) or not result.get("login"):
@@ -68,7 +72,7 @@ async def _fetch_repos(session: aiohttp.ClientSession, login: str) -> list[dict]
     """None when GitHub did not send a list."""
     result = await _get(
         session,
-        f"{_API_BASE}/users/{login}/repos",
+        f"{_API_BASE}/users/{validate.path_segment(login)}/repos",
         params={"per_page": _MAX_REPOS, "sort": "updated"},
     )
     return result if isinstance(result, list) else None
@@ -86,7 +90,7 @@ async def _discover_emails(
         try:
             commits = await _get(
                 session,
-                f"{_API_BASE}/repos/{login}/{repo['name']}/commits",
+                f"{_API_BASE}/repos/{validate.path_segment(login)}/{validate.path_segment(repo['name'])}/commits",
                 params={"author": login, "per_page": _COMMITS_PER_REPO},
             )
             if not isinstance(commits, list):
@@ -167,7 +171,8 @@ async def run_github_osint(query: str, timeout_seconds: int = _DEFAULT_TIMEOUT, 
             timeout=timeout_cfg,
             connector=get_aiohttp_connector(),
         ) as session:
-            user = await _fetch_user(session, query)
+            # Anything that cannot be a login (an email, a keyword) goes straight to the search.
+            user = await _fetch_user(session, query) if _LOGIN_RE.fullmatch(query) else None
             if user:
                 repos = await _fetch_repos(session, query)
                 emails, failed_repos = await _discover_emails(session, query, repos or [])

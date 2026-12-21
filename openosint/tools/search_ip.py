@@ -42,7 +42,7 @@ def _fetch_ip_data(ip: str, timeout_seconds: int, api_key: str | None = None) ->
 
     try:
         response = requests.get(
-            _IPINFO_URL.format(ip=ip),
+            _IPINFO_URL.format(ip=validate.path_segment(ip)),
             params=params,
             timeout=timeout_seconds,
             proxies=get_requests_proxies(),
