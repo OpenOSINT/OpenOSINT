@@ -34,6 +34,8 @@ Security release. Update if you run the web UI behind a proxy, with `--allow-rem
 
 ### Fixed
 - Lookup inputs are validated and encoded before they become part of a request address.
+- API keys that a source takes in the request address (IP2Location, ipinfo.io, Shodan) no longer appear in `--verbose` logs. Since 2.42.0 they no longer appear in results. If you shared results from an older version, or logs from any version, change those keys.
+- Errors from VirusTotal and from the Bright Data setup no longer repeat the request address or header.
 - Web UI: "Save" in the OpenAI settings and the active-tools switch send the setup token. When the server refuses, the page shows its reason, and the switch goes back to its real state.
 - Website: on the sponsors page, the LeakCheck and TestMu AI logos could not be read by visitors whose system is in dark mode.
 

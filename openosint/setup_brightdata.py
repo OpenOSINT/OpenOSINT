@@ -42,6 +42,7 @@ from openosint.brightdata import (
 from openosint.brightdata_response import body_preview, classify, status_hint
 from openosint.config_cli import handle_exposed_directory
 from openosint.env import value_source
+from openosint.utils import network_reason
 
 API_BASE = "https://api.brightdata.com"
 LIST_URL = f"{API_BASE}/zone/get_active_zones"
@@ -192,7 +193,7 @@ def list_zones(token: str) -> Listing:
     try:
         response = requests.get(LIST_URL, headers=_headers(token), timeout=REQUEST_TIMEOUT)
     except requests.RequestException as exc:
-        return Listing("failed", message=f"Could not reach Bright Data: {exc}{status_hint(exc)}")
+        return Listing("failed", message=f"Could not reach Bright Data: {network_reason(exc)}{status_hint(exc)}")
     if response.status_code == 403:
         return Listing("no_permission", message=forbidden_message("listing zones"))
     error = classify(response, api_key=token, zone="", zone_env="", product="account API")
@@ -216,7 +217,7 @@ def create_zone(token: str, kind: ZoneKind, name: str) -> tuple[bool, str, bool]
             ZONE_URL, headers=_headers(token), json=kind.payload(name), timeout=REQUEST_TIMEOUT
         )
     except requests.RequestException as exc:
-        return False, f"Could not reach Bright Data: {exc}{status_hint(exc)}", False
+        return False, f"Could not reach Bright Data: {network_reason(exc)}{status_hint(exc)}", False
     status, body = response.status_code, (response.text or "").lower()
     if status in (200, 201, 409) or "duplicate" in body or "already exists" in body:
         return True, "", False

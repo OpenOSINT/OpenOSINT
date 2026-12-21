@@ -1,4 +1,4 @@
-"""Hides the user name and password of URLs (``http://user:password@host``).
+"""Hides the user name and password of URLs (``http://user:password@host``) and keys in their query (``?key=...``).
 
 All of it works on the raw text. A parsed URL ends the login at the first "/", "#" or "?", so a password with
 one of these, not encoded, would be taken for a path and shown.
@@ -16,6 +16,8 @@ _from_flags: tuple[str, ...] = ()
 
 # For addresses that are not ours: the last "@" before the path ends the login.
 _LOGIN_RE = re.compile(r"""(?<=://)[^/?#\s"<>]+@""")
+# IP2Location, ipinfo.io and Shodan take the key in the address.
+_KEY_RE = re.compile(r"""(?i)([?&](?:key|token|api[_-]?key|access[_-]?token)=)[^&\s"'<>]+""")
 
 
 def split(url: str) -> tuple[str, str, str]:
@@ -47,12 +49,12 @@ def remember(*urls: str | None) -> None:
 
 
 def hide(text: str) -> str:
-    """*text* without the logins of our own settings, and without those of other URLs as far as a pattern can tell."""
+    """*text* without the logins of our own settings, and without the logins and keys of other URLs as far as a pattern can tell."""
     for url in (*_from_flags, *(os.environ.get(name, "") for name in SETTINGS)):
         scheme, login, _ = split(url.strip())
         if login:
             text = text.replace(f"{scheme}{login}@", f"{scheme}***@")
-    return _LOGIN_RE.sub("***@", text)
+    return _KEY_RE.sub(r"\1***", _LOGIN_RE.sub("***@", text))
 
 
 class _Formatter(logging.Formatter):
@@ -66,6 +68,7 @@ class _Formatter(logging.Formatter):
 
 def hide_in_logs(*names: str) -> None:
     """For the handlers of the root logger and of the loggers *names*. Call it after they are set up."""
+    logging.getLogger("urllib3").setLevel(logging.INFO)  # at DEBUG it writes the address of every request
     for logger in (logging.getLogger(), *map(logging.getLogger, names)):
         for handler in logger.handlers:
             if not isinstance(handler.formatter, _Formatter):

@@ -225,7 +225,7 @@ async def _lookup_url(api_key: str, target_url: str, timeout: int) -> str:
             proxies=get_requests_proxies(),
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error submitting URL to VirusTotal: {exc}") from exc
+        raise OSINTError(f"Network error submitting URL to VirusTotal: {network_reason(exc)}") from exc
     _validate_response(submit_response)
 
     analysis_id = submit_response.json().get("data", {}).get("id", "")
@@ -245,7 +245,7 @@ async def _lookup_url(api_key: str, target_url: str, timeout: int) -> str:
                 proxies=get_requests_proxies(),
             )
         except requests.RequestException as exc:
-            raise OSINTError(f"Network error polling VirusTotal analysis: {exc}") from exc
+            raise OSINTError(f"Network error polling VirusTotal analysis: {network_reason(exc)}") from exc
         _validate_response(poll_response)
         poll_data = poll_response.json()
         status = poll_data.get("data", {}).get("attributes", {}).get("status", "")
