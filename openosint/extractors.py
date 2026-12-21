@@ -105,6 +105,17 @@ def _extract_breach(raw: str, seed: Entity) -> tuple[list[Entity], list[Relation
     return entities, relationships
 
 
+def _extract_leakcheck(raw: str, seed: Entity) -> tuple[list[Entity], list[Relationship]]:
+    """Extract breach names from search_leakcheck output, and nothing else: record values stay out of the graph."""
+    names = re.findall(r"^\[LeakCheck\] Source: (.+) \([^()]*\)$", raw or "", re.MULTILINE)
+    entities = [
+        make_entity(EntityType.ORG, name, 0.9, "search_leakcheck")
+        for name in dict.fromkeys(names)  # with a key, each row names its source again
+        if name != "not named"
+    ]
+    return entities, [Relationship(seed, e, "found_in_breach", "search_leakcheck", 0.9) for e in entities]
+
+
 def _extract_dns(raw: str, seed: Entity) -> tuple[list[Entity], list[Relationship]]:
     """Extract IPs, nameservers, CNAME targets, and MX hosts from search_dns output."""
     entities: list[Entity] = []
@@ -524,6 +535,7 @@ def _extract_censys(raw: str, seed: Entity) -> tuple[list[Entity], list[Relation
 EXTRACTOR_REGISTRY: dict[str, ExtractorFn] = {
     "search_github": _extract_github,
     "search_breach": _extract_breach,
+    "search_leakcheck": _extract_leakcheck,
     "search_dns": _extract_dns,
     "search_whois": _extract_whois,
     "search_username": _extract_username,

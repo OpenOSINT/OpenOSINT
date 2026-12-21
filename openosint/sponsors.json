@@ -21,5 +21,19 @@
     "logo_width": 353,
     "tier": "featured",
     "category": "AI-Native Testing Platform"
+  },
+  {
+    "name": "LeakCheck",
+    "tagline": "Search 10B+ leaked records by email, username, phone or domain",
+    "url": "https://leakcheck.io/?from=gh_openosint",
+    "logo": "https://img.shields.io/badge/LeakCheck-sponsored-5446F8?style=flat-square",
+    "html_logo": "https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/assets/sponsors/leakcheck-logo-on-light.svg",
+    "html_logo_dark": "https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/assets/sponsors/leakcheck-logo-on-dark.svg",
+    "logo_width": 192,
+    "tier": "featured",
+    "tool": "search_leakcheck",
+    "category": "Breach / Compromised-Credential Data",
+    "contact": "the@leakcheck.net",
+    "integration_doc": "docs/integrations/leakcheck.md"
   }
 ]

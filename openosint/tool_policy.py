@@ -56,6 +56,7 @@ TOOL_POLICY: dict[str, ToolPolicy] = {
     "generate_dorks": ToolPolicy(
         Noise.PASSIVE, "Builds Google search URLs locally; sends nothing."
     ),
+    "search_leakcheck": ToolPolicy(Noise.PASSIVE, "One request to leakcheck.io."),
     "search_breach": ToolPolicy(Noise.PASSIVE, "One request to haveibeenpwned.com."),
     "search_whois": ToolPolicy(
         Noise.PASSIVE, "Queries the registry/registrar WHOIS server, not the target."

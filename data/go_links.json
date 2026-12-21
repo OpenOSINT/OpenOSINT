@@ -6,5 +6,9 @@
   "testmu/readme-badge": "https://www.testmuai.com/?utm_source=openosint&utm_medium=opensourcecollab",
   "testmu/readme-card": "https://www.testmuai.com/?utm_source=openosint&utm_medium=opensourcecollab",
   "testmu/site-block": "https://www.testmuai.com/?utm_source=openosint&utm_medium=opensourcecollab",
-  "testmu/sponsors-page": "https://www.testmuai.com/?utm_source=openosint&utm_medium=opensourcecollab"
+  "testmu/sponsors-page": "https://www.testmuai.com/?utm_source=openosint&utm_medium=opensourcecollab",
+  "leakcheck/readme-badge": "https://leakcheck.io/?from=gh_openosint",
+  "leakcheck/readme-card": "https://leakcheck.io/?from=gh_openosint",
+  "leakcheck/site-block": "https://leakcheck.io/?from=gh_openosint",
+  "leakcheck/sponsors-page": "https://leakcheck.io/?from=gh_openosint"
 }

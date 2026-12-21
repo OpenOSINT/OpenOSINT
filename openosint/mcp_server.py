@@ -2,13 +2,13 @@
 """
 OpenOSINT MCP Server — v2.23.0
 
-Exposes all 21 OSINT tool capabilities plus multi-target investigation
+Exposes all 22 OSINT tool capabilities plus multi-target investigation
 to MCP-compliant AI clients over standard I/O. Tools include:
 search_email, search_username, search_breach, search_whois, search_ip,
 search_domain, generate_dorks, search_paste, search_phone, search_shodan,
 search_virustotal, search_censys, search_ip2location, search_abuseipdb,
 search_github, search_dns, search_rdap, search_gdelt_geo, search_dorks_live, scrape_url,
-search_footprint.
+search_footprint, search_leakcheck.
 """
 
 from __future__ import annotations
@@ -60,6 +60,7 @@ from openosint.tools.search_gdelt_geo import run_gdelt_geo_osint, split_geojson_
 from openosint.tools.search_github import run_github_osint  # noqa: E402
 from openosint.tools.search_ip import run_ip_osint  # noqa: E402
 from openosint.tools.search_ip2location import run_ip2location_osint  # noqa: E402
+from openosint.tools.search_leakcheck import SEARCH_TYPE_SCHEMA, run_leakcheck_osint, with_key_offer  # noqa: E402
 from openosint.tools.search_paste import run_paste_osint  # noqa: E402
 from openosint.tools.search_phone import run_phone_osint  # noqa: E402
 from openosint.tools.search_shodan import run_shodan_osint  # noqa: E402
@@ -122,6 +123,28 @@ def _all_tools() -> list[Tool]:
                     "type": "object",
                     "properties": {"username": {"type": "string"}},
                     "required": ["username"],
+                }
+            ),
+        ),
+        Tool(
+            name="search_leakcheck",
+            description=(
+                "Look up an email address or a username in LeakCheck's breach data. Sponsored integration. "
+                "Without a key: breach names, dates and exposed field types. With the user's own LEAKCHECK_API_KEY env var: "
+                "also the records, and phone and domain lookups. Passwords are never returned. "
+                "Never pass a full name."
+            ),
+            inputSchema=_with_json(
+                {
+                    "type": "object",
+                    "properties": {
+                        "query": {
+                            "type": "string",
+                            "description": "Email address, username, phone number or domain.",
+                        },
+                        "search_type": SEARCH_TYPE_SCHEMA,
+                    },
+                    "required": ["query"],
                 }
             ),
         ),
@@ -545,6 +568,10 @@ _HANDLERS: dict[str, tuple] = {
         lambda a: run_breach_osint(a["email"], timeout_seconds=15),
         lambda a: a["email"],
     ),
+    "search_leakcheck": (
+        lambda a: run_leakcheck_osint(a["query"], a.get("search_type", "auto"), timeout_seconds=30),
+        lambda a: a["query"],
+    ),
     "search_whois": (
         lambda a: run_whois_osint(a["domain"], timeout_seconds=15),
         lambda a: a["domain"],
@@ -655,7 +682,7 @@ async def call_tool(name: str, arguments: dict[str, Any]) -> CallToolResult:
             target = target_fn(arguments)
             text = to_json(name, target, result)
         else:
-            text = result
+            text = with_key_offer(result) if name == "search_leakcheck" else result
         return _success(
             text,
             has_finding=not should_use_json and board_invite.is_finding(result),

@@ -43,9 +43,14 @@ def is_on() -> bool:
 
 
 def plain_url(url: str) -> str:
-    """The same page without campaign parameters. Every tracked link in this project uses utm_* or sid*."""
+    """The same page without campaign parameters: utm_* and sid*, and on LeakCheck links also ``from``."""
     parts = urlsplit(url)
-    kept = [(k, v) for k, v in parse_qsl(parts.query) if not k.startswith(("utm_", "sid"))]
+    is_leakcheck = f".{parts.hostname}".endswith(".leakcheck.io")
+    kept = [
+        (k, v)
+        for k, v in parse_qsl(parts.query)
+        if not k.startswith(("utm_", "sid")) and not (is_leakcheck and k == "from")
+    ]
     return urlunsplit(parts._replace(query=urlencode(kept)))
 
 

@@ -96,6 +96,8 @@ from openosint.tools.search_gdelt_geo import run_gdelt_geo_osint, split_geojson_
 from openosint.tools.search_github import run_github_osint
 from openosint.tools.search_ip import run_ip_osint
 from openosint.tools.search_ip2location import run_ip2location_osint
+from openosint.tools.search_leakcheck import KEY_ENV as LEAKCHECK_KEY_ENV
+from openosint.tools.search_leakcheck import SEARCH_TYPE_SCHEMA, run_leakcheck_osint
 from openosint.tools.search_paste import run_paste_osint
 from openosint.tools.search_phone import run_phone_osint
 from openosint.tools.search_rdap import run_rdap_osint
@@ -353,8 +355,12 @@ _KEYLESS_TOOLS: frozenset[str] = frozenset(
         "search_email",
         "search_username",
         "search_domain",
+        "search_leakcheck",
     }
 )
+
+# Never run for a restricted request, with or without a key.
+_BREACH_TOOLS: frozenset[str] = frozenset({"search_breach", "search_leakcheck"})
 
 # ---------------------------------------------------------------------------
 # Globe basemap tile proxy — GET /api/tiles/{z}/{x}/{y}.
@@ -563,6 +569,22 @@ _TOOL_CATALOG: list[dict] = [
         "requires_binary": ["sherlock"],
         "requires_env": [],
         "binary_hints": {"sherlock": "uv tool install sherlock-project (or: pip install sherlock-project)"},
+    },
+    {
+        "name": "search_leakcheck",
+        "description": (
+            "Look up an email address or a username in LeakCheck's breach data (sponsored). Works without a key; "
+            "with your own LEAKCHECK_API_KEY it also returns records and takes phone numbers and domains. "
+            "Passwords are never shown."
+        ),
+        "input_label": "Email address or username",
+        "input_placeholder": "target@example.com",
+        "category": "Identity",
+        "icon": "🧾",
+        "tool_type": "A",
+        "requires_binary": [],
+        "requires_env": [],
+        "extra_inputs": {"search_type": SEARCH_TYPE_SCHEMA},
     },
     {
         "name": "search_breach",
@@ -811,6 +833,27 @@ _TOOL_CATALOG: list[dict] = [
     },
 ]
 
+_LEAKCHECK_PROXY_REFUSAL = (
+    "Scan error: the server's LeakCheck key is not used for web requests on this instance, "
+    "and phone and domain searches need a key.\n"
+    f"Send your own key with the request ({LEAKCHECK_KEY_ENV} in the api_keys field of "
+    "POST /api/run/search_leakcheck), or use the command line: openosint leakcheck.\n"
+    "Email and username searches work here without a key."
+)
+
+
+async def _run_leakcheck(value: str, timeout: int, keys: dict | None, search_type: str) -> str:
+    """Behind a trusted proxy the server's own key is never used, whether or not the proxy marks the
+    request: LeakCheck does not allow one account's results to be served to other people."""
+    # An empty key means keyless; None lets the tool read the environment.
+    key = (keys or {}).get(LEAKCHECK_KEY_ENV, "" if OPENOSINT_TRUSTED_PROXY else None)
+    result = await run_leakcheck_osint(value, search_type, timeout_seconds=timeout, api_key=key)
+    if not (OPENOSINT_TRUSTED_PROXY and parse_key_required(result)):
+        return result
+    type_line = result.splitlines()[-1]
+    return f"{_LEAKCHECK_PROXY_REFUSAL}\n{type_line}"
+
+
 # Map tool name → async callable(input_value: str, timeout: int, keys: dict) -> str
 # keys is always passed (may be {}); each lambda extracts only the key(s) it needs.
 _RUNNERS: dict[str, object] = {
@@ -819,6 +862,7 @@ _RUNNERS: dict[str, object] = {
     "search_breach": lambda v, t, keys=None: run_breach_osint(
         v, timeout_seconds=t, api_key=(keys or {}).get("HIBP_API_KEY")
     ),
+    "search_leakcheck": lambda v, t, keys=None, search_type="auto": _run_leakcheck(v, t, keys, search_type),
     "search_whois": lambda v, t, keys=None: run_whois_osint(v, timeout_seconds=t),
     "search_ip": lambda v, t, keys=None: run_ip_osint(
         v, timeout_seconds=t, api_key=(keys or {}).get("IPINFO_TOKEN")
@@ -870,9 +914,10 @@ _RUNNERS: dict[str, object] = {
 _OPTIONAL_OPERATOR_KEY_ENV: dict[str, str] = {
     "search_ip": "IPINFO_TOKEN",
     "search_github": "GITHUB_TOKEN",
+    "search_leakcheck": "LEAKCHECK_API_KEY",
 }
 
-# Claude tool schemas (one string "input" param per tool)
+# Claude tool schemas (one string "input" param per tool, plus the tool's extra_inputs)
 _CLAUDE_TOOLS: list[dict] = [
     {
         "name": meta["name"],
@@ -883,7 +928,8 @@ _CLAUDE_TOOLS: list[dict] = [
                 "input": {
                     "type": "string",
                     "description": f"{meta['input_label']} — e.g. {meta['input_placeholder']}",
-                }
+                },
+                **meta.get("extra_inputs", {}),
             },
             "required": ["input"],
         },
@@ -1172,6 +1218,8 @@ class RunRequest(BaseModel):
     api_keys: dict[str, str] | None = None  # per-request BYOK; never logged
     # search_gdelt_geo only: (min_lon, min_lat, max_lon, max_lat). Other tools ignore it.
     bbox: list[float] | None = Field(default=None, min_length=4, max_length=4)
+    # search_leakcheck only. The tool checks the value, after the restricted-mode block. Other tools ignore it.
+    search_type: str = "auto"
 
 
 class ChatRequest(BaseModel):
@@ -1264,8 +1312,21 @@ def _offered_tools() -> list[dict]:
     return filter_definitions(_CLAUDE_TOOLS)
 
 
+def _tool_call_args(args: dict) -> tuple[str, str]:
+    """(target, search_type) of a model's tool call. A model may name the target something else than "input"."""
+    others = {k: v for k, v in args.items() if k != "search_type"}
+    target = others.get("input", "")
+    if not target and others:
+        target = next((v for v in others.values() if isinstance(v, str)), str(others))
+    return str(target), str(args.get("search_type", "auto"))
+
+
 async def _run_tool(
-    tool_name: str, tool_input: str, timeout: int = 120, budget: ToolBudget | None = None
+    tool_name: str,
+    tool_input: str,
+    timeout: int = 120,
+    budget: ToolBudget | None = None,
+    search_type: str = "auto",
 ) -> str:
     # Refused and unknown requests count too, so a model can't loop on them forever.
     if budget is not None and not budget.try_consume():
@@ -1280,7 +1341,8 @@ async def _run_tool(
             "Retry with the target value as the 'input' parameter."
         )
     try:
-        return await _RUNNERS[tool_name](tool_input, timeout)
+        extra = {"search_type": search_type} if tool_name == "search_leakcheck" else {}
+        return await _RUNNERS[tool_name](tool_input, timeout, **extra)
     except Exception as exc:
         return f"Error: {exc}"
 
@@ -1499,12 +1561,7 @@ async def _stream_claude(messages: list[dict]) -> AsyncIterator[dict]:
                             current_block["input"] = input_data
 
                             tool_name = current_block["name"]
-                            tool_input = input_data.get("input", "")
-                            if not tool_input and input_data:
-                                tool_input = next(
-                                    (v for v in input_data.values() if isinstance(v, str)),
-                                    str(input_data),
-                                )
+                            tool_input, search_type = _tool_call_args(input_data)
 
                             yield {
                                 "type": "tool_start",
@@ -1513,7 +1570,7 @@ async def _stream_claude(messages: list[dict]) -> AsyncIterator[dict]:
                             }
 
                             t0 = time.monotonic()
-                            result = await _run_tool(tool_name, str(tool_input), budget=budget)
+                            result = await _run_tool(tool_name, tool_input, budget=budget, search_type=search_type)
                             elapsed = round(time.monotonic() - t0, 2)
 
                             yield {
@@ -1635,16 +1692,12 @@ async def _stream_ollama(
                     raw_args = json.loads(raw_args)
                 except Exception:
                     raw_args = {"input": raw_args}
-            tool_input = raw_args.get("input", "")
-            if not tool_input and raw_args:
-                tool_input = next(
-                    (v for v in raw_args.values() if isinstance(v, str)), str(raw_args)
-                )
+            tool_input, search_type = _tool_call_args(raw_args)
 
             yield {"type": "tool_start", "tool": tool_name, "input": str(tool_input)}
 
             t0 = time.monotonic()
-            result = await _run_tool(tool_name, str(tool_input), budget=budget)
+            result = await _run_tool(tool_name, tool_input, budget=budget, search_type=search_type)
             elapsed = round(time.monotonic() - t0, 2)
 
             yield {"type": "tool_result", "tool": tool_name, "output": result, "elapsed": elapsed}
@@ -1749,16 +1802,12 @@ async def _stream_openai(
                     raw_args = json.loads(raw_args)
                 except Exception:
                     raw_args = {"input": raw_args}
-            tool_input = raw_args.get("input", "")
-            if not tool_input and raw_args:
-                tool_input = next(
-                    (v for v in raw_args.values() if isinstance(v, str)), str(raw_args)
-                )
+            tool_input, search_type = _tool_call_args(raw_args)
 
             yield {"type": "tool_start", "tool": tool_name, "input": str(tool_input)}
 
             t0 = time.monotonic()
-            result = await _run_tool(tool_name, str(tool_input), budget=budget)
+            result = await _run_tool(tool_name, tool_input, budget=budget, search_type=search_type)
             elapsed = round(time.monotonic() - t0, 2)
 
             yield {"type": "tool_result", "tool": tool_name, "output": result, "elapsed": elapsed}
@@ -1804,8 +1853,8 @@ async def _demo_chat_stream(message: str) -> AsyncIterator[dict]:
     # --- tools / availability query ---
     if any(kw in msg_lower for kw in ("tool", "available", "what can")):
         lines = [
-            "I have **16 OSINT tools** available for investigations:\n\n",
-            "**Identity:** `search_email`, `search_username`, `search_breach`\n\n",
+            "I have **17 OSINT tools** available for investigations:\n\n",
+            "**Identity:** `search_email`, `search_username`, `search_leakcheck`, `search_breach`\n\n",
             "**Network:** `search_ip`, `search_whois`, `search_domain`, `search_ip2location`, `search_abuseipdb`\n\n",
             "**Recon:** `generate_dorks`, `search_paste`, `search_phone`, `search_shodan`, `search_virustotal`, `search_censys`, `search_dns`, `search_github`\n\n",
             "Just give me a target — email address, username, domain, or IP.",
@@ -2032,7 +2081,8 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
                                 "type": "string",
                                 "description": meta["input_label"],
                                 "example": meta["input_placeholder"],
-                            }
+                            },
+                            **meta.get("extra_inputs", {}),
                         },
                         "required": ["input"],
                     },
@@ -2117,7 +2167,9 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             sponsors = []
         except SponsorsValidationError as exc:
             return JSONResponse({"status": "error", "message": str(exc)}, status_code=500)
-        return {"status": "ok", "sponsors": sponsors}
+        # The contact is for us, not for the page.
+        public = [{k: v for k, v in sponsor.items() if k != "contact"} for sponsor in sponsors]
+        return {"status": "ok", "sponsors": public}
 
     # ------------------------------------------------------------------
     # GET /api/tiles/{z}/{x}/{y} — globe basemap tile proxy (see the
@@ -2217,7 +2269,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         # this is a hard block with no flag, since the public-demo concern is
         # not just HIBP's ToS but the operator acting as controller for a
         # breach lookup on a non-consenting third party. See .claude/LEGAL_CONTEXT.md.
-        if restricted and tool_name == "search_breach":
+        if restricted and tool_name in _BREACH_TOOLS:
             return JSONResponse(
                 {
                     "status": "error",
@@ -2284,6 +2336,8 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         start = time.monotonic()
         try:
             extra = {"bbox": req.bbox} if tool_name == "search_gdelt_geo" and req.bbox else {}
+            if tool_name == "search_leakcheck":
+                extra = {"search_type": req.search_type}
             result = await _RUNNERS[tool_name](req.input, req.timeout, req.api_keys or {}, **extra)
             elapsed = round(time.monotonic() - start, 2)
             outcome = classify(result).value
@@ -2341,12 +2395,12 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         _needs_operator_key = bool(
             (_meta and _meta.get("requires_env")) or tool_name in _OPTIONAL_OPERATOR_KEY_ENV
         )
-        if restricted and (tool_name == "search_breach" or _needs_operator_key):
+        if restricted and (tool_name in _BREACH_TOOLS or _needs_operator_key):
 
             async def _blocked() -> AsyncIterator[dict]:
                 msg = (
                     f"Breach-data lookups are disabled: {restriction_reason}."
-                    if tool_name == "search_breach"
+                    if tool_name in _BREACH_TOOLS
                     else (
                         f"This tool requires an API key ({restriction_reason}, so a "
                         "locally-held key cannot be used). Use POST /api/tools/{tool}/run "

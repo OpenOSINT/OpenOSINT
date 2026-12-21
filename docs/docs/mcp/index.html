@@ -113,7 +113,7 @@
     <li><a href="/docs/entity-graph/">Entity graph</a></li>
     <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
   </ul>
-  <p class="docs-version">Version 2.42.0</p>
+  <p class="docs-version">Version 2.43.0</p>
 </div>
 </nav>
     <article class="prose">
@@ -144,7 +144,7 @@
     <li><a href="/docs/entity-graph/">Entity graph</a></li>
     <li><a href="/docs/troubleshooting/">Troubleshooting</a></li>
   </ul>
-  <p class="docs-version">Version 2.42.0</p>
+  <p class="docs-version">Version 2.43.0</p>
 </div>
 
       </details>
@@ -202,7 +202,7 @@ claude mcp list
 <h2 id="the-ai-provider-of-investigate_multi">The AI provider of <code>investigate_multi</code></h2>
 <p>Your client runs its own model, but <code>investigate_multi</code> starts one agent per target and needs a provider of its own. Choose it with <code>OPENOSINT_PROVIDER</code> (<code>anthropic</code>, <code>ollama</code> or <code>openai</code>) in the <code>env</code> block. Without it, the server uses the only provider that is configured (<code>ANTHROPIC_API_KEY</code>, <code>OLLAMA_HOST</code> or <code>OPENAI_BASE_URL</code>). With none, or with several, it stops and says so, and sends nothing.</p>
 <h2 id="pin-a-version">Pin a version</h2>
-<pre><code class="language-bash">uvx --from openosint==2.42.0 openosint-mcp
+<pre><code class="language-bash">uvx --from openosint==2.43.0 openosint-mcp
 </code></pre>
 <p>From a source checkout, use <code>"command": "python", "args": ["-m", "openosint.mcp_server"]</code>.</p>
 <h2 id="example-prompt">Example prompt</h2>
@@ -223,7 +223,7 @@ claude mcp list
       <div class="foot-brand">
         <p class="name">OpenOSINT</p>
         <p>For authorised research and investigation only. Passive does not mean anonymous.</p>
-        <p>Part of Microsoft for Startups. Sponsored by IP2Location and TestMu AI.</p>
+        <p>Part of Microsoft for Startups. Sponsored by IP2Location, TestMu AI and LeakCheck.</p>
       </div>
       <div class="foot-cols">
         <nav aria-label="Product">

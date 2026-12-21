@@ -16,6 +16,12 @@ The REPL needs an AI provider. Export a key (`export ANTHROPIC_API_KEY=sk-ant-..
 
 A tool needs an API key you have not provided. The message names the variable and a link to get one, and the last line says where to put it for the interface you are using: the environment or `config.env` on the CLI, the `env` block of the MCP client config for the MCP server (restart it afterwards), or Settings in the web UI. For the Bright Data tools it also lists the dashboard steps for exactly the settings you are missing (token, then a SERP API or Web Unlocker zone). `scrape_url` also needs `--allow-active`; if both are missing you get one message listing both. See [Configuration](/docs/configuration/).
 
+## `the server's LeakCheck key is not used for web requests on this instance`
+
+You ran a phone or domain search with `search_leakcheck` in the web UI of an instance that sets `OPENOSINT_TRUSTED_PROXY=true`. Those searches need a key, and there the server's `LEAKCHECK_API_KEY` is never used for web requests, because LeakCheck does not allow one account's results to be served to other people. Setting the key on the server does not change this. Send your own key with the request, or run `openosint leakcheck` on the command line. Email and username searches work without a key.
+
+LeakCheck permits an organisation to use its own key behind its own reverse proxy if only its own staff can reach the instance, but the web UI does not support this yet. Staff can use the CLI or the MCP server meanwhile. See [Web UI](/docs/web-ui/#behind-a-reverse-proxy).
+
 ## `Bright Data ...` errors from `search_dorks_live`, `search_footprint` and `scrape_url`
 
 These tools stop at the first account-level failure instead of retrying every query, and the message says which kind it is:
@@ -71,7 +77,7 @@ The app launched with a minimal `PATH` and cannot find `uvx`. Use the absolute p
 
 - **Authorized use only.** OpenOSINT queries public and semi-public sources. It does not bypass authentication, exploit systems, or access anything you are not already entitled to see. You are responsible for the law and for the terms of service of every source you query. See the [disclaimer](https://github.com/OpenOSINT/OpenOSINT/blob/main/DISCLAIMER.md).
 - **No aggregation guarantees.** Each tool reports what its upstream source currently returns. A negative result (no breach found, no accounts found) means the source did not report a match, not that no exposure exists.
-- **Many tools depend on third-party services you do not control.** The keyed tools (Shodan, VirusTotal, Censys, AbuseIPDB, IP2Location, HaveIBeenPwned and the three [Bright Data](%%BRIGHTDATA_LINK_DOCS%%)-backed tools) are subject to that provider's uptime, rate limits and pricing. Free tiers are small; heavy use needs a paid plan with the provider, not with OpenOSINT. The Bright Data link is a referral link: OpenOSINT earns a commission if you sign up through it, at no extra cost to you. %%BRIGHTDATA_PROMO%%
+- **Many tools depend on third-party services you do not control.** The keyed tools (Shodan, VirusTotal, Censys, AbuseIPDB, IP2Location, HaveIBeenPwned, LeakCheck and the three [Bright Data](%%BRIGHTDATA_LINK_DOCS%%)-backed tools) are subject to that provider's uptime, rate limits and pricing. Free tiers are small; heavy use needs a paid plan with the provider, not with OpenOSINT. The Bright Data link is a referral link: OpenOSINT earns a commission if you sign up through it, at no extra cost to you. %%BRIGHTDATA_PROMO%%
 - **Local binaries are unsandboxed subprocesses.** `holehe`, `sherlock`, `sublist3r` and `phoneinfoga` run as external processes on your machine. Keep them updated yourself; OpenOSINT does not patch or vet them.
 - **The entity graph module is additive, not authoritative.** `same_as` links are scored candidates for human review, not verified identity matches. See [Entity graph](/docs/entity-graph/).
 - **AI output is a lead, not proof.** The agent can only call OpenOSINT's tools (by default only the passive ones). Tool results come from real executions and are shown with the tool call that produced them, but the model can still misread, misattribute or over-weight a result, and its tool selection can be wrong or incomplete for a given target. Check the raw tool output before acting on a conclusion.

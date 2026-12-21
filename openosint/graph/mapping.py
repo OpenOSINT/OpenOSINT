@@ -37,7 +37,7 @@ from datetime import datetime
 
 from openosint.graph.ftm_compat import Statement
 
-from openosint.correlation import Entity
+from openosint.correlation import Entity, EntityType
 from openosint.extractors import EXTRACTOR_REGISTRY
 from openosint.graph.bridge import BridgeLink
 from openosint.graph.datasets import dataset_for_tool
@@ -377,8 +377,12 @@ def map_whois(raw: str, seed: Entity, *, run_id: str, collected_at: datetime) ->
 # ---------------------------------------------------------------------------
 
 
-def map_breach(raw: str, seed: Entity, *, run_id: str, collected_at: datetime) -> EmissionResult:
-    """Map one search_breach raw output into FtM statements.
+def map_breach(
+    raw: str, seed: Entity, *, run_id: str, collected_at: datetime, tool: str = "search_breach"
+) -> EmissionResult:
+    """Map one search_breach or search_leakcheck raw output into FtM statements.
+
+    Email seeds only: the statement says that the email exists.
 
     Decision A, refined per correction 1: a breach is provenance, not an
     entity — no synthetic breach node, no `notes` string-hack. Every breach
@@ -391,12 +395,12 @@ def map_breach(raw: str, seed: Entity, *, run_id: str, collected_at: datetime) -
     materialize.breach_notes_for_statement), since the sidecar has no
     equivalent in the exported FtM format.
     """
-    _entities, relationships = EXTRACTOR_REGISTRY["search_breach"](raw, seed)
+    _entities, relationships = EXTRACTOR_REGISTRY[tool](raw, seed)
     breach_names = [rel.target.value for rel in relationships if rel.kind == "found_in_breach"]
-    if not breach_names:
+    if not breach_names or seed.type is not EntityType.EMAIL:
         return _EMPTY
 
-    batch = _Batch(dataset_for_tool("search_breach"), run_id, collected_at)
+    batch = _Batch(dataset_for_tool(tool), run_id, collected_at)
     owner_id = entity_id_for("LegalEntity", "email-owner", seed.normalized)
 
     for breach_name in breach_names:

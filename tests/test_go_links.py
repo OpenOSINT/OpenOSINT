@@ -9,7 +9,7 @@ from pathlib import Path
 import requests
 
 ROOT = Path(__file__).parent.parent
-_SLUG_TO_SPONSOR = {"ip2location": "IP2Location.io", "testmu": "TestMu AI"}
+_SLUG_TO_SPONSOR = {"ip2location": "IP2Location.io", "testmu": "TestMu AI", "leakcheck": "LeakCheck"}
 _PLACEMENTS = {"readme-badge", "readme-card", "site-block", "sponsors-page"}
 
 

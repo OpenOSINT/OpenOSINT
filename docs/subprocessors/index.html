@@ -64,7 +64,7 @@
   <article class="prose">
     <h1 id="intro">SUB-PROCESSORS</h1>
 <div class="indent">
-<p>This page covers the surface the operator directly hosts and controls: <b>OpenOSINT Cloud</b> (the paid API). The public demo was retired on 2026-11-14 and is no longer covered. This page lists every external party that receives query content, result content, credentials, or personal data when you use OpenOSINT Cloud, built directly from the deployed code and infrastructure configuration rather than from a general description of the product. This list is referenced in our <a href="/privacy/">Privacy Policy</a> (&sect;5). Last updated: 2026-08-30.</p>
+<p>This page covers the surface the operator directly hosts and controls: <b>OpenOSINT Cloud</b> (the paid API). The public demo was retired on 2026-11-14 and is no longer covered. This page lists every external party that receives query content, result content, credentials, or personal data when you use OpenOSINT Cloud, built directly from the deployed code and infrastructure configuration rather than from a general description of the product. This list is referenced in our <a href="/privacy/">Privacy Policy</a> (&sect;5). Last updated: 2026-12-21.</p>
 <p>The website openosint.tech uses Cloudflare Web Analytics, which is cookieless and does no cross-site tracking. It collects the page URL, referrer, browser and device type and country, and is processed by Cloudflare, Inc.</p>
 <p>If you self-host OpenOSINT (the open-source CLI, MCP server, or local web UI) with your own API keys, this page does not apply to that use — you are the controller for that processing, and your relationship with whichever providers you configure is your own. See our <a href="/privacy/">Privacy Policy</a> (&sect;3).</p>
 </div>
@@ -152,6 +152,10 @@
   <td><b>HaveIBeenPwned</b></td>
   <td>Not used. <code>search_breach</code> is deliberately excluded from both the Cloud API's tool list and its MCP gateway's tool registrations — it is not wired in, not a missing key.</td>
 </tr>
+<tr>
+  <td><b>LeakCheck</b></td>
+  <td>Not used. <code>search_leakcheck</code> is deliberately excluded from both the Cloud API's tool list and its MCP gateway's tool registrations — it is not wired in, not a missing key.</td>
+</tr>
 </table></div>
 <p>If you self-host OpenOSINT (CLI, MCP server, or local web UI) with your own key for any of these, that processing is between you and the provider — see the scope note at the top of this page.</p>
 </div>
@@ -204,7 +208,7 @@
       <div class="foot-brand">
         <p class="name">OpenOSINT</p>
         <p>For authorised research and investigation only. Passive does not mean anonymous.</p>
-        <p>Part of Microsoft for Startups. Sponsored by IP2Location and TestMu AI.</p>
+        <p>Part of Microsoft for Startups. Sponsored by IP2Location, TestMu AI and LeakCheck.</p>
       </div>
       <div class="foot-cols">
         <nav aria-label="Product">

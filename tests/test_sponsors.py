@@ -389,6 +389,27 @@ def test_api_sponsors_serves_the_packaged_data():
     assert resp.json()["sponsors"], "packaged sponsors.json is empty"
 
 
+def test_api_sponsors_never_serves_the_contact(monkeypatch, tmp_path):
+    entries = [{**entry, "contact": "sales@example.com"} for entry in load_sponsors()]
+    path = tmp_path / "sponsors.json"
+    path.write_text(json.dumps(entries), encoding="utf-8")
+    monkeypatch.setattr("openosint.sponsors._SPONSORS_FILE", path)
+    resp = _sponsors_client().get("/api/sponsors")
+    assert len(resp.json()["sponsors"]) == len(entries)
+    assert "contact" not in resp.text and "sales@example.com" not in resp.text
+
+
+def test_every_page_names_the_same_open_categories():
+    root = Path(__file__).resolve().parent.parent
+    readme = re.search(r"^_Open: (.+?) — see", (root / "README.md").read_text(encoding="utf-8"), re.M)
+    prospectus = re.findall(r"^\| (.+?) \| \*\*OPEN\*\* \|$", (root / "SPONSORSHIP.md").read_text(encoding="utf-8"), re.M)
+    index = re.findall(r"^\| (.+?) \| \*\*Open\*\* \|", (root / "docs/integrations/index.md").read_text(encoding="utf-8"), re.M)
+    page = re.findall(
+        r'category-name">([^<]+)</div>\s*<span class="pill pill-open">OPEN', (root / "docs/sponsors.html").read_text(encoding="utf-8")
+    )
+    assert readme and readme[1].split(" · ") == prospectus == index == page == ["Email / Identity Lookup"]
+
+
 def test_one_sponsors_file_for_package_and_renderer():
     """The renderer (README/docs) and the packaged runtime read the same file."""
     import importlib.util

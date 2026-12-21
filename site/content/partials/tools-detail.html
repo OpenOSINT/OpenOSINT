@@ -24,6 +24,16 @@
 
 <hr>
 
+<h2 id="search_leakcheck"><code>search_leakcheck</code></h2>
+<div class="indent">
+<p>Looks up an email address or a username in <a href="https://leakcheck.io/?from=gh_openosint" target="_blank" rel="noopener sponsored">LeakCheck</a>'s breach data (sponsored integration). Without a key it returns the number of matches, the types of field that were exposed, and the names and dates of the breaches. With your own key it also returns the records, and takes phone numbers and domains. Passwords, password hashes, government IDs and payment details are never shown: the result only says <code>[hidden]</code>.</p>
+<p><b>MCP parameters:</b> <code>query</code> (string), <code>search_type</code> (optional: <code>auto</code>, <code>email</code>, <code>username</code>, <code>phone</code> or <code>domain</code>) &nbsp;|&nbsp; <b>Optional:</b> <code>LEAKCHECK_API_KEY</code> (your own key; do not share one between people)</p>
+<p><b>CLI:</b> <code>openosint leakcheck &lt;query&gt; [--type &lt;type&gt;] [--limit &lt;n&gt;] [-t &lt;seconds&gt;]</code></p>
+<p>Every result says which type was searched. Set the type when the detection is wrong, for example for a username that looks like a domain.</p>
+</div>
+
+<hr>
+
 <h2 id="search_breach"><code>search_breach</code></h2>
 <div class="indent">
 <p>Checks data breach exposure via <a href="https://haveibeenpwned.com/API/v3" target="_blank" rel="noopener">HaveIBeenPwned v3 API</a>. Returns breach name, date, and leaked data categories.</p>
@@ -250,6 +260,7 @@ This domain is for use in illustrative examples in documents.</pre>
 <table>
 <tr><th>Service</th><th>Tool</th><th>Tier</th><th>Auth</th></tr>
 <tr><td><a href="https://www.ip2location.io" target="_blank" rel="noopener">IP2Location.io</a></td><td><code>search_ip2location</code></td><td>Featured (sponsored)</td><td>API key, free tier</td></tr>
+<tr><td><a href="https://leakcheck.io/?from=gh_openosint" target="_blank" rel="noopener sponsored">LeakCheck</a></td><td><code>search_leakcheck</code></td><td>Featured (sponsored)</td><td>None for email and username; API key, paid, for records</td></tr>
 <tr><td><a href="https://www.abuseipdb.com" target="_blank" rel="noopener">AbuseIPDB</a></td><td><code>search_abuseipdb</code></td><td>Community</td><td>API key, free tier</td></tr>
 <tr><td><a href="https://censys.io" target="_blank" rel="noopener">Censys</a></td><td><code>search_censys</code></td><td>Community</td><td>API key, free tier</td></tr>
 <tr><td><a href="https://github.com" target="_blank" rel="noopener">GitHub</a></td><td><code>search_github</code></td><td>Community</td><td>Token optional</td></tr>

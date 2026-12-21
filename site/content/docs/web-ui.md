@@ -49,7 +49,7 @@ On a loopback bind the server only answers requests whose `Host` is `127.0.0.1`,
 
 ### Keys follow the bind address (v2.28 and later)
 
-Bound to `127.0.0.1` or `localhost` (the default), keys in your `.env` work as before. Bound to any other interface (`--host 0.0.0.0`, which already requires `--allow-remote`), the web UI never uses a key from your environment to serve a request: every caller must supply their own, and breach lookups (`search_breach`) are disabled outright. `OPENOSINT_DEMO_MODE` can only add restriction. The one exception is `OPENOSINT_PUBLISHED_BIND=127.0.0.1`, which the Docker Compose file sets because it publishes the port on this computer only. If you were exposing the web UI on a LAN with your own keys and no per-caller authentication in front of it, that pattern no longer works.
+Bound to `127.0.0.1` or `localhost` (the default), keys in your `.env` work as before. Bound to any other interface (`--host 0.0.0.0`, which already requires `--allow-remote`), the web UI never uses a key from your environment to serve a request: every caller must supply their own, and breach lookups (`search_breach`, `search_leakcheck`) are disabled outright. `OPENOSINT_DEMO_MODE` can only add restriction. The one exception is `OPENOSINT_PUBLISHED_BIND=127.0.0.1`, which the Docker Compose file sets because it publishes the port on this computer only. If you were exposing the web UI on a LAN with your own keys and no per-caller authentication in front of it, that pattern no longer works.
 
 ### Behind a reverse proxy
 
@@ -58,6 +58,13 @@ A loopback bind only means the OS accepted the connection from this machine; it 
 To make requests relayed by your own proxy behave like a normal local instance, set `OPENOSINT_TRUSTED_PROXY=true`. This is separate from the older `TRUSTED_PROXY`, which only affects which IP a rate-limit bucket is attributed to; reusing it would have silently upgraded a rate-limit-only setting into one that also permits credentialed access. Setting `OPENOSINT_TRUSTED_PROXY` does not blindly trust the forwarded headers' content: internally inconsistent values (for example two disagreeing `X-Forwarded-Proto` values on one request) are still treated as public.
 
 Setting it means you choose to serve credentialed lookups to whoever your reverse proxy relays to this instance, and you are the controller for their queries, as any operator of a hosted service is for its users. Put real authentication in front of it if "whoever the proxy relays" is broader than you intend.
+
+**LeakCheck is the exception.** Its results may not be served to other people, so with `OPENOSINT_TRUSTED_PROXY=true` the server's `LEAKCHECK_API_KEY` is never used for a web request, even one you make yourself on the same computer. In the web UI `search_leakcheck` then runs without a key: email and username searches work, phone and domain searches are refused with a message that says why. To run those, do one of the following:
+
+- Send your own key with the request. A LeakCheck key saved in the page's Settings is stored on the server, so it is not used either. Call the API: `POST /api/run/search_leakcheck` with `{"input": "example.com", "api_keys": {"LEAKCHECK_API_KEY": "your-key"}}`.
+- Use the command line, which reads the key as usual: `openosint leakcheck example.com`.
+
+LeakCheck does permit an organisation to use its own key behind its own reverse proxy if only its own staff can reach the instance, never clients, contractors or the public. The web UI does not support this yet. Until it does, staff can use the CLI or the [MCP server](/docs/mcp/).
 
 ## Docker
 

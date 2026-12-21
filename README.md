@@ -2,7 +2,7 @@
 
 <div align="center">
   <img src="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/docs/assets/logo.svg" alt="OpenOSINT" width="270">
-  <p><strong>OpenOSINT is an open-source OSINT agent for investigators and security researchers: 21 public-source tools behind a natural-language interface, with an MCP server.</strong></p>
+  <p><strong>OpenOSINT is an open-source OSINT agent for investigators and security researchers: 22 public-source tools behind a natural-language interface, with an MCP server.</strong></p>
 </div>
 
 <div align="center">
@@ -13,6 +13,7 @@
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-published-blueviolet?style=flat-square)](https://registry.modelcontextprotocol.io/servers/io.github.OpenOSINT/openosint)
 [![Sponsored by IP2Location](https://img.shields.io/badge/sponsored%20by-IP2Location.io-FF6B35?style=flat-square)](https://go.openosint.tech/ip2location/readme-badge)
 [![Sponsored by TestMu AI](https://img.shields.io/badge/sponsored%20by-TestMu%20AI-000000?style=flat-square)](https://go.openosint.tech/testmu/readme-badge)
+[![Sponsored by LeakCheck](https://img.shields.io/badge/sponsored%20by-LeakCheck-5446F8?style=flat-square)](https://go.openosint.tech/leakcheck/readme-badge)
 
 <img src="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/docs/assets/demo-chat.gif" width="720" alt="The hosted Quick check answering a question about an email sender: lookups with their times, then a verdict with the source of each reason">
 
@@ -76,6 +77,7 @@ What it can look up. Per-tool docs: [openosint.tech/tools](https://openosint.tec
 | [`generate_dorks`](https://openosint.tech/tools/#generate_dorks) | Search-dork URLs for a target | No |
 | [`search_paste`](https://openosint.tech/tools/#search_paste) | Paste-site mentions | No |
 | [`search_github`](https://openosint.tech/tools/#search_github) | Repos, code and users | Optional |
+| [`search_leakcheck`](https://openosint.tech/tools/#search_leakcheck) | Breaches for an email or username (LeakCheck) *(sponsored)* | Optional |
 | [`search_breach`](https://openosint.tech/tools/#search_breach) | Breaches for an email (HaveIBeenPwned) | Yes |
 | [`search_shodan`](https://openosint.tech/tools/#search_shodan) | Open ports and banners | Yes |
 | [`search_censys`](https://openosint.tech/tools/#search_censys) | Hosts and certificates | Yes |
@@ -169,7 +171,13 @@ Keys go in the web UI Settings, `~/.openosint/config.env` or the environment. [A
 
 > TestMu AI (formerly LambdaTest) is an AI-native testing cloud platform built for modern engineering teams. It covers everything from autonomous test creation and fast execution to testing AI agents, chatbots and voice assistants.
 
-_Open: Breach / Compromised-Credential Data · Email / Identity Lookup · Residential Proxies — see [SPONSORSHIP.md](SPONSORSHIP.md)._
+<a href="https://go.openosint.tech/leakcheck/readme-card" rel="noopener sponsored"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/assets/sponsors/leakcheck-logo-on-dark.svg"><img src="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/assets/sponsors/leakcheck-logo-on-light.svg" alt="LeakCheck logo" width="192"></picture></a>
+
+**[LeakCheck](https://go.openosint.tech/leakcheck/readme-card)** — powers `search_leakcheck` · [Integration guide](docs/integrations/leakcheck.md)
+
+> Search 10B+ leaked records by email, username, phone or domain
+
+_Open: Email / Identity Lookup — see [SPONSORSHIP.md](SPONSORSHIP.md)._
 
 <!-- SPONSORS:END -->
 

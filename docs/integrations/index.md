@@ -18,7 +18,7 @@ exclusivity, not a merit ranking.
 | Category | Status | Page |
 |---|---|---|
 | IP Geolocation & Threat Intelligence | Featured — IP2Location.io | [ip2location.md](ip2location.md) |
-| Breach / Compromised-Credential Data | **Open** | see [SPONSORSHIP.md](../../SPONSORSHIP.md) |
+| Breach / Compromised-Credential Data | Featured — LeakCheck | [leakcheck.md](leakcheck.md) |
 | Email / Identity Lookup | **Open** | see [SPONSORSHIP.md](../../SPONSORSHIP.md) |
 
 Open categories have no sponsor yet — there's no placeholder integration to

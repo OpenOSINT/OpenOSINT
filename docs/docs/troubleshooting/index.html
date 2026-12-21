@@ -113,7 +113,7 @@
     <li><a href="/docs/entity-graph/">Entity graph</a></li>
     <li><a href="/docs/troubleshooting/" aria-current="page">Troubleshooting</a></li>
   </ul>
-  <p class="docs-version">Version 2.42.0</p>
+  <p class="docs-version">Version 2.43.0</p>
 </div>
 </nav>
     <article class="prose">
@@ -144,7 +144,7 @@
     <li><a href="/docs/entity-graph/">Entity graph</a></li>
     <li><a href="/docs/troubleshooting/" aria-current="page">Troubleshooting</a></li>
   </ul>
-  <p class="docs-version">Version 2.42.0</p>
+  <p class="docs-version">Version 2.43.0</p>
 </div>
 
       </details>
@@ -161,6 +161,9 @@
 <p>The REPL needs an AI provider. Export a key (<code>export ANTHROPIC_API_KEY=sk-ant-...</code>), or start with <code>--provider ollama</code> or <code>--provider openai</code>. Direct commands such as <code>openosint dns example.com</code> need none.</p>
 <h2 id="scan-error-cannot-run-not-set-and-key_required"><code>Scan error: ... cannot run: ... not set.</code> and <code>[key_required]</code></h2>
 <p>A tool needs an API key you have not provided. The message names the variable and a link to get one, and the last line says where to put it for the interface you are using: the environment or <code>config.env</code> on the CLI, the <code>env</code> block of the MCP client config for the MCP server (restart it afterwards), or Settings in the web UI. For the Bright Data tools it also lists the dashboard steps for exactly the settings you are missing (token, then a SERP API or Web Unlocker zone). <code>scrape_url</code> also needs <code>--allow-active</code>; if both are missing you get one message listing both. See <a href="/docs/configuration/">Configuration</a>.</p>
+<h2 id="the-servers-leakcheck-key-is-not-used-for-web-requests-on-this-instance"><code>the server's LeakCheck key is not used for web requests on this instance</code></h2>
+<p>You ran a phone or domain search with <code>search_leakcheck</code> in the web UI of an instance that sets <code>OPENOSINT_TRUSTED_PROXY=true</code>. Those searches need a key, and there the server's <code>LEAKCHECK_API_KEY</code> is never used for web requests, because LeakCheck does not allow one account's results to be served to other people. Setting the key on the server does not change this. Send your own key with the request, or run <code>openosint leakcheck</code> on the command line. Email and username searches work without a key.</p>
+<p>LeakCheck permits an organisation to use its own key behind its own reverse proxy if only its own staff can reach the instance, but the web UI does not support this yet. Staff can use the CLI or the MCP server meanwhile. See <a href="/docs/web-ui/#behind-a-reverse-proxy">Web UI</a>.</p>
 <h2 id="bright-data-errors-from-search_dorks_live-search_footprint-and-scrape_url"><code>Bright Data ...</code> errors from <code>search_dorks_live</code>, <code>search_footprint</code> and <code>scrape_url</code></h2>
 <p>These tools stop at the first account-level failure instead of retrying every query, and the message says which kind it is:</p>
 <ul>
@@ -195,7 +198,7 @@
 <ul>
 <li><strong>Authorized use only.</strong> OpenOSINT queries public and semi-public sources. It does not bypass authentication, exploit systems, or access anything you are not already entitled to see. You are responsible for the law and for the terms of service of every source you query. See the <a href="https://github.com/OpenOSINT/OpenOSINT/blob/main/DISCLAIMER.md">disclaimer</a>.</li>
 <li><strong>No aggregation guarantees.</strong> Each tool reports what its upstream source currently returns. A negative result (no breach found, no accounts found) means the source did not report a match, not that no exposure exists.</li>
-<li><strong>Many tools depend on third-party services you do not control.</strong> The keyed tools (Shodan, VirusTotal, Censys, AbuseIPDB, IP2Location, HaveIBeenPwned and the three <a href="https://get.brightdata.com/openosint-signup?sid1=docs&amp;sid2=docs&amp;utm_source=openosint&amp;utm_medium=docs&amp;utm_campaign=docs">Bright Data</a>-backed tools) are subject to that provider's uptime, rate limits and pricing. Free tiers are small; heavy use needs a paid plan with the provider, not with OpenOSINT. The Bright Data link is a referral link: OpenOSINT earns a commission if you sign up through it, at no extra cost to you. Promo code openosintbd: 30% off your first SERP API / Web Unlocker payment, until 2027-03-13.</li>
+<li><strong>Many tools depend on third-party services you do not control.</strong> The keyed tools (Shodan, VirusTotal, Censys, AbuseIPDB, IP2Location, HaveIBeenPwned, LeakCheck and the three <a href="https://get.brightdata.com/openosint-signup?sid1=docs&amp;sid2=docs&amp;utm_source=openosint&amp;utm_medium=docs&amp;utm_campaign=docs">Bright Data</a>-backed tools) are subject to that provider's uptime, rate limits and pricing. Free tiers are small; heavy use needs a paid plan with the provider, not with OpenOSINT. The Bright Data link is a referral link: OpenOSINT earns a commission if you sign up through it, at no extra cost to you. Promo code openosintbd: 30% off your first SERP API / Web Unlocker payment, until 2027-03-13.</li>
 <li><strong>Local binaries are unsandboxed subprocesses.</strong> <code>holehe</code>, <code>sherlock</code>, <code>sublist3r</code> and <code>phoneinfoga</code> run as external processes on your machine. Keep them updated yourself; OpenOSINT does not patch or vet them.</li>
 <li><strong>The entity graph module is additive, not authoritative.</strong> <code>same_as</code> links are scored candidates for human review, not verified identity matches. See <a href="/docs/entity-graph/">Entity graph</a>.</li>
 <li><strong>AI output is a lead, not proof.</strong> The agent can only call OpenOSINT's tools (by default only the passive ones). Tool results come from real executions and are shown with the tool call that produced them, but the model can still misread, misattribute or over-weight a result, and its tool selection can be wrong or incomplete for a given target. Check the raw tool output before acting on a conclusion.</li>
@@ -217,7 +220,7 @@
       <div class="foot-brand">
         <p class="name">OpenOSINT</p>
         <p>For authorised research and investigation only. Passive does not mean anonymous.</p>
-        <p>Part of Microsoft for Startups. Sponsored by IP2Location and TestMu AI.</p>
+        <p>Part of Microsoft for Startups. Sponsored by IP2Location, TestMu AI and LeakCheck.</p>
       </div>
       <div class="foot-cols">
         <nav aria-label="Product">

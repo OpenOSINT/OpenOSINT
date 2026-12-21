@@ -472,6 +472,19 @@ def test_allow_list_is_exactly_the_infrastructure_tools():
     assert set(_ALLOW_LIST.keys()) == _EXPECTED_TOOLS
 
 
+async def test_search_leakcheck_is_never_offered(client):
+    """LeakCheck results may not be served to other people, so the hosted API must not run it."""
+    assert "search_leakcheck" not in _ALLOW_LIST
+    _seed("key-lc-400", credits=5)
+    resp = await client.post(
+        "/v1/enrich",
+        json={"tool": "search_leakcheck", "target": "example@example.com"},
+        headers={"X-API-Key": "key-lc-400"},
+    )
+    assert resp.status_code == 400
+    assert db._MEMORY_CUSTOMERS["key-lc-400"].credits == 5
+
+
 async def test_search_github_returns_400(client):
     _seed("key-gh-400", credits=5)
     resp = await client.post(

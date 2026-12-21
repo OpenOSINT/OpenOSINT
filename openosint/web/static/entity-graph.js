@@ -163,6 +163,16 @@ const _REGISTRY = {
     return { nodes, edges };
   },
 
+  /** search_leakcheck: only the "Source" lines, so no value from a record reaches the graph.
+   *   [LeakCheck] Source: Invented Shop (2019-07)
+   */
+  search_leakcheck(target, output) {
+    const rootId = `${_inferType(target)}:${target.toLowerCase().trim()}`;
+    const nodes = [...output.matchAll(/^\[LeakCheck\] Source: (.+) \(([^()]*)\)$/gm)]
+      .map(m => _node('breach', m[1], { date: m[2] }));
+    return { nodes, edges: nodes.map(n => _edge(rootId, n.id, 'breached in')) };
+  },
+
   /** search_dns output example:
    *   [DNS] Domain: example.com
    *   [DNS] A: 93.184.216.34

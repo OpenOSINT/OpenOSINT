@@ -49,6 +49,7 @@ _MIN_REPORT_CHARS = 300
 _TOOL_INFO_ROWS = [
     ("search_email", "holehe", "Social accounts linked to an email"),
     ("search_username", "sherlock", "Accounts across 300+ platforms"),
+    ("search_leakcheck", "LeakCheck API", "Breach records for an email or username"),
     ("search_breach", "HaveIBeenPwned", "Data breach exposure"),
     ("search_whois", "python-whois", "Domain registrant info"),
     ("search_ip", "ipinfo.io", "Geolocation, ASN, hostname"),
@@ -377,8 +378,8 @@ class OpenOSINTRepl:
         for tc in response.tool_calls:
             if tc.name not in self._session_tools:
                 self._session_tools.append(tc.name)
-            for v in tc.input.values():
-                if isinstance(v, str) and v not in self._session_targets:
+            for name, v in tc.input.items():
+                if name != "search_type" and isinstance(v, str) and v not in self._session_targets:
                     self._session_targets.append(v)
 
         self._show_key_prompts(response.tool_calls)

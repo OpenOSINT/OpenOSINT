@@ -99,13 +99,32 @@ def test_plain_url_drops_only_tracking(url):
     assert investigation_only.plain_url(url) == "https://a.example/p?id=3"
 
 
+@pytest.mark.parametrize(
+    "url,plain",
+    [
+        ("https://leakcheck.io/?from=gh_openosint", "https://leakcheck.io/"),
+        ("https://docs.leakcheck.io/x?from=y&id=3", "https://docs.leakcheck.io/x?id=3"),
+        ("https://a.example/p?from=2024", "https://a.example/p?from=2024"),
+        ("https://notleakcheck.io/?from=x", "https://notleakcheck.io/?from=x"),
+        ("https://leakcheck.io.a.example/?from=x", "https://leakcheck.io.a.example/?from=x"),
+    ],
+)
+def test_plain_url_drops_from_on_leakcheck_links_only(url, plain):
+    assert investigation_only.plain_url(url) == plain
+
+
+def test_the_leakcheck_key_link_has_no_referral_parameter(on):
+    urls = [entry["url"] for entry in settings_catalog.public_catalog() if entry["key"] == "LEAKCHECK_API_KEY"]
+    assert urls == ["https://leakcheck.io/"]
+
+
 def test_sponsors_command_keeps_names_and_drops_tracking(on, capsys):
     from openosint.cli import _handle_sponsors
 
     _handle_sponsors()
     out = capsys.readouterr().out
     assert "IP2Location.io" in out and "TestMu AI" in out
-    assert "utm_" not in out and "go.openosint.tech" not in out
+    assert "utm_" not in out and "from=" not in out and "go.openosint.tech" not in out
 
 
 def test_sponsor_data_is_unchanged_when_off():
@@ -129,8 +148,8 @@ async def test_enter_sends_in_the_web_chat():
 async def test_web_keeps_sponsor_names_with_plain_links_and_fetches_no_tiles(on, monkeypatch):
     monkeypatch.setattr(ws, "_fetch_tile", lambda url: pytest.fail(f"requested {url}"))
     sponsors = (await _get("/api/sponsors")).json()["sponsors"]
-    assert [x["name"] for x in sponsors] == ["IP2Location.io", "TestMu AI"]
-    assert not [x["url"] for x in sponsors if "utm_" in x["url"]]
+    assert [x["name"] for x in sponsors] == ["IP2Location.io", "TestMu AI", "LeakCheck"]
+    assert not [x["url"] for x in sponsors if "utm_" in x["url"] or "from=" in x["url"]]
     assert (await _get("/api/health")).json()["board_invite"] is None
     tile = await _get("/api/tiles/1/0/0")
     assert (tile.status_code, tile.content) == (200, ws._BLANK_TILE)
