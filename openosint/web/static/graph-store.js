@@ -249,6 +249,12 @@ function esc(s) {
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+// The server's own reason for a 403 or 429.
+async function refusalText(r) {
+  const d = await r.json().catch(() => ({}));
+  return d.message || `error ${r.status}`;
+}
+
 async function load() {
   const entity = $("entity").value.trim();
   if (!entity) { setStatus("enter an entity id"); return; }
@@ -263,6 +269,7 @@ async function load() {
     const r = await fetch("/api/graph/subgraph?" + params.toString());
     if (r.status === 503) { setStatus("graph extra not installed"); showGraphUnavailable(); return; }
     if (r.status === 400) { setStatus("invalid entity id"); return; }
+    if (r.status === 403) { setStatus(await refusalText(r)); return; }
     if (!r.ok) { setStatus("error " + r.status); return; }
     const data = await r.json();
     render(data);
@@ -329,7 +336,7 @@ async function enterReview(focusPair) {
   try {
     const r = await fetch("/api/graph/review/candidates");
     if (r.status === 503) return renderReviewUnavailable();
-    if (!r.ok) { $("rv-body").innerHTML = `<p class="rv-empty">Error ${r.status}.</p>`; return; }
+    if (!r.ok) { $("rv-body").innerHTML = `<p class="rv-empty">${esc(await refusalText(r))}</p>`; return; }
     data = await r.json();
   } catch (e) { $("rv-body").innerHTML = '<p class="rv-empty">Request failed.</p>'; return; }
 
@@ -489,7 +496,7 @@ async function decide(decision) {
     return showDecideError("Request failed — decision NOT recorded. Try again.");
   }
   if (!res.ok) {
-    return showDecideError(`Server error ${res.status} — decision NOT recorded.`);
+    return showDecideError(`Decision NOT recorded: ${res.message}`);
   }
   // Only on confirmed success: drop from queue, refresh graph, offer undo, advance.
   review.last = { a: c.entity_id_a, b: c.entity_id_b, decision };
@@ -502,11 +509,16 @@ async function decide(decision) {
 }
 
 async function postDecide(a, b, decision) {
+  const headers = { "Content-Type": "application/json" };
+  const token = $("rv-token").value.trim();
+  if (token) headers["X-Setup-Token"] = token;
   const r = await fetch("/api/graph/review/decide", {
-    method: "POST", headers: { "Content-Type": "application/json" },
+    method: "POST", headers,
     body: JSON.stringify({ entity_id: a, canonical_id: b, decision }),
   });
-  return { ok: r.ok, status: r.status };
+  if (r.ok) return { ok: true };
+  if (r.status === 403) $("rv-token-row").style.display = "block";  // not a direct local browser
+  return { ok: false, message: await refusalText(r) };
 }
 
 function skip() {

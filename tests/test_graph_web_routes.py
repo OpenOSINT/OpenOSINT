@@ -96,7 +96,7 @@ def graph_db(tmp_path, monkeypatch):
 async def client():
     from openosint.web_server import create_app
 
-    app = create_app()
+    app = create_app(host="127.0.0.1")
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://127.0.0.1") as c:
         yield c
 
@@ -457,7 +457,7 @@ class TestReviewDecide:
         web_db = tmp_path / "web.db"
         _seed(web_db)
         monkeypatch.setenv("OPENOSINT_GRAPH_DB", str(web_db))
-        app = create_app()
+        app = create_app(host="127.0.0.1")
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://127.0.0.1") as c:
             resp = await c.post(
                 "/api/graph/review/decide",

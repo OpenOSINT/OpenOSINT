@@ -53,7 +53,7 @@ In a user name or password inside an address, write `/` as `%2F`, `#` as `%23` a
 | `OPENOSINT_ALLOWED_HOSTS` | loopback names | Extra `Host` values the web UI accepts, comma-separated. |
 | `OPENOSINT_ALLOWED_ORIGINS` | unset | Extra browser origins allowed to call `/api/*`. |
 | `OPENOSINT_ALLOW_REMOTE` | off | `1` is the same as `--allow-remote` for `openosint web`. |
-| `OPENOSINT_SETUP_TOKEN` | unset | Lets a non-loopback browser save keys, sent as `X-Setup-Token`. |
+| `OPENOSINT_SETUP_TOKEN` | unset | Lets a browser that is not on this computer, or is behind a proxy, save keys and review graph pairs. Sent as `X-Setup-Token`. |
 | `OPENOSINT_GDELT_WINDOW_HOURS` | 6 (max 24) | Hours of news the globe keeps in memory. |
 | `OPENOSINT_GDELT_MAX_ARTICLES` | 30000 | Hard cap on stored news articles; oldest are dropped first. |
 | `OPENOSINT_GDELT_USE_PROXY` | off | Route GDELT downloads through the proxy. |

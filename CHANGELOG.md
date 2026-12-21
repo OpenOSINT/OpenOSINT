@@ -9,7 +9,14 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed: behaviour you may need to act on
+- Web UI: request authorization checks are stricter. Without `OPENOSINT_SETUP_TOKEN`, settings can be changed only from a browser on the same computer, with no proxy in between and on an instance that is not restricted. The review buttons on the `/graph` page follow the same rule, so with Docker Compose or behind a trusted proxy they now ask for the token.
+- Web UI: a restricted instance no longer serves the stored entity graph, and no longer tests or names the server's own AI endpoint.
+- Web UI: `X-Real-IP` counts as a proxy-forwarding header, like `X-Forwarded-For`. If your proxy sends only that one, see "Behind a reverse proxy" in the Web UI docs.
+- `search_breach` accepts only an email address and `search_virustotal` only an IP address, domain, URL or file hash. `search_github` looks up a profile only for a valid GitHub login; anything else is a search.
+
 ### Fixed
+- Lookup inputs are validated and encoded before they become part of a request address.
 - Website: on the sponsors page, the LeakCheck and TestMu AI logos could not be read by visitors whose system is in dark mode.
 
 ## [2.43.0] — 2026-12-21
