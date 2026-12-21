@@ -96,6 +96,7 @@ from openosint.tools.search_gdelt_geo import run_gdelt_geo_osint, split_geojson_
 from openosint.tools.search_github import run_github_osint
 from openosint.tools.search_ip import run_ip_osint
 from openosint.tools.search_ip2location import run_ip2location_osint
+from openosint.tools.search_leakcheck import KEY_ENV as LEAKCHECK_KEY_ENV
 from openosint.tools.search_leakcheck import SEARCH_TYPE_SCHEMA, run_leakcheck_osint
 from openosint.tools.search_paste import run_paste_osint
 from openosint.tools.search_phone import run_phone_osint
@@ -832,6 +833,27 @@ _TOOL_CATALOG: list[dict] = [
     },
 ]
 
+_LEAKCHECK_PROXY_REFUSAL = (
+    "Scan error: the server's LeakCheck key is not used for web requests on this instance, "
+    "and phone and domain searches need a key.\n"
+    f"Send your own key with the request ({LEAKCHECK_KEY_ENV} in the api_keys field of "
+    "POST /api/run/search_leakcheck), or use the command line: openosint leakcheck.\n"
+    "Email and username searches work here without a key."
+)
+
+
+async def _run_leakcheck(value: str, timeout: int, keys: dict | None, search_type: str) -> str:
+    """Behind a trusted proxy the server's own key is never used, whether or not the proxy marks the
+    request: LeakCheck does not allow one account's results to be served to other people."""
+    # An empty key means keyless; None lets the tool read the environment.
+    key = (keys or {}).get(LEAKCHECK_KEY_ENV, "" if OPENOSINT_TRUSTED_PROXY else None)
+    result = await run_leakcheck_osint(value, search_type, timeout_seconds=timeout, api_key=key)
+    if not (OPENOSINT_TRUSTED_PROXY and parse_key_required(result)):
+        return result
+    type_line = result.splitlines()[-1]
+    return f"{_LEAKCHECK_PROXY_REFUSAL}\n{type_line}"
+
+
 # Map tool name → async callable(input_value: str, timeout: int, keys: dict) -> str
 # keys is always passed (may be {}); each lambda extracts only the key(s) it needs.
 _RUNNERS: dict[str, object] = {
@@ -840,15 +862,7 @@ _RUNNERS: dict[str, object] = {
     "search_breach": lambda v, t, keys=None: run_breach_osint(
         v, timeout_seconds=t, api_key=(keys or {}).get("HIBP_API_KEY")
     ),
-    # Behind a trusted proxy the server's own key is never used, whether or not the proxy marks the
-    # request: LeakCheck does not allow one account's results to be served to other people. An empty
-    # key means keyless; None lets the tool read the environment.
-    "search_leakcheck": lambda v, t, keys=None, search_type="auto": run_leakcheck_osint(
-        v,
-        search_type,
-        timeout_seconds=t,
-        api_key=(keys or {}).get("LEAKCHECK_API_KEY", "" if OPENOSINT_TRUSTED_PROXY else None),
-    ),
+    "search_leakcheck": lambda v, t, keys=None, search_type="auto": _run_leakcheck(v, t, keys, search_type),
     "search_whois": lambda v, t, keys=None: run_whois_osint(v, timeout_seconds=t),
     "search_ip": lambda v, t, keys=None: run_ip_osint(
         v, timeout_seconds=t, api_key=(keys or {}).get("IPINFO_TOKEN")

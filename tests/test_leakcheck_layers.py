@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
+from urllib.parse import quote
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -22,6 +25,7 @@ from openosint.graph.mapping import map_breach
 from openosint.outcome import Outcome, classify
 from openosint.tools import search_leakcheck as lc
 
+ROOT = Path(__file__).resolve().parent.parent
 NAME = "search_leakcheck"
 EMAIL = make_entity(EntityType.EMAIL, "example@example.com", 1.0)
 # What must never get past the tool: rows over the limit, and fields that are always hidden.
@@ -253,17 +257,52 @@ async def test_behind_a_trusted_proxy_the_servers_key_is_never_used(api, trusted
     assert not [sent for _, sent in api.calls if "X-API-Key" in sent["headers"]]
 
 
-async def test_behind_a_trusted_proxy_key_only_types_are_refused(api, trusted_proxy):
-    run = await _post({"input": "example.com", "search_type": "domain"}, headers=_FORWARDED)
-    chat = await ws._run_tool(NAME, "example.com", search_type="domain")
-    assert run.json()["outcome"] == "not_checked" and "LEAKCHECK_API_KEY" in chat
+@pytest.mark.parametrize("value,kind", [("example.com", "domain"), ("+39 040 123456", "phone")])
+async def test_behind_a_trusted_proxy_the_refusal_says_why_and_what_to_do(api, trusted_proxy, value, kind):
+    run = (await _post({"input": value}, headers=_FORWARDED)).json()
+    stream = (await _post(None, path=f"/api/stream/{NAME}?input={quote(value)}", headers=_FORWARDED)).text
+    chat = await ws._run_tool(NAME, value)
+    assert run["outcome"] == "not_checked" and run["output"] == chat
+    for text in (stream, chat):
+        assert "the server's LeakCheck key is not used for web requests on this instance" in text
+        assert "Send your own key with the request" in text and "openosint leakcheck" in text
+        assert f"Searched as: {kind}" in text
+        # Not the message for a missing key: here the key may well be set, and setting it would not help.
+        assert "not set" not in text and "[key_required]" not in text and KEY not in text
     assert api.calls == []
+
+
+async def test_a_local_instance_without_a_key_still_says_that_it_is_missing(api, monkeypatch):
+    monkeypatch.setattr(ws, "OPENOSINT_TRUSTED_PROXY", False)
+    assert "[key_required] LEAKCHECK_API_KEY" in await ws._run_tool(NAME, "example.com")
 
 
 async def test_behind_a_trusted_proxy_a_caller_may_use_their_own_key(api, trusted_proxy):
     api.reply = Reply(pro(ROW))
     await _post({"input": "example", "api_keys": {"LEAKCHECK_API_KEY": "callers-own"}}, headers=_FORWARDED)
     assert [sent["headers"]["X-API-Key"] for _, sent in api.calls] == ["callers-own"]
+
+
+# --- the documentation -------------------------------------------------------
+
+
+@pytest.mark.parametrize("reply,key", [(PUBLIC, ""), (pro(ROW), KEY)], ids=["keyless", "own key"])
+async def test_the_integration_page_shows_what_the_tool_prints(api, reply, key):
+    page = (ROOT / "docs/integrations/leakcheck.md").read_text(encoding="utf-8")
+    api.reply = Reply(reply)
+    assert f"```\n{await lc.run_leakcheck_osint('example@example.com', api_key=key)}\n```" in page
+
+
+def test_every_leakcheck_sign_up_link_is_the_sponsors_exact_address():
+    page = (ROOT / "docs/integrations/leakcheck.md").read_text(encoding="utf-8")
+    links = re.findall(r"\]\((https://(?:www\.)?leakcheck\.io[^)]*)\)", page)
+    assert links and set(links) == {"https://leakcheck.io/?from=gh_openosint"}
+
+
+async def test_troubleshooting_quotes_the_real_message(api, trusted_proxy):
+    page = (ROOT / "site/content/docs/troubleshooting.md").read_text(encoding="utf-8")
+    heading = next(line for line in page.splitlines() if line.startswith("## `the server's LeakCheck key"))
+    assert heading.removeprefix("## ").strip("`") in await ws._run_tool(NAME, "example.com")
 
 
 # --- investigation-only mode -------------------------------------------------
