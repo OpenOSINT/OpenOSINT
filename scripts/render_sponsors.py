@@ -191,20 +191,21 @@ def _js_string(value: str) -> str:
 
 
 def _render_html_array(sponsors: list[dict]) -> str:
-    """Render the sponsor-card JS array consumed by docs/sponsors.html."""
+    """Render the sponsor-card JS array consumed by docs/sponsors.html.
+
+    The website is always light, so it never uses ``html_logo_dark``; the README does.
+    """
     featured = [s for s in sponsors if s["tier"] == "featured"]
 
     lines = [HTML_START_MARKER, "var SPONSORS = ["]
     for i, s in enumerate(featured):
         html_logo = s.get("html_logo", s["logo"])
-        html_logo_dark = s.get("html_logo_dark", "")
         logo_alt = f"{s['name']} logo — sponsor for {s.get('category', s['name'])}"
         comma = "," if i < len(featured) - 1 else ""
         lines.append("  {")
         lines.append(f"    name:        {_js_string(s['name'])},")
         lines.append(f"    url:         {_js_string(_href(s['url'], 'sponsors-page'))},")
         lines.append(f"    logo:        {_js_string(html_logo)},")
-        lines.append(f"    logo_dark:   {_js_string(html_logo_dark)},")
         lines.append(f"    logo_alt:    {_js_string(logo_alt)},")
         lines.append(f"    category:    {_js_string(s.get('category', ''))},")
         lines.append(f"    description: {_js_string(s['tagline'])}")

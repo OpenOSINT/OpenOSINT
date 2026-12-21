@@ -9,6 +9,9 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- Website: on the sponsors page, the LeakCheck and TestMu AI logos could not be read by visitors whose system is in dark mode.
+
 ## [2.43.0] — 2026-12-21
 
 ### Added
