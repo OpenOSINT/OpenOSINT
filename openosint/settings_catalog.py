@@ -23,6 +23,8 @@ GROUP_AI = "ai"
 GROUP_TOOLS = "tools"
 
 _IP2LOCATION_URL = "https://www.ip2location.io/pricing?utm_source=openosint&utm_medium=webui&utm_campaign=ip2location"
+# The sponsor counts sign-ups by this exact address: no campaign parameters are added to it.
+_LEAKCHECK_URL = "https://leakcheck.io/?from=gh_openosint"
 
 
 @dataclass(frozen=True)
@@ -151,6 +153,15 @@ SETTINGS: tuple[SettingKey, ...] = (
         used_by=("scrape_url",),
         secret=False,
         note=f"Your Bright Data Web Unlocker zone name (e.g. 'web_unlocker1'); create the zone in the dashboard. {DISCLOSURE_ONLY_PLACEHOLDER}",
+    ),
+    SettingKey(
+        "LEAKCHECK_API_KEY",
+        "LeakCheck API key",
+        GROUP_TOOLS,
+        _LEAKCHECK_URL,
+        used_by=("search_leakcheck",),
+        optional=True,
+        note="Sponsor of OpenOSINT. Optional: email and username lookups work without it.",
     ),
     SettingKey(
         "IPINFO_TOKEN",
