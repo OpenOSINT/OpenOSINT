@@ -427,10 +427,10 @@
         <p class="text-muted text-xs mb-2">Featured integrations</p>
         <template x-for="s in featuredSponsors" :key="s.name">
           <a :href="s.url" target="_blank" rel="noopener sponsored"
-             class="flex items-center gap-2 text-secondary hover:text-primary text-xs transition-colors mb-1">
-            <span class="font-mono" x-text="s.name"></span>
-            <span class="text-muted">·</span>
-            <span class="text-muted truncate" x-text="s.tagline"></span>
+             class="flex gap-2 text-secondary hover:text-primary text-xs transition-colors mb-1" style="align-items: baseline">
+            <span class="font-mono flex-none" x-text="s.name"></span>
+            <span class="text-muted flex-none">·</span>
+            <span class="text-muted min-w-0" x-text="s.tagline"></span>
           </a>
         </template>
       </div>

@@ -399,6 +399,17 @@ def test_api_sponsors_never_serves_the_contact(monkeypatch, tmp_path):
     assert "contact" not in resp.text and "sales@example.com" not in resp.text
 
 
+def test_every_page_names_the_same_open_categories():
+    root = Path(__file__).resolve().parent.parent
+    readme = re.search(r"^_Open: (.+?) — see", (root / "README.md").read_text(encoding="utf-8"), re.M)
+    prospectus = re.findall(r"^\| (.+?) \| \*\*OPEN\*\* \|$", (root / "SPONSORSHIP.md").read_text(encoding="utf-8"), re.M)
+    index = re.findall(r"^\| (.+?) \| \*\*Open\*\* \|", (root / "docs/integrations/index.md").read_text(encoding="utf-8"), re.M)
+    page = re.findall(
+        r'category-name">([^<]+)</div>\s*<span class="pill pill-open">OPEN', (root / "docs/sponsors.html").read_text(encoding="utf-8")
+    )
+    assert readme and readme[1].split(" · ") == prospectus == index == page == ["Email / Identity Lookup"]
+
+
 def test_one_sponsors_file_for_package_and_renderer():
     """The renderer (README/docs) and the packaged runtime read the same file."""
     import importlib.util

@@ -57,7 +57,6 @@ ALL_CATEGORIES = [
     "Breach / Compromised-Credential Data",
     "Email / Identity Lookup",
     "IP Geolocation & Threat Intelligence",
-    "Residential Proxies",
 ]
 
 

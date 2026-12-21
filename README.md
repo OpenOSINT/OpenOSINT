@@ -177,7 +177,7 @@ Keys go in the web UI Settings, `~/.openosint/config.env` or the environment. [A
 
 > Search 10B+ leaked records by email, username, phone or domain
 
-_Open: Email / Identity Lookup · Residential Proxies — see [SPONSORSHIP.md](SPONSORSHIP.md)._
+_Open: Email / Identity Lookup — see [SPONSORSHIP.md](SPONSORSHIP.md)._
 
 <!-- SPONSORS:END -->
 
