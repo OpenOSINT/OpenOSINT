@@ -410,6 +410,44 @@ def test_every_page_names_the_same_open_categories():
     assert readme and readme[1].split(" · ") == prospectus == index == page == ["Email / Identity Lookup"]
 
 
+_DOCS = Path(__file__).resolve().parent.parent / "docs"
+
+
+def _contrast_with_white(color: str) -> float:
+    """WCAG contrast ratio of an SVG fill on a white background."""
+    value = {"black": "000000", "white": "ffffff"}.get(color.lower(), color.lstrip("#"))
+    value = "".join(c * 2 for c in value) if len(value) == 3 else value
+    channels = [int(value[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    r, g, b = (c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels)
+    return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05)
+
+
+def test_the_website_never_switches_to_logos_for_a_dark_background():
+    """The site is always light, also for a visitor whose system is in dark mode."""
+    assert re.search(r"color-scheme:\s*light;", (_DOCS / "style.css").read_text(encoding="utf-8"))
+    dark = [s["html_logo_dark"].rsplit("/", 1)[1] for s in load_sponsors() if s.get("html_logo_dark")]
+    assert dark, "no sponsor has a dark logo: this test checks nothing"
+    wrong = [
+        f"{page.relative_to(_DOCS)}: {word}"
+        for page in _DOCS.rglob("*.html")
+        for word in ("prefers-color-scheme", *dark)
+        if word in page.read_text(encoding="utf-8")
+    ]
+    assert not wrong
+
+
+@pytest.mark.parametrize("page", ["index.html", "sponsors.html"])
+def test_every_svg_logo_on_the_website_is_readable_on_white(page):
+    # SVG only: a PNG logo needs a look by eye.
+    text = (_DOCS / page).read_text(encoding="utf-8")
+    logos = sorted(set(re.findall(r"assets/sponsors/([\w.-]+\.svg)", text)))
+    assert logos
+    for logo in logos:
+        fills = set(re.findall(r'fill="([^"]+)"', (_DOCS.parent / "assets/sponsors" / logo).read_text(encoding="utf-8")))
+        faint = [fill for fill in fills - {"none"} if _contrast_with_white(fill) < 1.5]
+        assert not faint, f"{logo} has parts that cannot be seen on white: {faint}"
+
+
 def test_one_sponsors_file_for_package_and_renderer():
     """The renderer (README/docs) and the packaged runtime read the same file."""
     import importlib.util
