@@ -136,6 +136,45 @@ class TestTokenGuessingIsThrottled:
             assert (await save_key(c, WITH_TOKEN)).status_code == 429
 
 
+class TestAConfiguredTokenIsNeverWaived:
+    """Also not for a browser on this computer: a proxy that sends no forwarding headers looks the same."""
+
+    @pytest.fixture(autouse=True)
+    def _token(self, monkeypatch):
+        monkeypatch.setenv("OPENOSINT_SETUP_TOKEN", TOKEN)
+
+    @pytest.mark.parametrize("send", [save_key, allow_active])
+    async def test_settings(self, send):
+        async with client() as c:
+            assert (await send(c)).status_code == 403
+            assert (await send(c, {"X-Setup-Token": "wrong"})).status_code == 403
+            assert not {"SHODAN_API_KEY", "OPENOSINT_ALLOW_ACTIVE"} & set(os.environ)
+            assert (await send(c, WITH_TOKEN)).status_code == 200
+
+    async def test_graph_decisions(self):
+        async with client() as c:
+            assert (await c.post("/api/graph/review/decide", json=DECISION)).status_code == 403
+            assert (await c.post("/api/graph/review/decide", json=DECISION, headers=WITH_TOKEN)).status_code == 200
+
+    async def test_guesses_are_throttled(self):
+        async with client() as c:
+            codes = [(await save_key(c, {"X-Setup-Token": "wrong"})).status_code for _ in range(ws._SETUP_RL_MAX + 1)]
+        assert codes == [403] * ws._SETUP_RL_MAX + [429]
+
+    async def test_the_page_is_told_to_ask_for_it(self):
+        async with client() as c:
+            status = (await c.get("/api/setup/status")).json()
+            policy = (await c.get("/api/policy")).json()
+        assert status["can_save"] is False
+        assert "OPENOSINT_SETUP_TOKEN" in status["forbidden_message"]
+        assert policy["can_change"] is False and policy["restricted"] is False
+
+    async def test_a_blank_token_counts_as_unset(self, monkeypatch):
+        monkeypatch.setenv("OPENOSINT_SETUP_TOKEN", "  ")
+        async with client() as c:
+            assert (await save_key(c)).status_code == 200
+
+
 class TestGraphRoutes:
     @pytest.mark.parametrize("path", GRAPH_READS)
     async def test_restricted_requests_cannot_read(self, path):

@@ -18,7 +18,7 @@ def _nothing_starts(monkeypatch):
     monkeypatch.setattr(search_ip.requests, "get", lambda *a, **k: pytest.fail("requested"))
 
 
-@pytest.mark.parametrize("name", ["a/b", "../etc", "a b", "", "  ", "--csv", "-v", "@someone", "a;b", "a\nb", "a?b", "x" * 65, "a{?}b"])
+@pytest.mark.parametrize("name", ["a/b", "../etc", "a b", "", "  ", "--csv", "-v", "--", "--proxy=http://127.0.0.1:8080", "@someone", "a;b", "a\nb", "a?b", "x" * 65, "a{?}b"])
 async def test_username(name):
     out = await search_username.run_username_osint(name)
     assert out.startswith("Scan error: Invalid username")
@@ -32,12 +32,12 @@ async def test_username_structured(name):
         await search_username.run_username_osint_structured(name, {})
 
 
-@pytest.mark.parametrize("email", ["notanemail", "a@", "--csv", "-x@example.com", "a b@example.com", "a/b@example.com", ""])
+@pytest.mark.parametrize("email", ["notanemail", "a@", "--csv", "--timeout=1", "-x@example.com", "a b@example.com", "a/b@example.com", ""])
 async def test_email(email):
     assert (await search_email.run_email_osint(email)).startswith("Scan error: Invalid email")
 
 
-@pytest.mark.parametrize("domain", ["a;b", "-d", "https://", "x", "a b.com", ""])
+@pytest.mark.parametrize("domain", ["a;b", "-d", "-oout.txt", "https://", "x", "a b.com", ""])
 async def test_domain(domain):
     assert (await search_domain.run_domain_osint(domain)).startswith("Scan error: Invalid domain")
 

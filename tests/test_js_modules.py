@@ -47,6 +47,15 @@ def test_forbidden_message_from_the_server_is_rendered_for_docker_users():
     assert "OPENOSINT_SETUP_TOKEN" in INDEX and 'x-model="setupToken"' in INDEX
 
 
+def test_every_settings_request_sends_the_setup_token():
+    for method in ("_postSetup", "saveOpenai", "setAllowActive"):
+        assert "headers: window._setupClient.setupHeaders(this.setupToken)" in _method_body(method), method
+
+
+def test_the_active_tools_switch_is_usable_once_a_token_is_typed():
+    assert ':disabled="policy.restricted || (!policy.can_change && !setupToken.trim())"' in INDEX
+
+
 def test_setup_client_module_is_loaded_by_the_page():
     assert "import * as setupClient from '/static/setup-client.js'" in INDEX
     assert "window._setupClient" in INDEX

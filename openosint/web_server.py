@@ -452,16 +452,28 @@ def _is_direct_local_request(request: "Request") -> bool:
     )
 
 
+def _setup_token() -> str:
+    return os.environ.get("OPENOSINT_SETUP_TOKEN", "").strip()
+
+
+def _setup_token_is_waived(request: "Request") -> bool:
+    """First-run local setup: no token is configured and the request is a direct local one.
+
+    A configured token is never waived: a proxy that sends no forwarding headers looks like a local browser.
+    """
+    return not _setup_token() and _is_direct_local_request(request)
+
+
 def _setup_request_is_authorized(request: "Request") -> bool:
     """Gate for every route that changes settings or stored data.
 
-    A direct local request (see above) is the single-user case and needs nothing. Any other request must
-    present a token matching OPENOSINT_SETUP_TOKEN, which is unset by default, so changes from elsewhere
-    are off unless an operator opts in (GHSA-cqr4-hcfp-m6m4).
+    Once OPENOSINT_SETUP_TOKEN is set, every request must present it. It is unset by default; then only a
+    direct local request (see above) may make changes, and changes from elsewhere are off
+    (GHSA-cqr4-hcfp-m6m4).
     """
-    if _is_direct_local_request(request):
+    if _setup_token_is_waived(request):
         return True
-    expected = os.environ.get("OPENOSINT_SETUP_TOKEN", "").strip()
+    expected = _setup_token()
     if not expected:
         return False
     supplied = request.headers.get("X-Setup-Token", "")
@@ -469,8 +481,8 @@ def _setup_request_is_authorized(request: "Request") -> bool:
 
 
 _SETUP_FORBIDDEN_MESSAGE = (
-    "Saving keys, settings or graph decisions is only allowed from localhost, or with the setup token "
-    "(set OPENOSINT_SETUP_TOKEN on the server and enter it here). In Docker the browser "
+    "Saving keys, settings or graph decisions needs the setup token if OPENOSINT_SETUP_TOKEN is set on the "
+    "server: enter it here. If it is not set, this is only allowed from localhost. In Docker the browser "
     "does not reach the server over loopback: set the keys in your compose environment or "
     ".env file, or set OPENOSINT_SETUP_TOKEN."
 )
@@ -486,7 +498,7 @@ def _check_setup_attempt_limit(ip: str) -> bool:
 
 def _setup_denial(request: "Request") -> JSONResponse | None:
     """The refusal (429 or 403) for a request that may not change anything here; None when it may."""
-    if _is_direct_local_request(request):
+    if _setup_token_is_waived(request):
         return None
     ip = request.client.host if request.client else "unknown"
     if not _check_setup_attempt_limit(ip):
@@ -2134,7 +2146,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         return {
             "allow_active": is_tool_enabled("search_username"),
             "restricted": restricted,
-            "can_change": _is_direct_local_request(request),
+            "can_change": _setup_token_is_waived(request),
             "max_tool_calls": max_tool_calls(),
             # The browser loop refuses to send to another provider than this one.
             "provider": os.environ.get(providers.ENV, "").strip().lower() or None,
@@ -2683,7 +2695,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
     async def setup(request: Request):
         # GHSA-cqr4-hcfp-m6m4: this endpoint writes to live process env vars
         # and the config file, so it must never be reachable from the network.
-        # A direct local browser is always allowed; anyone else needs OPENOSINT_SETUP_TOKEN.
+        # Without OPENOSINT_SETUP_TOKEN only a direct local browser is allowed; with it, only its holder.
         if denied := _setup_denial(request):
             return denied
 
@@ -2760,7 +2772,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
     @app.get("/api/setup/status")
     async def setup_status(request: Request):
         restricted, _ = _request_restriction(request)
-        can_save = _is_direct_local_request(request)
+        can_save = _setup_token_is_waived(request)  # without entering the token
         fields = public_catalog()
         if not restricted:
             saved = set(read_config())  # names only; values never leave config_store
@@ -2776,7 +2788,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             "can_save": can_save,
             "restricted": restricted,
             "forbidden_message": None if can_save else _SETUP_FORBIDDEN_MESSAGE,
-            "config_path": str(config_path()) if can_save else None,
+            "config_path": str(config_path()) if _is_direct_local_request(request) else None,
             "keys": fields,
         }
 
