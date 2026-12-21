@@ -262,7 +262,7 @@ def _request_carries_forwarding_signals(request: "Request") -> bool:
     to do with proxying) and is deliberately not checked here.
     """
     headers = request.headers
-    return any(headers.get(name) for name in _FORWARDING_HEADER_NAMES)
+    return any(name in headers for name in _FORWARDING_HEADER_NAMES)
 
 
 def _forwarding_headers_look_inconsistent(request: "Request") -> bool:
@@ -2052,8 +2052,9 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
 
     @app.get("/api/health")
     async def health(request: Request):
-        ai_backend, ollama_host, ollama_reachable = _get_ai_backend()
         restricted, restriction_reason = _request_restriction(request)
+        # Restricted: the server's own backend is not used, so it is not contacted or named either.
+        ai_backend, ollama_host, ollama_reachable = ("none", None, None) if restricted else _get_ai_backend()
         return {
             "status": "ok",
             "version": _VERSION,
@@ -2065,7 +2066,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             # Several names and no OPENOSINT_PROVIDER: the chat stops until one is chosen.
             "configured_providers": providers.configured_names(),
             "provider": os.environ.get(providers.ENV, "").strip().lower() or None,
-            "ollama_host": None if restricted else ollama_host and safe_url(ollama_host),
+            "ollama_host": ollama_host and safe_url(ollama_host),
             "ollama_reachable": ollama_reachable,
             # The Board invite card (null when OPENOSINT_NO_BOARD_INVITE is set); the page shows it.
             "board_invite": board_invite.web_config(),

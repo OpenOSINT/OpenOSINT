@@ -24,6 +24,7 @@ FORWARDED = [
     {"Forwarded": "for=203.0.113.9;proto=https"},
     {"CF-Connecting-IP": "203.0.113.9"},
     {"X-Real-IP": "203.0.113.9"},
+    {"X-Forwarded-For": ""},
 ]
 DECISION = {"entity_id": "person-a", "canonical_id": "person-b", "decision": "accept"}
 GRAPH_READS = [
@@ -205,11 +206,17 @@ class TestServerSideAiSettings:
         assert probes == []
         assert all("llm.internal" not in r.text for r in replies)
 
-    @pytest.mark.parametrize("host,shown", [("0.0.0.0", None), ("127.0.0.1", "http://ollama.internal:11434")])
-    async def test_health_names_the_ollama_address_only_when_unrestricted(self, host, shown, monkeypatch):
-        monkeypatch.setattr(ws, "_get_ai_backend", lambda: ("ollama", "http://ollama.internal:11434", True))
+    @pytest.mark.parametrize("host,probed", [("0.0.0.0", False), ("127.0.0.1", True)])
+    async def test_health_contacts_and_names_ollama_only_when_unrestricted(self, host, probed, monkeypatch):
+        calls = []
+        monkeypatch.setattr(
+            ws, "_get_ai_backend", lambda: calls.append(1) or ("ollama", "http://ollama.internal:11434", True)
+        )
         async with client(host=host) as c:
-            assert (await c.get("/api/health")).json()["ollama_host"] == shown
+            body = (await c.get("/api/health")).json()
+        assert bool(calls) is probed
+        expected = ("ollama", "http://ollama.internal:11434", True) if probed else ("none", None, None)
+        assert (body["ai_backend"], body["ollama_host"], body["ollama_reachable"]) == expected
 
     async def test_direct_local(self, probes):
         async with client() as c:
