@@ -173,10 +173,10 @@ def test_cli_refuses_an_unknown_type(api, capsys):
 # --- the web server ----------------------------------------------------------
 
 
-async def _post(body, host="127.0.0.1", path=f"/api/run/{NAME}"):
+async def _post(body, host="127.0.0.1", path=f"/api/run/{NAME}", headers=None):
     ws._RATE_STORE.clear()
     app = ws.create_app(host=host)
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://127.0.0.1") as client:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://127.0.0.1", headers=headers) as client:
         return await (client.get(path) if body is None else client.post(path, json=body))
 
 
@@ -203,6 +203,75 @@ async def test_the_restricted_block_comes_before_the_type_check(api, search_type
     stream = await _post(None, host="0.0.0.0", path=f"/api/stream/{NAME}?input=example")
     assert "Breach-data lookups are disabled" in stream.text
     assert api.calls == []
+
+
+_FORWARDED = {"X-Forwarded-For": "203.0.113.9"}
+
+
+@pytest.mark.parametrize("own_key", [{}, {"LEAKCHECK_API_KEY": KEY}], ids=["keyless", "own key"])
+@pytest.mark.parametrize(
+    "host,headers,trusted",
+    [
+        ("0.0.0.0", {}, False),
+        ("127.0.0.1", _FORWARDED, False),
+        ("127.0.0.1", {"X-Forwarded-Proto": "https, http"}, True),
+    ],
+    ids=["public bind", "undeclared proxy", "contradicting headers"],
+)
+async def test_restricted_web_mode_blocks_both_endpoints(api, monkeypatch, host, headers, trusted, own_key):
+    monkeypatch.setattr(ws, "OPENOSINT_TRUSTED_PROXY", trusted)
+    run = await _post({"input": "example", "api_keys": own_key}, host=host, headers=headers)
+    stream = await _post(None, host=host, path=f"/api/stream/{NAME}?input=example", headers=headers)
+    assert run.status_code == 403
+    assert all("Breach-data lookups are disabled" in reply.text for reply in (run, stream))
+    assert api.calls == []
+
+
+@pytest.fixture
+def trusted_proxy(monkeypatch):
+    monkeypatch.setattr(ws, "OPENOSINT_TRUSTED_PROXY", True)
+    monkeypatch.setenv("LEAKCHECK_API_KEY", KEY)
+
+
+async def test_a_direct_local_request_uses_the_servers_key(api, monkeypatch):
+    monkeypatch.setattr(ws, "OPENOSINT_TRUSTED_PROXY", False)
+    monkeypatch.setenv("LEAKCHECK_API_KEY", KEY)
+    api.reply = Reply(pro(ROW))
+    await _post({"input": "example"})
+    await _post(None, path=f"/api/stream/{NAME}?input=example")
+    await ws._run_tool(NAME, "example")
+    assert [sent["headers"].get("X-API-Key") for _, sent in api.calls] == [KEY] * 3
+
+
+@pytest.mark.parametrize("headers", [_FORWARDED, {}], ids=["forwarded", "proxy adds no header"])
+async def test_behind_a_trusted_proxy_the_servers_key_is_never_used(api, trusted_proxy, headers):
+    run = await _post({"input": "example"}, headers=headers)
+    stream = await _post(None, path=f"/api/stream/{NAME}?input=example", headers=headers)
+    chat = await ws._run_tool(NAME, "example")
+    assert all("public API, without a key" in text for text in (run.json()["output"], stream.text, chat))
+    assert [url for url, _ in api.calls] == ["https://leakcheck.io/api/public"] * 3
+    assert not [sent for _, sent in api.calls if "X-API-Key" in sent["headers"]]
+
+
+async def test_behind_a_trusted_proxy_key_only_types_are_refused(api, trusted_proxy):
+    run = await _post({"input": "example.com", "search_type": "domain"}, headers=_FORWARDED)
+    chat = await ws._run_tool(NAME, "example.com", search_type="domain")
+    assert run.json()["outcome"] == "not_checked" and "LEAKCHECK_API_KEY" in chat
+    assert api.calls == []
+
+
+async def test_behind_a_trusted_proxy_a_caller_may_use_their_own_key(api, trusted_proxy):
+    api.reply = Reply(pro(ROW))
+    await _post({"input": "example", "api_keys": {"LEAKCHECK_API_KEY": "callers-own"}}, headers=_FORWARDED)
+    assert [sent["headers"]["X-API-Key"] for _, sent in api.calls] == ["callers-own"]
+
+
+# --- investigation-only mode -------------------------------------------------
+
+
+async def test_the_tool_works_in_investigation_only_mode(api, monkeypatch):
+    monkeypatch.setenv("OPENOSINT_INVESTIGATION_ONLY", "1")
+    assert classify(await lc.run_leakcheck_osint("example")) is Outcome.FOUND
 
 
 # --- the list of checks ------------------------------------------------------

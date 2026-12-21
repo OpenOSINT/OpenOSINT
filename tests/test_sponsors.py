@@ -389,6 +389,16 @@ def test_api_sponsors_serves_the_packaged_data():
     assert resp.json()["sponsors"], "packaged sponsors.json is empty"
 
 
+def test_api_sponsors_never_serves_the_contact(monkeypatch, tmp_path):
+    entries = [{**entry, "contact": "sales@example.com"} for entry in load_sponsors()]
+    path = tmp_path / "sponsors.json"
+    path.write_text(json.dumps(entries), encoding="utf-8")
+    monkeypatch.setattr("openosint.sponsors._SPONSORS_FILE", path)
+    resp = _sponsors_client().get("/api/sponsors")
+    assert len(resp.json()["sponsors"]) == len(entries)
+    assert "contact" not in resp.text and "sales@example.com" not in resp.text
+
+
 def test_one_sponsors_file_for_package_and_renderer():
     """The renderer (README/docs) and the packaged runtime read the same file."""
     import importlib.util

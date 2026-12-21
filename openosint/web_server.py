@@ -840,8 +840,14 @@ _RUNNERS: dict[str, object] = {
     "search_breach": lambda v, t, keys=None: run_breach_osint(
         v, timeout_seconds=t, api_key=(keys or {}).get("HIBP_API_KEY")
     ),
+    # Behind a trusted proxy the server's own key is never used, whether or not the proxy marks the
+    # request: LeakCheck does not allow one account's results to be served to other people. An empty
+    # key means keyless; None lets the tool read the environment.
     "search_leakcheck": lambda v, t, keys=None, search_type="auto": run_leakcheck_osint(
-        v, search_type, timeout_seconds=t, api_key=(keys or {}).get("LEAKCHECK_API_KEY")
+        v,
+        search_type,
+        timeout_seconds=t,
+        api_key=(keys or {}).get("LEAKCHECK_API_KEY", "" if OPENOSINT_TRUSTED_PROXY else None),
     ),
     "search_whois": lambda v, t, keys=None: run_whois_osint(v, timeout_seconds=t),
     "search_ip": lambda v, t, keys=None: run_ip_osint(
@@ -2147,7 +2153,9 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             sponsors = []
         except SponsorsValidationError as exc:
             return JSONResponse({"status": "error", "message": str(exc)}, status_code=500)
-        return {"status": "ok", "sponsors": sponsors}
+        # The contact is for us, not for the page.
+        public = [{k: v for k, v in sponsor.items() if k != "contact"} for sponsor in sponsors]
+        return {"status": "ok", "sponsors": public}
 
     # ------------------------------------------------------------------
     # GET /api/tiles/{z}/{x}/{y} — globe basemap tile proxy (see the

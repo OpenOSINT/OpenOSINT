@@ -99,6 +99,25 @@ def test_plain_url_drops_only_tracking(url):
     assert investigation_only.plain_url(url) == "https://a.example/p?id=3"
 
 
+@pytest.mark.parametrize(
+    "url,plain",
+    [
+        ("https://leakcheck.io/?from=gh_openosint", "https://leakcheck.io/"),
+        ("https://docs.leakcheck.io/x?from=y&id=3", "https://docs.leakcheck.io/x?id=3"),
+        ("https://a.example/p?from=2024", "https://a.example/p?from=2024"),
+        ("https://notleakcheck.io/?from=x", "https://notleakcheck.io/?from=x"),
+        ("https://leakcheck.io.a.example/?from=x", "https://leakcheck.io.a.example/?from=x"),
+    ],
+)
+def test_plain_url_drops_from_on_leakcheck_links_only(url, plain):
+    assert investigation_only.plain_url(url) == plain
+
+
+def test_the_leakcheck_key_link_has_no_referral_parameter(on):
+    urls = [entry["url"] for entry in settings_catalog.public_catalog() if entry["key"] == "LEAKCHECK_API_KEY"]
+    assert urls == ["https://leakcheck.io/"]
+
+
 def test_sponsors_command_keeps_names_and_drops_tracking(on, capsys):
     from openosint.cli import _handle_sponsors
 
