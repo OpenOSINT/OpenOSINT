@@ -19,6 +19,8 @@ from openosint.exposure.report.catalog_en import CATALOG as EN
 from openosint.exposure.report.catalog_it import CATALOG as IT
 from tests.exposure_helpers import report
 
+pytestmark = pytest.mark.usefixtures("leftover_threads_end_first")
+
 NXDOMAIN = dns.resolver.NXDOMAIN()
 SERVFAIL = dns.resolver.NoNameservers()
 LANGS = {"en": EN, "it": IT}

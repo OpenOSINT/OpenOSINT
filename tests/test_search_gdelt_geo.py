@@ -14,6 +14,8 @@ from openosint.tools import gdelt_gkg as gkg
 from openosint.tools import search_gdelt_geo as geo
 from tests.test_gdelt_gkg import FakeUpstream, make_zip, row, slot_now, wait_for_backfill
 
+pytestmark = pytest.mark.usefixtures("leftover_threads_end_first")
+
 HEADLINE = "Scan error: GDELT GEO service unavailable, try again later."
 KYIV = "4#Kyiv, Ukraine#UP#UP12##50.45#30.52#-1#10"
 NYC = "3#New York, United States#US#USNY##40.71#-74.0#-2#10"

@@ -411,13 +411,13 @@ def test_json_stdout_is_only_the_json_document(world, capsys):
     assert "Exposure report" in err
 
 
-def test_cli_banner_lines_go_to_stderr():
+def test_cli_banner_lines_go_to_stderr(tmp_path):
     import subprocess
     import sys
 
     proc = subprocess.run(
         [sys.executable, "-m", "openosint.cli", "--json", "exposure", "not a domain"],
-        capture_output=True, text=True, timeout=60,
+        capture_output=True, text=True, timeout=60, cwd=tmp_path,
     )
     assert proc.stdout == "" and proc.returncode == 2 and "not a valid domain" in proc.stderr
 

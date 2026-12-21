@@ -14,6 +14,8 @@ import requests
 
 from openosint.tools import gdelt_gkg as gkg
 
+pytestmark = pytest.mark.usefixtures("leftover_threads_end_first")
+
 FIXTURES = Path(__file__).parent / "fixtures" / "gdelt"
 SAMPLE_TSV = (FIXTURES / "gkg_sample.tsv").read_bytes()
 LASTUPDATE = (FIXTURES / "lastupdate.txt").read_text()
@@ -311,9 +313,11 @@ def test_nothing_is_downloaded_until_a_query_asks(monkeypatch):
 def test_first_snapshot_loads_only_the_newest_file_then_backfills_in_background(monkeypatch):
     upstream = FakeUpstream(slot_now())
     monkeypatch.setattr(gkg, "_download", upstream)
+    upstream.gate = threading.Event()  # hold the backfill until the first answer is read
     window = gkg.GkgWindow()
 
     first = window.snapshot()
+    upstream.gate.set()
 
     assert first.articles and first.covered_minutes == gkg.SLOT_MINUTES
     assert first.window_minutes == 360
