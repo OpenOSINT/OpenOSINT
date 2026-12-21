@@ -9,6 +9,8 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.43.0] — 2026-12-21
+
 ### Added
 - `search_leakcheck` (`openosint leakcheck`): breach lookups with LeakCheck, a sponsored integration. In the CLI, REPL, AI agent, MCP server and web UI. Two modes:
   - Without a key: email addresses and usernames. Returns the number of matches, the types of field exposed, and the names and dates of the breaches.
