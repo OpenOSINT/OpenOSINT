@@ -9,14 +9,32 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Changed: behaviour you may need to act on
-- Web UI: request authorization checks are stricter. Without `OPENOSINT_SETUP_TOKEN`, settings can be changed only from a browser on the same computer, with no proxy in between and on an instance that is not restricted. The review buttons on the `/graph` page follow the same rule, so with Docker Compose or behind a trusted proxy they now ask for the token.
-- Web UI: a restricted instance no longer serves the stored entity graph, and no longer tests or names the server's own AI endpoint.
-- Web UI: `X-Real-IP` counts as a proxy-forwarding header, like `X-Forwarded-For`. If your proxy sends only that one, see "Behind a reverse proxy" in the Web UI docs.
+## [2.43.1] — 2026-12-21
+
+Security release. Update if you run the web UI behind a proxy, with `--allow-remote` or in demo mode, or if you use the lookup tools with input that you did not write yourself (an AI agent, the MCP server, an API). The details are in the project's [security advisories](https://github.com/OpenOSINT/OpenOSINT/security/advisories).
+
+### Upgrade notes
+
+**You use `openosint web` only on your own computer, without a proxy and without `OPENOSINT_SETUP_TOKEN`:** update; there is nothing to change.
+
+**You host the web UI for others, or reach it through a proxy** (nginx, Caddy, a tunnel, a container sidecar), with `--allow-remote`, or in demo mode:
+
+- **Set `OPENOSINT_SETUP_TOKEN`** to a long random string if you want to change settings from the browser. Once it is set, every browser must send it to save keys or AI settings, to switch active tools on or off (they stay off on a restricted instance), and to accept or reject pairs on the `/graph` page. This now includes a browser on the same computer. If it is not set, only a browser on the same computer, with no proxy in between and on an instance that is not restricted, can do these things.
+- **Where to enter it:** in Settings, under "API keys". The `/graph` page has its own token field, which appears when the token is needed. Scripts send it as the `X-Setup-Token` header.
+- **Your proxy must send `X-Forwarded-For`.** OpenOSINT uses the forwarding headers to see that a request came through a proxy. nginx sends none unless you configure it: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Requests from a proxy that sends none of these headers still look like a browser on the same computer. Set `OPENOSINT_SETUP_TOKEN` in any case: it protects your settings even then. It does not protect the stored graph from being read.
+- **`X-Real-IP` now counts as a forwarding header.** If your proxy sends only that one, its requests are now restricted until you set `OPENOSINT_TRUSTED_PROXY=true`. See "Behind a reverse proxy" in the Web UI docs.
+- **The stored entity graph is not available on a restricted instance**: demo mode, `--allow-remote`, or a proxy without `OPENOSINT_TRUSTED_PROXY=true`.
+- **Check your settings after the update** if other people could reach the instance: the saved keys, `OPENAI_BASE_URL`, `OLLAMA_HOST` and the active-tools switch.
+
+**Docker Compose:** the review buttons on the `/graph` page now ask for the setup token, as saving keys already did.
+
+### Changed
+- Web UI: request authorization is stricter, as described above. A restricted instance also no longer tests or names the server's own AI endpoint.
 - `search_breach` accepts only an email address and `search_virustotal` only an IP address, domain, URL or file hash. `search_github` looks up a profile only for a valid GitHub login; anything else is a search.
 
 ### Fixed
 - Lookup inputs are validated and encoded before they become part of a request address.
+- Web UI: "Save" in the OpenAI settings and the active-tools switch send the setup token. When the server refuses, the page shows its reason, and the switch goes back to its real state.
 - Website: on the sponsors page, the LeakCheck and TestMu AI logos could not be read by visitors whose system is in dark mode.
 
 ## [2.43.0] — 2026-12-21
