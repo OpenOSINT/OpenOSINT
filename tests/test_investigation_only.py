@@ -21,7 +21,10 @@ import sys
 def check_update(): open({marker!r}, "w").close()
 def main():
     check_update()
-    print("[+] example.com " + " ".join(sys.argv[1:]))
+def import_submodules(package): return {{}}
+async def spotify(email, client, out):
+    out.append({{"domain": "spotify.com", "rateLimit": False, "exists": True}})
+def get_functions(modules): return [spotify]
 """
 FAKE_SHERLOCK = """
 import sys
@@ -67,6 +70,7 @@ def fake_tools(tmp_path, monkeypatch):
     fake = lambda name: str(bin_dir / name) if name in ("holehe", "sherlock") else real(name)  # noqa: E731
     monkeypatch.setattr(investigation_only, "find_binary", fake)
     monkeypatch.setattr("openosint.utils.find_binary", fake)
+    monkeypatch.setattr(search_email, "find_binary", fake)
     return marker
 
 
@@ -77,7 +81,7 @@ async def _get(path: str):
 
 def test_off_by_default_and_commands_are_unchanged():
     assert not investigation_only.is_on()
-    assert investigation_only.command("holehe", ["a@example.com"]) == ("holehe", ["a@example.com"])
+    assert investigation_only.command("sherlock", ["someone"]) == ("sherlock", ["someone"])
     assert board_invite.is_enabled()
     assert brightdata.links_enabled()
     assert "utm_" in settings_catalog._key_url(settings_catalog.setting("IP2LOCATION_API_KEY"))
@@ -156,9 +160,10 @@ async def test_web_keeps_sponsor_names_with_plain_links_and_fetches_no_tiles(on,
 
 
 @pytest.mark.skipif(os.name == "nt", reason="needs a #! console script")
-async def test_holehe_runs_without_its_update_check(on, fake_tools):
-    result = await search_email.run_email_osint("a@example.com")
-    assert "[+] example.com a@example.com --no-color --no-clear" in result
+@pytest.mark.parametrize("mode", ["", "1"])
+async def test_holehe_never_runs_its_update_check(mode, fake_tools, monkeypatch):
+    monkeypatch.setenv(investigation_only.ENV, mode)
+    assert "[+] spotify.com: registered" in await search_email.run_email_osint("a@example.com")
     assert not fake_tools.exists()
 
 
@@ -171,19 +176,17 @@ async def test_sherlock_runs_without_its_update_check_and_with_local_data(on, fa
 
 
 @pytest.mark.skipif(os.name == "nt", reason="needs a #! console script")
-async def test_switch_unset_runs_both_tools_as_before(fake_tools):
-    assert "[+] example.com" in await search_email.run_email_osint("a@example.com")
-    assert fake_tools.exists()
+async def test_switch_unset_runs_sherlock_as_before(fake_tools):
     assert "--local" in await search_username.run_username_osint("someone")  # the site list is never downloaded
+    assert fake_tools.exists()
 
 
 async def test_refuses_when_the_update_check_cannot_be_skipped(on, tmp_path, monkeypatch):
-    launcher = tmp_path / "holehe.exe"
+    launcher = tmp_path / "sherlock.exe"
     launcher.write_bytes(b"MZ\x00")
     monkeypatch.setattr(investigation_only, "find_binary", lambda name: str(launcher))
     with pytest.raises(ToolExecutionError, match="cannot be skipped"):
-        investigation_only.command("holehe", [])
-    assert "cannot be skipped" in await search_email.run_email_osint("a@example.com")
+        investigation_only.command("sherlock", [])
     assert "cannot be skipped" in await search_username.run_username_osint("someone")
 
 

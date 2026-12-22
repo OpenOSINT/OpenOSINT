@@ -6,8 +6,8 @@ Off by default. Set it in the environment or in ``config.env``. When on:
   campaign or referral parameters and without a click-counting redirect;
 * the "Star on GitHub" prompt and the note about the hosted Investigator Board are not shown;
 * the Globe view draws without its satellite background (no request to EOX);
-* ``search_email`` and ``search_username`` run holehe and sherlock without their update checks. If that is
-  not possible, they refuse to run.
+* ``search_username`` runs sherlock without its update check. If that is not possible, it refuses to run.
+  (``search_email`` never runs holehe's update check, whatever this is set to: see ``tools/holehe_runner.py``.)
 
 It does not change which tools are on, and phoneinfoga is not covered: what it sends has never been verified.
 """
@@ -24,13 +24,11 @@ from openosint.utils import find_binary
 ENV = "OPENOSINT_INVESTIGATION_ONLY"
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
 
-# Run by the tool's own interpreter. Each reads the name before replacing it, so a release that
+# Run by the tool's own interpreter. It reads the name before replacing it, so a release that
 # renames its update check stops with an error instead of silently running the check.
 # sys.path: `python -c` puts the current directory first; the tool's own script does not.
 _PREFIX = "import sys; sys.path[:] = [p for p in sys.path if p]; "
 NO_UPDATE_CHECK = {
-    "holehe": _PREFIX
-    + "import holehe.core as t; t.check_update; t.check_update = lambda: None; sys.exit(t.main())",
     # An empty URL makes requests.get raise before any connection; sherlock catches it and goes on.
     "sherlock": _PREFIX
     + "import sherlock_project.sherlock as t; t.forge_api_latest_release; "
@@ -54,7 +52,7 @@ def plain_url(url: str) -> str:
     return urlunsplit(parts._replace(query=urlencode(kept)))
 
 
-def _interpreter(script: str) -> str | None:
+def interpreter(script: str) -> str | None:
     """The Python named on a console script's ``#!`` line, or None (a .exe launcher, a shell wrapper)."""
     with open(script, "rb") as handle:
         first = handle.readline(4096)
@@ -69,7 +67,7 @@ def command(tool: str, args: list[str]) -> tuple[str, list[str]]:
     script = find_binary(tool) if is_on() else None
     if not script:
         return tool, args  # off, or not installed: run_subprocess reports that with its install hint
-    python = _interpreter(script)
+    python = interpreter(script)
     if not python:
         raise ToolExecutionError(
             f"{ENV} is on, and {tool}'s own update check cannot be skipped for the copy at {script}. "

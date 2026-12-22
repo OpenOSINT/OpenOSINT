@@ -487,7 +487,7 @@ async function runMessage1() {
   const c2 = addToolCard(parts, 'search_email', 'target@example.com', null);
   await sleep(1500);
   resolveToolCard(c2,
-    '[+] Spotify       https://open.spotify.com/user/target\n[+] WordPress     https://wordpress.com/target\n[+] Gravatar      https://gravatar.com/target\n[+] Office365     account registered\n[*] Holehe scan complete — 4 accounts found',
+    '[+] en.gravatar.com: registered (unverified)\n[+] spotify.com: registered\n[+] twitter.com: registered (unverified)\n[-] replit.com: not registered (unverified)\n[not checked] all other services: not supported, so nothing is known about them',
     1.4);
   await sleep(200);
 
@@ -506,7 +506,7 @@ async function runMessage1() {
   await sleep(300);
 
   await streamText(parts,
-    '## Investigation Report — target@example.com\n\n**Identity Footprint:** Target maintains accounts on **4 platforms** (Spotify, WordPress, Gravatar, Office365) and the username `targetuser` is active across **12 social networks** including Twitter, GitHub, Instagram, and LinkedIn.\n\n**⚠️ Breach Exposure:** Credentials appear in **2 known data breaches:**\n- LinkedIn (2016) — passwords and email addresses exposed\n- Adobe (2013) — passwords and usernames exposed\n\n**Recommendations:** Immediate credential rotation required. Enable MFA on all linked accounts. Monitor for unauthorized access attempts.'
+    '## Investigation Report — target@example.com\n\n**Identity Footprint:** Target is registered on **3 of 9 tested services** (Spotify, Twitter, Gravatar) and the username `targetuser` is active across **12 social networks** including Twitter, GitHub, Instagram, and LinkedIn.\n\n**⚠️ Breach Exposure:** Credentials appear in **2 known data breaches:**\n- LinkedIn (2016) — passwords and email addresses exposed\n- Adobe (2013) — passwords and usernames exposed\n\n**Recommendations:** Immediate credential rotation required. Enable MFA on all linked accounts. Monitor for unauthorized access attempts.'
   );
 }
 

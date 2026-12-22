@@ -485,18 +485,21 @@ def _format_username(output: str) -> str:
 
 
 def _format_holehe(output: str) -> str:
-    """Render holehe [+] platform lines as a bullet list of found registrations."""
+    """Registrations as a bullet list of links, then what the other services answered."""
     found: list[str] = []
+    rest: list[str] = []
     for line in output.splitlines():
         stripped = line.strip()
-        if stripped.startswith("[+] "):
-            platform = stripped[4:].strip()
-            if platform:
-                host = platform if "." in platform else f"{platform}.com"
-                found.append(f"- {link(host, f'https://{host}')}")
+        platform, _, note = stripped.removeprefix("[+] ").partition(" ")
+        if stripped.startswith("[+] ") and platform:
+            name = platform.rstrip(":")
+            host = name if "." in name else f"{name}.com"
+            found.append(f"- {link(host, f'https://{host}')}{': ' + inline(note) if note else ''}")
+        elif stripped.startswith(("[-] ", "Checked ")):
+            rest.append(f"- {inline(stripped.removeprefix('[-] '))}")
     if not found:
         return block(output)
-    return "\n".join(found)
+    return "\n".join([*found, *rest])
 
 
 def _format_step_output(tool_name: str, output: str) -> str:

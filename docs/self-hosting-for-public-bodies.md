@@ -82,7 +82,7 @@ Only when a person, or the AI model acting on a person's request, runs the tool.
 | `scrape_url` | `api.brightdata.com`, which fetches the target page | active |
 | `search_username` | hundreds of sites, through sherlock, from the site list installed with it | active |
 | `investigate_multi` | the AI provider you chose, and the hosts of the tools it runs | as the tools |
-| `search_email` | many sites, through holehe | active |
+| `search_email` | nine tested services, through holehe; more only with `--all-services` on the command line | active |
 | `search_domain` | search engines, `crt.sh`, Netcraft, DNSDumpster, VirusTotal, ThreatCrowd and `api.sublist3r.com`, through sublist3r | active |
 | `search_phone` | **not verified**: phoneinfoga's traffic has never been recorded | active |
 
@@ -106,7 +106,7 @@ earlier it contacted the domain without asking.
 
 | What | Host | When |
 |---|---|---|
-| holehe's own update check | `pypi.org`; if a newer version exists it upgrades itself with `pip3 install --upgrade holehe` | each email search (active mode only) |
+| holehe's own update check, **only in OpenOSINT 2.43.3 and earlier** | `pypi.org`; if a newer version exists it upgrades itself with `pip3 install --upgrade holehe` | each email search (active mode only) |
 | sherlock's own update check | `api.github.com` | each username search (active mode only) |
 | sherlock's online site list, **only in OpenOSINT 2.41.0 and earlier** | `data.sherlockproject.xyz`, `raw.githubusercontent.com` | each username search |
 | Satellite background of the Globe view | `tiles.maps.eox.at`, requested by the local server, not through a configured proxy | when someone opens the Globe view |
@@ -123,7 +123,7 @@ releases after 2.41.0.
 
 | When it is on | |
 |---|---|
-| holehe and sherlock | run without their update checks. Where that is not possible (Windows launchers, or a Python path with spaces), the search refuses to run |
+| sherlock | runs without its update check. Where that is not possible (Windows launchers, or a Python path with spaces), the search refuses to run |
 | Globe view | draws without its satellite background: only the points show, on a plain background |
 | "Star on GitHub" | not shown, in the web interface and in the interactive shell |
 | Note about the hosted Investigator Board | not shown |

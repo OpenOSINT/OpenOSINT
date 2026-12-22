@@ -127,7 +127,7 @@ result = await run_ip_osint("8.8.8.8")  # hits ipinfo.io API
 <p>Running tools in code removes fabricated tool results. It does not remove errors. Several categories of inaccuracy remain possible and require analyst judgment:</p>
 <ul>
 <li><strong>Stale data sources</strong>: WHOIS records, Shodan banners, and abuse reports have varying freshness. An IP that was malicious three months ago may have been cleaned up. AbuseIPDB shows the last report date for this reason &mdash; always check it.</li>
-<li><strong>Tool false positives</strong>: holehe produces false positives when platforms change their reset flow behavior. sherlock produces false positives on platforms that return non-404 for all usernames. The tools are accurate enough for investigation leads but not for definitive attribution.</li>
+<li><strong>Tool errors</strong>: many holehe modules report "no account" when a site only blocked the request, which is why OpenOSINT runs the nine that passed our tests. sherlock produces false positives on platforms that return non-404 for all usernames. The tools are accurate enough for investigation leads but not for definitive attribution.</li>
 <li><strong>Model synthesis errors</strong>: The AI correctly receives real tool output and then synthesizes a conclusion. The conclusion can misweight evidence, miss context, or make logical errors. Real tool output fed into a flawed synthesis still produces a flawed report. The analyst must read the raw tool outputs, not just the summary.</li>
 <li><strong>Shared infrastructure</strong>: An IP flagged as abusive may be a CDN or shared hosting provider &mdash; the abusive traffic came from another tenant. Geolocation and ASN data tell you where the server is, not who was using it.</li>
 </ul>

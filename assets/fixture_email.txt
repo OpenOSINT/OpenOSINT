@@ -1,11 +1,13 @@
 [*] Email scan: target@example.com
 
-[+] Spotify        email registered
-[+] WordPress      email registered
-[+] Gravatar       email registered
-[+] Office365      email registered
-[-] Twitter        not found
-[-] GitHub         not found
-[-] LinkedIn       not found
+[+] en.gravatar.com: registered (unverified)
+[+] spotify.com: registered
+[+] twitter.com: registered (unverified)
+[-] any.do: not registered (unverified)
+[-] lastpass.com: not registered (unverified)
+[-] office365.com: not registered (unverified)
+[-] replit.com: not registered (unverified)
 
-[*] 4 services registered · 7 platforms checked
+[not checked] xnxx (HTTP 429), xvideos (HTTP 429)
+[not checked] all other services: not supported, so nothing is known about them
+Checked 7 of 9 tested services.

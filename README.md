@@ -95,11 +95,11 @@ What it can look up. Per-tool docs: [openosint.tech/tools](https://openosint.tec
 | [`search_footprint`](https://openosint.tech/tools/#search_footprint) | Web footprint via [Bright Data SERP API](https://openosint.tech/docs/bright-data/) | Yes |
 | [`scrape_url`](https://openosint.tech/tools/#scrape_url) | Page content via [Bright Data Web Unlocker](https://openosint.tech/docs/bright-data/) (touches target) | Yes |
 | [`search_username`](https://openosint.tech/tools/#search_username) | Username across platforms (sherlock; noisy) | No |
-| [`search_email`](https://openosint.tech/tools/#search_email) | Accounts tied to an email (holehe; noisy) | No |
+| [`search_email`](https://openosint.tech/tools/#search_email) | Accounts for an email on nine tested services (holehe; noisy) | No |
 | [`search_domain`](https://openosint.tech/tools/#search_domain) | Subdomains (sublist3r; noisy) | No |
 | [`search_phone`](https://openosint.tech/tools/#search_phone) | Carrier and country (phoneinfoga; unverified) | No |
 
-Sherlock, holehe, sublist3r and phoneinfoga run as local binaries you install yourself. Setting up the Bright Data tools: [Using OpenOSINT with Bright Data](https://openosint.tech/docs/bright-data/).
+Sherlock, holehe, sublist3r and phoneinfoga run as local binaries you install yourself (holehe: version 1.61, the one its nine services were checked against). Setting up the Bright Data tools: [Using OpenOSINT with Bright Data](https://openosint.tech/docs/bright-data/).
 
 ## Why OpenOSINT
 

@@ -19,7 +19,7 @@ console = Console(highlight=False)
 
 _TOOLS: list[tuple[str, str, str, bool]] = [
     ("generate_dorks",     "built-in",        "Google dork URL generator",               True),
-    ("search_email",       "holehe",           "Social accounts linked to an email",      True),
+    ("search_email",       "holehe",           "Accounts on nine tested services",      True),
     ("search_username",    "sherlock",         "Accounts across 300+ platforms",          True),
     ("search_breach",      "HaveIBeenPwned",   "Data breach exposure",                    True),
     ("search_whois",       "python-whois",     "Domain registrant info",                  True),
@@ -90,7 +90,7 @@ def _scene_investigate() -> None:
     time.sleep(0.5)
 
     _dispatch("generate_dorks",  "target='target@example.com'", "12 dork URLs generated")
-    _dispatch("search_email",    "email='target@example.com'",  "Found: Spotify, WordPress, Gravatar, Office365")
+    _dispatch("search_email",    "email='target@example.com'",  "Registered: Spotify, Twitter, Gravatar (9 of 9 tested services checked)")
     _dispatch("search_breach",   "email='target@example.com'",  "2 breaches: LinkedIn (2016), Adobe (2013)")
     _dispatch("search_username", "username='targetuser'",       "12 accounts found across platforms")
     _dispatch("search_paste",    "query='target@example.com'",  "3 paste references found")
@@ -105,14 +105,12 @@ def _scene_investigate() -> None:
 
 ## Online Presence
 
-Found 12 registered accounts via username `targetuser`:
+Email registered on Spotify, Twitter and Gravatar (9 of 9 tested services checked).
+
+Found 12 accounts via username `targetuser`, among them:
 
 | Platform   | URL                                    |
 |------------|----------------------------------------|
-| Spotify    | open.spotify.com/user/targetuser       |
-| WordPress  | targetuser.wordpress.com               |
-| Gravatar   | gravatar.com/targetuser                |
-| Office365  | email address in active use            |
 | GitHub     | github.com/targetuser                  |
 | Reddit     | reddit.com/u/targetuser                |
 | Twitter/X  | twitter.com/targetuser                 |

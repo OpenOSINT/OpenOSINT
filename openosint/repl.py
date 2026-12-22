@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 _MIN_REPORT_CHARS = 300
 
 _TOOL_INFO_ROWS = [
-    ("search_email", "holehe", "Social accounts linked to an email"),
+    ("search_email", "holehe", "Accounts on a few tested services"),
     ("search_username", "sherlock", "Accounts across 300+ platforms"),
     ("search_leakcheck", "LeakCheck API", "Breach records for an email or username"),
     ("search_breach", "HaveIBeenPwned", "Data breach exposure"),

@@ -51,12 +51,14 @@ Four tools call a separate program, which must be on your `PATH`. They are noisy
 
 | Tool | Program | Install |
 |---|---|---|
-| `search_email` | holehe | `pip install holehe` |
+| `search_email` | holehe | `pip install holehe==1.61` |
 | `search_username` | sherlock | `pip install sherlock-project` |
 | `search_domain` | sublist3r | `pip install sublist3r` |
 | `search_phone` | phoneinfoga | see its project page |
 
-The Docker image already includes holehe, sherlock and sublist3r, and the `graph`, `ollama` and `openai` extras.
+`search_email` runs the nine holehe modules that gave usable answers when we tested all 123 on 22 December 2026, with holehe commit `14da70f`. The nine are identical in release 1.61, so install that version; another one may behave differently. On Windows, install holehe in the same environment as OpenOSINT: if its Python cannot be found, the search answers "not checked" instead of running.
+
+The Docker image already includes holehe 1.61, sherlock and sublist3r, and the `graph`, `ollama` and `openai` extras.
 
 ## Check that it works
 

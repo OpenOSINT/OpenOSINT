@@ -90,7 +90,7 @@ from openosint.tools.search_censys import run_censys_osint
 from openosint.tools.search_dns import run_dns_osint
 from openosint.tools.search_domain import run_domain_osint
 from openosint.tools.search_dorks_live import run_dorks_live_osint
-from openosint.tools.search_email import run_email_osint
+from openosint.tools.search_email import DESCRIPTION as SEARCH_EMAIL_DESCRIPTION, INSTALL_HINT as HOLEHE_INSTALL_HINT, run_email_osint
 from openosint.tools.search_footprint import run_footprint_osint
 from openosint.tools.search_gdelt_geo import run_gdelt_geo_osint, split_geojson_fence
 from openosint.tools.search_github import run_github_osint
@@ -609,7 +609,7 @@ _TOOL_CATALOG: list[dict] = [
     # ---- Identity ----
     {
         "name": "search_email",
-        "description": "Enumerate accounts linked to an email via holehe.",
+        "description": SEARCH_EMAIL_DESCRIPTION,
         "input_label": "Email address",
         "input_placeholder": "target@example.com",
         "category": "Identity",
@@ -617,7 +617,7 @@ _TOOL_CATALOG: list[dict] = [
         "tool_type": "B",
         "requires_binary": ["holehe"],
         "requires_env": [],
-        "binary_hints": {"holehe": "uv tool install holehe (or: pip install holehe)"},
+        "binary_hints": {"holehe": HOLEHE_INSTALL_HINT},
     },
     {
         "name": "search_username",
@@ -1939,11 +1939,11 @@ async def _demo_chat_stream(message: str) -> AsyncIterator[dict]:
             "type": "tool_result",
             "tool": "search_email",
             "output": (
-                "[+] Spotify       https://open.spotify.com/user/demo\n"
-                "[+] GitHub        https://github.com/demo\n"
-                "[+] Gravatar      https://gravatar.com/demo\n"
-                "[+] WordPress     https://wordpress.com/demo\n"
-                "[*] Holehe scan complete — 4 accounts found"
+                "[+] en.gravatar.com: registered (unverified)\n"
+                "[+] spotify.com: registered\n"
+                "[+] twitter.com: registered (unverified)\n"
+                "[-] replit.com: not registered (unverified)\n"
+                "[not checked] all other services: not supported, so nothing is known about them"
             ),
             "elapsed": 1.4,
         }
@@ -1962,7 +1962,7 @@ async def _demo_chat_stream(message: str) -> AsyncIterator[dict]:
         }
 
         summary = (
-            f"## Summary\n\nTarget **{email}** has accounts on **4 platforms** "
+            f"## Summary\n\nTarget **{email}** has accounts on **3 services** "
             "and appears in **2 known data breaches** (LinkedIn 2016, Adobe 2013). "
             "Credential rotation strongly advised."
         )

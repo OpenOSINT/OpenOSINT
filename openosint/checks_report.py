@@ -73,7 +73,8 @@ _TOPICS: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = tuple(
         (r"\bpastes?\b|pastebin", {"search_paste"}),
         (r"subdomain|sottodomin", {"search_domain"}),
         (r"\b(social|online|registered|user|linked|associated) (media |network )?(accounts?|profiles?|presence)\b|account registrat",
-         {"search_username", "search_email", "search_github", "search_footprint", "search_dorks_live"}),
+         # Not search_email: a few tested services do not support "no online accounts".
+         {"search_username", "search_github", "search_footprint", "search_dorks_live"}),
         (r"open ports?|exposed (services?|ports?)|vulnerabilit", {"search_shodan", "search_censys"}),
         (r"malware|malicious|blacklist|blocklist|\babus|threat|\bspam\b",
          {"search_virustotal", "search_abuseipdb", "search_ip2location:threat"}),

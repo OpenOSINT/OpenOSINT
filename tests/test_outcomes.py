@@ -12,7 +12,7 @@ from openosint import cli, mcp_server
 from openosint.json_output import format_tool_result
 from openosint.outcome import Outcome, classify
 from openosint.playbooks import runner
-from openosint.tools import search_censys, search_dns, search_domain, search_email, search_github, search_paste
+from openosint.tools import search_censys, search_dns, search_domain, search_github, search_paste
 from openosint.tools import search_username, search_whois
 from openosint.utils import SubprocessResult
 
@@ -139,30 +139,6 @@ async def test_sherlock_with_no_site_answering_is_not_no_accounts(monkeypatch):
 async def test_sherlock_with_every_site_saying_no_is_not_found(monkeypatch):
     _process(monkeypatch, search_username, stdout="[-] GitHub: Not Found!\n[-] GitLab: Not Found!")
     assert classify(await search_username.run_username_osint("someone")) is Outcome.NOT_FOUND
-
-
-HOLEHE_LEGEND = "\n[+] Email used, [-] Email not used, [x] Rate limit\n3 websites checked in 1 seconds"
-
-
-async def test_holehe_with_every_site_refusing_is_not_no_accounts(monkeypatch):
-    _process(monkeypatch, search_email, stdout="[x] a.com\n[x] b.com\n[x] c.com" + HOLEHE_LEGEND)
-    out = await search_email.run_email_osint("a@example.com")
-    assert classify(out) is Outcome.NOT_CHECKED
-    _no_absence(out)
-
-
-async def test_holehe_says_how_many_sites_answered(monkeypatch):
-    _process(monkeypatch, search_email, stdout="[-] a.com\n[-] b.com\n[x] c.com" + HOLEHE_LEGEND)
-    out = await search_email.run_email_osint("a@example.com")
-    assert classify(out) is Outcome.NOT_FOUND
-    assert "2 sites that answered" in out and "[not checked] 1 of 3 sites" in out
-    assert "Rate limit" not in out
-
-
-async def test_holehe_lists_used_sites_without_the_legend(monkeypatch):
-    _process(monkeypatch, search_email, stdout="[+] used.org\n[-] unused.org" + HOLEHE_LEGEND)
-    out = await search_email.run_email_osint("a@example.com")
-    assert "[+] used.org" in out and "Email used" not in out and "unused.org" not in out
 
 
 async def test_sublist3r_empty_output_is_not_an_absence(monkeypatch):

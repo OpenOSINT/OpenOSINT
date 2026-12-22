@@ -139,7 +139,7 @@ openosint [ollama/qwen2.5:14b] &gt; investigate 8.8.8.8
 <p>The capability gap between local models and Claude is real and should be stated plainly. Claude has substantially stronger cross-tool reasoning, better handling of ambiguous targets, and more reliable synthesis of multi-source findings into coherent investigative summaries. On a complex investigation &mdash; email to account enumeration to username to cross-platform profiles, with a breach pivot in the middle &mdash; Claude makes better decisions about what to chain and produces more actionable summaries.</p>
 <p>Concrete differences to expect with local models:</p>
 <ul>
-<li><strong>Missed pivots</strong>: Local models may fail to notice a GitHub username in holehe output and call <code>search_username</code> automatically. Claude does this reliably.</li>
+<li><strong>Missed pivots</strong>: Local models may fail to notice a handle in holehe's Gravatar result and call <code>search_username</code> automatically. Claude does this reliably.</li>
 <li><strong>Weaker synthesis</strong>: The final report is shorter and less analytical. Local models describe what they found; Claude explains what it means.</li>
 <li><strong>Tool call formatting failures</strong>: Smaller local models occasionally produce malformed JSON tool calls. OpenOSINT catches and retries these, but it adds latency.</li>
 <li><strong>Speed</strong>: On CPU-only hardware, a 7B model running single-threaded is slower than the Anthropic API for complex chains. On a modern GPU, local inference is comparable.</li>

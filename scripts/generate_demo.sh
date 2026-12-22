@@ -86,8 +86,8 @@ printf "  ${GRN}✓${R} Generated ${WHT}12${R} targeted Google dork URLs\n\n"
 sleep 0.5
 
 printf "  ${DIM}→${R} ${GRN}search_email${R}${DIM}(email='target@example.com')${R}\n"
-spinner "Scanning platforms via holehe..." 5
-printf "  ${GRN}✓${R} Found accounts on ${WHT}4${R} platforms: ${SLT}Spotify · WordPress · Gravatar · Office365${R}\n\n"
+spinner "Checking 9 tested services via holehe..." 5
+printf "  ${GRN}✓${R} Registered on ${WHT}3${R} of 9 tested services: ${SLT}Spotify · Twitter · Gravatar${R}\n\n"
 sleep 0.5
 
 printf "  ${DIM}→${R} ${GRN}search_breach${R}${DIM}(email='target@example.com')${R}\n"
@@ -107,7 +107,7 @@ panel_row "${B}${WHT}## Summary${R}"
 panel_row "${WHT}Single identity confirmed — high confidence.${R}"
 panel_blank
 panel_row "${B}${WHT}## Online Presence${R}"
-panel_row "${WHT}Spotify · WordPress · Gravatar · Office365${R}"
+panel_row "${WHT}Spotify · Twitter · Gravatar${R}"
 panel_blank
 panel_row "${B}${WHT}## Data Breaches${R}"
 panel_row "${YLW}⚠  LinkedIn (2016)${R}${SLT} — leaked: Email addresses, Passwords, Names${R}"

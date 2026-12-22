@@ -119,8 +119,8 @@ printf "  ${GRN}✓${R} ${WHT}12${R} ${SLT}targeted Google dork URLs generated${
 sleep 0.4
 
 printf "  ${DIM}→${R} ${GRN}search_email${R}${DIM}(email='target@example.com')${R}\n"
-spinner "Scanning platforms via holehe..." 5
-printf "  ${GRN}✓${R} ${WHT}4${R} ${SLT}platforms: Spotify · WordPress · Gravatar · Office365${R}\n\n"
+spinner "Checking 9 tested services via holehe..." 5
+printf "  ${GRN}✓${R} ${WHT}3${R} ${SLT}of 9 tested services: Spotify · Twitter · Gravatar${R}\n\n"
 sleep 0.4
 
 printf "  ${DIM}→${R} ${GRN}search_breach${R}${DIM}(email='target@example.com')${R}\n"
@@ -145,7 +145,7 @@ panel_row "${WHT}Single identity confirmed — high confidence.${R}"
 panel_blank
 panel_row "${B}${WHT}## Online Presence${R}"
 panel_row ""
-panel_row "${WHT}Spotify · WordPress · Gravatar · Office365${R}"
+panel_row "${WHT}Spotify · Twitter · Gravatar${R}"
 panel_blank
 panel_row "${B}${WHT}## Data Breaches (if any)${R}"
 panel_row ""

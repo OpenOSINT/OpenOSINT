@@ -30,7 +30,7 @@ sleep 0.4
 
 echo "  → search_email(email='target@example.com')"
 sleep 2.5
-echo "  ✓ Found: Spotify, WordPress, Gravatar, Office365"
+echo "  ✓ Registered: Spotify, Twitter, Gravatar (9 of 9 tested services checked)"
 echo ""
 sleep 0.4
 
@@ -58,7 +58,7 @@ echo "  │                                                       │"
 sleep 0.2
 echo "  │  ## Online Presence                                   │"
 sleep 0.2
-echo "  │  Spotify · WordPress · Gravatar · Office365           │"
+echo "  │  Spotify · Twitter · Gravatar                         │"
 sleep 0.2
 echo "  │                                                       │"
 sleep 0.2

@@ -41,9 +41,13 @@ The tool is active (it touches the target or is noisy) and active tools are off.
 
 The per-request cap stopped the investigation. Send another message to continue, or raise `OPENOSINT_MAX_TOOL_CALLS`.
 
-## `Install it with: uv tool install holehe (or: pip install holehe)`
+## `Install it with: uv tool install holehe==1.61 (or: pip install holehe==1.61)`
 
 `search_email`, `search_username` and `search_domain` call separate programs (holehe, sherlock, sublist3r). Install the one named and make sure it is on your `PATH`. See [Install](/docs/install/#external-programs).
+
+## `Not checked: the Python behind ... was not found`
+
+`search_email` starts holehe through its own Python, to run only the services that were tested. Some Windows installs hide that Python behind an `.exe`. Install holehe next to OpenOSINT: `pip install holehe==1.61`.
 
 ## `Port 8080 is already in use.`
 
@@ -78,7 +82,7 @@ The app launched with a minimal `PATH` and cannot find `uvx`. Use the absolute p
 - **Authorized use only.** OpenOSINT queries public and semi-public sources. It does not bypass authentication, exploit systems, or access anything you are not already entitled to see. You are responsible for the law and for the terms of service of every source you query. See the [disclaimer](https://github.com/OpenOSINT/OpenOSINT/blob/main/DISCLAIMER.md).
 - **No aggregation guarantees.** Each tool reports what its upstream source currently returns. A negative result (no breach found, no accounts found) means the source did not report a match, not that no exposure exists.
 - **Many tools depend on third-party services you do not control.** The keyed tools (Shodan, VirusTotal, Censys, AbuseIPDB, IP2Location, HaveIBeenPwned, LeakCheck and the three [Bright Data](%%BRIGHTDATA_LINK_DOCS%%)-backed tools) are subject to that provider's uptime, rate limits and pricing. Free tiers are small; heavy use needs a paid plan with the provider, not with OpenOSINT. The Bright Data link is a referral link: OpenOSINT earns a commission if you sign up through it, at no extra cost to you. %%BRIGHTDATA_PROMO%%
-- **Local binaries are unsandboxed subprocesses.** `holehe`, `sherlock`, `sublist3r` and `phoneinfoga` run as external processes on your machine. Keep them updated yourself; OpenOSINT does not patch or vet them.
+- **Local binaries are unsandboxed subprocesses.** `holehe`, `sherlock`, `sublist3r` and `phoneinfoga` run as external processes on your machine. Keep them updated yourself, except holehe: its supported services were tested with the version named in [Install](/docs/install/#external-programs). OpenOSINT does not patch or vet them.
 - **The entity graph module is additive, not authoritative.** `same_as` links are scored candidates for human review, not verified identity matches. See [Entity graph](/docs/entity-graph/).
 - **AI output is a lead, not proof.** The agent can only call OpenOSINT's tools (by default only the passive ones). Tool results come from real executions and are shown with the tool call that produced them, but the model can still misread, misattribute or over-weight a result, and its tool selection can be wrong or incomplete for a given target. Check the raw tool output before acting on a conclusion.
 

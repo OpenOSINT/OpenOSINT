@@ -265,7 +265,7 @@ def _build_parser() -> argparse.ArgumentParser:
     # email
     email_cmd = subparsers.add_parser(
         "email",
-        help="Direct email scan via holehe (no AI).",
+        help="Check an email on the tested services via holehe (no AI).",
     )
     email_cmd.add_argument("target", type=str, metavar="ADDRESS")
     email_cmd.add_argument(
@@ -275,6 +275,12 @@ def _build_parser() -> argparse.ArgumentParser:
         default=120,
         metavar="SECONDS",
         help="Maximum execution time (default: 120).",
+    )
+    email_cmd.add_argument(
+        "--all-services",
+        action="store_true",
+        help="Also run every holehe module that failed our tests. UNVERIFIED: hits are listed apart, as leads "
+        "to check by hand, and a \"no\" from these modules is not counted.",
     )
 
     # username
@@ -844,11 +850,12 @@ async def _handle_email(
     timeout: int,
     is_parallel: bool = False,
     json_output: bool = False,
+    all_services: bool = False,
 ) -> None:
     if is_parallel:
         print(f"[*] Email scan (parallel): {target}", file=sys.stderr)
         email_result, breach_result = await asyncio.gather(
-            run_email_osint(email=target, timeout_seconds=timeout),
+            run_email_osint(email=target, timeout_seconds=timeout, all_services=all_services),
             run_breach_osint(email=target),
         )
         if json_output:
@@ -864,7 +871,7 @@ async def _handle_email(
     else:
         print(f"[*] Email scan: {target}", file=sys.stderr)
         print(f"[*] Timeout: {timeout}s\n", file=sys.stderr)
-        result = await run_email_osint(email=target, timeout_seconds=timeout)
+        result = await run_email_osint(email=target, timeout_seconds=timeout, all_services=all_services)
         if json_output:
             _emit_json(format_tool_result("search_email", target, result))
         else:
@@ -1523,7 +1530,11 @@ async def _async_main() -> None:
 
     if args.command == "email":
         await _handle_email(
-            args.target, args.timeout, is_parallel=is_parallel, json_output=json_output
+            args.target,
+            args.timeout,
+            is_parallel=is_parallel,
+            json_output=json_output,
+            all_services=args.all_services,
         )
     elif args.command == "username":
         await _handle_username(
