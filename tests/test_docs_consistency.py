@@ -112,7 +112,7 @@ def test_every_tool_count_claim_matches_registered_tools():
 
 
 # The public presence points at the hosted products only (app.openosint.tech).
-# Legal pages are excluded: they still describe the live Apify Actors.
+# Legal pages are excluded.
 _RETIRED_PROMO_RE = re.compile(r"gumroad\.com|apify\.com|free-prompts|substack\.com", re.IGNORECASE)
 _LEGAL_PAGES = {"privacy", "terms", "subprocessors"}
 # The Guides links (README, home page, footer) are the only Gumroad links allowed.
@@ -120,10 +120,16 @@ _GUIDE_URLS = (
     "https://tommasodev.gumroad.com/l/ai-osint-complete-kit",
     "https://tommasodev.gumroad.com/l/free-osint-prompts",
 )
+# The maintainer's three live Actors (README, tools page) are the only Apify links allowed.
+_ACTOR_URLS = (
+    "https://apify.com/complete_analogy/openosint-email-recon?",
+    "https://apify.com/complete_analogy/openosint-username-recon?",
+    "https://apify.com/complete_analogy/openosint-domain-recon?",
+)
 
 
-def _without_guide_links(text: str) -> str:
-    for url in _GUIDE_URLS:
+def _without_allowed_links(text: str) -> str:
+    for url in _GUIDE_URLS + _ACTOR_URLS:
         text = text.replace(url, "")
     return text
 
@@ -137,7 +143,7 @@ def test_no_retired_product_promotion():
     hits = [
         f"{p.relative_to(ROOT)}: {m.group(0)!r}"
         for p in paths
-        for m in _RETIRED_PROMO_RE.finditer(_without_guide_links(p.read_text(encoding="utf-8")))
+        for m in _RETIRED_PROMO_RE.finditer(_without_allowed_links(p.read_text(encoding="utf-8")))
     ]
     assert not hits, "retired product promotion found:\n" + "\n".join(hits)
 

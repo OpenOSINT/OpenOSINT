@@ -54,6 +54,14 @@ The same engine powers the OpenOSINT Investigator Board, a hosted case board for
 
 After a successful investigation, OpenOSINT shows one short note about the Investigator Board, once per session (in the web UI until you dismiss it). Nothing is sent anywhere unless you click the link. `OPENOSINT_NO_BOARD_INVITE=1`, in the environment or in `config.env`, turns it off; it is off already with Ollama, and with an OpenAI-compatible endpoint unless that endpoint is a well-known hosted API such as api.openai.com. `OPENOSINT_INVESTIGATION_ONLY=1` switches off this note, tracking parameters in links, and the contacts we know of that are not part of an investigation: see [Self-hosting for public bodies](docs/self-hosting-for-public-bodies.md).
 
+### Run it without installing
+
+Three hosted Actors on Apify, pay per result:
+
+- [Email Recon](https://apify.com/complete_analogy/openosint-email-recon?utm_source=github&utm_medium=readme): which of 9 online services an email address is registered on (holehe)
+- [Username Recon](https://apify.com/complete_analogy/openosint-username-recon?utm_source=github&utm_medium=readme): sites where a username exists, with direct links (sherlock)
+- [Domain Recon](https://apify.com/complete_analogy/openosint-domain-recon?utm_source=github&utm_medium=readme): an A–F email-security grade, DNS records and registration data
+
 ## Guides
 
 By the maintainer: [AI OSINT Complete Kit (v2)](https://tommasodev.gumroad.com/l/ai-osint-complete-kit) (paid): the 42-page Operator's Playbook, a 31-prompt pack and one real case walkthrough · [Free starter prompts](https://tommasodev.gumroad.com/l/free-osint-prompts)
