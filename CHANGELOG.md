@@ -9,6 +9,10 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.43.3] — 2026-12-22
+
+Update if other people reach your web UI through a proxy with `OPENOSINT_TRUSTED_PROXY=true`, and set `OPENOSINT_SETUP_TOKEN`.
+
 ### Security
 - Web UI: once `OPENOSINT_SETUP_TOKEN` is set, reading the stored graph needs it too: `GET /api/graph/subgraph`, `/api/graph/entity` and `/api/graph/review/candidates`, under the same rules as accepting or rejecting pairs. Before, everyone who reached the instance through a trusted proxy could read the graph without it. This closes the limitation named in [GHSA-vm37-9j7f-qhg3](https://github.com/OpenOSINT/OpenOSINT/security/advisories/GHSA-vm37-9j7f-qhg3). Suggested by Qedix by Qohere ([@qedix](https://github.com/qedix)).
   - This includes a browser on the same computer and Docker Compose. The `/graph` page shows a token field in its top bar when the server asks for the token. Scripts send `X-Setup-Token`.

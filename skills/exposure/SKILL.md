@@ -13,7 +13,7 @@ Domain: $ARGUMENTS (ask for one if empty). Only run this on domains the user own
 First the email and registration checks. They use DNS and the registry, do not connect to the domain's web server, and give no grade:
 
 ```bash
-uvx --from openosint==2.43.2 openosint --json exposure DOMAIN --checks email,registration
+uvx --from openosint==2.43.3 openosint --json exposure DOMAIN --checks email,registration
 ```
 
 The grade also needs the TLS and header checks, which connect to the domain on port 443, and DKIM probes. Tell the user this and ask. Only after an explicit yes for this domain, run the same command without `--checks` and with `--allow-active` before `exposure`.
