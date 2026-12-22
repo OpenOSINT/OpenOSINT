@@ -117,7 +117,7 @@ Because pricing is per-username rather than per-hit, an agent can query several 
 
 | Actor | Give it | Get back | Price |
 |---|---|---|---|
-| [OpenOSINT Email Recon](https://apify.com/complete_analogy/openosint-email-recon?utm_source=apify&utm_medium=actor-readme&utm_campaign=username-recon-crosssell) | an email address | linked accounts across 100+ services | from $0.015/run |
+| [OpenOSINT Email Recon](https://apify.com/complete_analogy/openosint-email-recon?utm_source=apify&utm_medium=actor-readme&utm_campaign=username-recon-crosssell) | an email address | which of 9 services it is registered on | from $0.015/run |
 | [OpenOSINT Domain Recon](https://apify.com/complete_analogy/openosint-domain-recon?utm_source=apify&utm_medium=actor-readme&utm_campaign=username-recon-crosssell) | a domain | A-F email-security grade, RDAP data, dork URLs | $0.02/domain |
 
 Chain them in one investigation: a username hit on a developer platform often links a public email in its profile — feed that email into Email Recon, or the domain in its bio into Domain Recon.
