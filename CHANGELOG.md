@@ -9,6 +9,9 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- PDF reports: a line that starts with three backticks no longer ends a code block early, and is no longer left out of the PDF when it is ordinary text.
+
 ## [2.43.3] — 2026-12-22
 
 Update if other people reach your web UI through a proxy with `OPENOSINT_TRUSTED_PROXY=true`, and set `OPENOSINT_SETUP_TOKEN`.

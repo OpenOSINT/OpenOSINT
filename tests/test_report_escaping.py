@@ -138,6 +138,75 @@ def test_pdf_text_reads_markdown_escapes(markdown, shown):
     assert story[-1].getPlainText() == shown
 
 
+def _pdf_lines(markdown):
+    """(style, text) of each line in the PDF, after the report header."""
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph
+
+    from openosint import pdf_report
+
+    story = pdf_report._build_pdf_story(markdown, pdf_report._build_pdf_styles(getSampleStyleSheet()), "d")
+    return [(p.style.name, p.getPlainText()) for p in story[2:] if isinstance(p, Paragraph)]
+
+
+MONO, BODY = "OsiMono", "OsiBody"
+ESCAPED = r"\[a\]"
+
+
+@pytest.mark.parametrize(
+    ("markdown", "shown"),
+    [
+        pytest.param(f"```\n{ESCAPED}\n```\n{ESCAPED}", [(MONO, ESCAPED), (BODY, "[a]")], id="normal block"),
+        pytest.param(f"```json\n{ESCAPED}\n```\n{ESCAPED}", [(MONO, ESCAPED), (BODY, "[a]")], id="language name"),
+        pytest.param(
+            f"```\n```python\n{ESCAPED}\n```\n{ESCAPED}",
+            [(MONO, "```python"), (MONO, ESCAPED), (BODY, "[a]")],
+            id="line that starts with backticks in a block",
+        ),
+        pytest.param(
+            f"````\n```\n{ESCAPED}\n````\n{ESCAPED}",
+            [(MONO, "```"), (MONO, ESCAPED), (BODY, "[a]")],
+            id="three backticks in a block of four",
+        ),
+        pytest.param(f"```\n{ESCAPED}\n`````\n{ESCAPED}", [(MONO, ESCAPED), (BODY, "[a]")], id="longer closing fence"),
+        pytest.param(
+            f"```\n{ESCAPED}\n\n{ESCAPED}", [(MONO, ESCAPED), (MONO, ""), (MONO, ESCAPED)], id="unclosed block"
+        ),
+        pytest.param(
+            f"``` a``b ``` c\n{ESCAPED}", [(BODY, "``` a``b ``` c"), (BODY, "[a]")], id="code span at the line start"
+        ),
+        pytest.param(
+            f"## a ```b``` `c`\n{ESCAPED}", [("OsiH2", "a ```b``` `c`"), (BODY, "[a]")], id="backticks in a heading"
+        ),
+    ],
+)
+def test_pdf_code_blocks(markdown, shown):
+    assert _pdf_lines(markdown) == shown
+
+
+def test_tool_output_with_a_fence_stays_one_block_in_the_pdf():
+    lines = _pdf_lines(_report("example.com", "search_shodan", f"a\n```\n{ESCAPED}"))
+    assert [text for style, text in lines if style == MONO] == ["a", "```", ESCAPED]
+
+
+def test_display_url_with_backticks_is_in_the_pdf():
+    result = "    {0}. t\n       URL: https://example.com/{0}\n       Display: {1}\n       Snippet: [s{0}]\n"
+    output = "[+] Query 1: q\n" + result.format(1, "a``b") + result.format(2, "c")
+    lines = _pdf_lines(_report("example.com", "search_footprint", output))
+    assert (BODY, "``` a``b ``` — [s1]") in lines
+    assert (BODY, "`c` — [s2]") in lines
+
+
+@pytest.mark.parametrize("before", ["``` a``b ```\n", "``` a``b ``` ", "````\n```\n", "```\n```python\n"])
+async def test_img_near_a_fence_stays_text_in_the_pdf(tmp_path, picture, web_hits, before):
+    for source in (picture, web_hits.url):
+        pdf = await _pdf(tmp_path, f'{before}a<img src="{source}" width="8" height="8"/>')
+        assert pdf is not None
+        assert IMAGE_MARK not in pdf.read_bytes()
+        pdf.unlink()
+    assert web_hits.paths == []
+
+
 @pytest.mark.parametrize("build", [_report, _multi_summary])
 async def test_escaped_img_stays_text_in_the_pdf(tmp_path, picture, web_hits, readable_pdf, build):
     for source in (picture, web_hits.url, "/no/such/file.png"):
