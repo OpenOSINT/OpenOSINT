@@ -115,7 +115,7 @@ TOOL_POLICY: dict[str, ToolPolicy] = {
     ),
     "search_email": ToolPolicy(
         Noise.NOISY,
-        "holehe probes many sites' sign-up/reset flows with the email from your IP; "
+        "holehe asks each tested service's sign-up, login or profile endpoint about the email, from your IP; "
         "may notify the account owner or trigger security alerts.",
     ),
     "search_domain": ToolPolicy(

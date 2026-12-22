@@ -45,11 +45,11 @@ _EMAIL = "demo@example.com"
 
 # Tool output strings (identical to what the real demo endpoint sends)
 _EMAIL_TOOL_OUTPUT = (
-    "[+] Spotify       https://open.spotify.com/user/demo\n"
-    "[+] GitHub        https://github.com/demo\n"
-    "[+] Gravatar      https://gravatar.com/demo\n"
-    "[+] WordPress     https://wordpress.com/demo\n"
-    "[*] Holehe scan complete — 4 accounts found"
+    "[+] en.gravatar.com: registered (unverified)\n"
+    "[+] spotify.com: registered\n"
+    "[+] twitter.com: registered (unverified)\n"
+    "[-] replit.com: not registered (unverified)\n"
+    "[not checked] all other services: not supported, so nothing is known about them"
 )
 _BREACH_TOOL_OUTPUT = (
     "[!] LinkedIn (2016-05-17) — Passwords, Email addresses\n"
@@ -58,7 +58,7 @@ _BREACH_TOOL_OUTPUT = (
 )
 _SUMMARY = (
     "## Summary\n\n"
-    "Target **demo@example.com** has accounts on **4 platforms** and appears "
+    "Target **demo@example.com** has accounts on **3 services** and appears "
     "in **2 known data breaches** (LinkedIn 2016, Adobe 2013). "
     "Credential rotation strongly advised."
 )

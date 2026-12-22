@@ -58,7 +58,7 @@ modified: '2026-05-24'
 <p>Correlation paths from a paste finding:</p>
 
 <ul>
-<li><strong>Email found in paste</strong> → run <code>search_breach</code> to cross-reference known breach databases → run <code>search_email</code> (holehe) to enumerate active platform accounts registered under that email.</li>
+<li><strong>Email found in paste</strong> → run <code>search_breach</code> to cross-reference known breach databases → run <code>search_email</code> (holehe) to check nine tested services for an account under that email.</li>
 <li><strong>Username found in paste</strong> → run <code>search_username</code> (sherlock) to find the same handle across 400+ platforms. Usernames in pastes are often real handles, not throwaway IDs.</li>
 <li><strong>IP address found in paste</strong> → check <code>search_ip</code> for geolocation and ASN context → check <code>search_abuseipdb</code> for reputation and reported abuse incidents. IPs appear in paste context as server logs, SSH connection lists, or admin panel access logs.</li>
 <li><strong>Domain or subdomain found in paste</strong> → run <code>search_whois</code> for registration details → run <code>search_domain</code> for subdomain enumeration. Domains appear in pastes as infrastructure identifiers, mail server configs, or database connection strings.</li>
@@ -72,7 +72,7 @@ $ openosint
 &gt; I found target@example.com in a paste at pastebin.com/abc123. Investigate.
 
 [search_breach] Checking breach databases...
-[search_email] Enumerating accounts...
+[search_email] Checking 9 tested services...
 [search_paste] Cross-checking paste databases...
 [search_whois] Checking example.com registration...
 </pre>

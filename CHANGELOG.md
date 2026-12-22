@@ -9,6 +9,21 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- `search_email` no longer reports a blocked or failed check as "no account". It now runs only the nine holehe modules that gave usable answers when all 123 were tested on 22 December 2026, and reports each one as registered, not registered or not checked. Before, a run in which every site refused the request could say "No registered services found … on the 15 sites that answered".
+- An error page from Gravatar or Office 365 (HTTP 403, 429, 500), which holehe itself reads as "no account", is now "not checked", and so are a service that gives no answer at all and an XVideos reply that does not say the address is free.
+- An AI answer can no longer rely on `search_email` alone for a general claim that a person has no online accounts.
+
+### Added
+- `openosint email ADDRESS --all-services` also runs the holehe modules that failed our tests. Their hits are listed apart, as unverified, and a "no" from them is not counted. Command line only: it is not offered to MCP clients, the web UI or the AI agent.
+
+### Changed
+- holehe is pinned to 1.61 in the Docker image and in the install instructions.
+- holehe's own update check, which could upgrade it during a search, never runs. Before, that needed `OPENOSINT_INVESTIGATION_ONLY=1`.
+- holehe is started through its own Python. Where that cannot be found, as with some Windows installs, `search_email` answers "not checked" and says how to install holehe. `pip install holehe==1.61` next to OpenOSINT works.
+- The text result of `search_email` has a new layout, and it now lists the services where the address is not registered.
+- Docs, blog and demo output no longer claim hundreds of services for email lookup, or show hits the tool cannot produce.
+
 ## [2.43.3] — 2026-12-22
 
 Update if other people reach your web UI through a proxy with `OPENOSINT_TRUSTED_PROXY=true`, and set `OPENOSINT_SETUP_TOKEN`.

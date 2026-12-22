@@ -33,7 +33,7 @@ from openosint.tools.search_dns import run_dns_osint
 from openosint.tools.search_rdap import run_rdap_osint
 from openosint.tools.search_domain import run_domain_osint
 from openosint.tools.search_dorks_live import run_dorks_live_osint
-from openosint.tools.search_email import run_email_osint
+from openosint.tools.search_email import DESCRIPTION as SEARCH_EMAIL_DESCRIPTION, run_email_osint
 from openosint.tools.search_gdelt_geo import run_gdelt_geo_osint, split_geojson_fence
 from openosint.tools.search_github import run_github_osint
 from openosint.tools.search_ip import run_ip_osint
@@ -105,10 +105,7 @@ def default_anthropic_model() -> str:
 TOOL_DEFINITIONS: list[dict[str, Any]] = [
     {
         "name": "search_email",
-        "description": (
-            "Enumerate online accounts and services associated with an email "
-            "address using holehe. Use when the user provides an email to investigate."
-        ),
+        "description": f"{SEARCH_EMAIL_DESCRIPTION} Use when the user provides an email to investigate.",
         "input_schema": {
             "type": "object",
             "properties": {"email": {"type": "string", "description": "Target email address."}},
@@ -595,6 +592,7 @@ CRITICAL RULES:
 - NEVER invent, guess, or fabricate information not returned by tools.
 - If a tool returns no results, report exactly that.
 - A tool that failed or was not run is NOT "nothing found". Say that it was not checked.
+- search_email covers a few tested services only. Say how many were checked, name those that were not checked, and never conclude that the person has no accounts. Pass on "unverified" where the tool says it.
 - Be honest about ambiguity — if multiple people share the name, say so.
 - Never ask the user for API keys or credentials, and never decline a tool call on the assumption that a credential is missing — call the tool and report whatever error it returns.
 - For general questions or chat, respond normally without calling tools."""

@@ -488,10 +488,10 @@ const _REGISTRY = {
   // ---- Type-B demo stubs (verbatim patterns from agent-loop.js _TYPE_B_DEMO) ----
 
   /** search_email Type-B demo stub:
-   *   [DEMO DATA — install holehe: pip install holehe]
-   *   [+] github.com     — demo@example.com registered (sample)
+   *   [DEMO DATA — install holehe: pip install holehe==1.61]
    *   [+] spotify.com    — demo@example.com registered (sample)
-   *   [-] twitter.com    — not found (sample)
+   *   [+] twitter.com    — demo@example.com registered (sample)
+   *   [-] replit.com     — not registered (sample)
    */
   search_email(target, output) {
     const nodes = [], edges = [];

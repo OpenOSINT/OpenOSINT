@@ -62,7 +62,7 @@ These are noisy and off by default. They need the local binary installed and `--
 
 | Command | Binary | What it does |
 |---|---|---|
-| `openosint --allow-active email ADDRESS [-t N]` | `holehe` | Services with an account on that email |
+| `openosint --allow-active email ADDRESS [-t N] [--all-services]` | `holehe` | Whether the email is registered on nine tested services: registered, not registered or not checked. `--all-services` also runs the modules that failed our tests; their hits are unverified leads |
 | `openosint --allow-active username HANDLE [-t N]` | `sherlock` | The handle across hundreds of platforms |
 
 ## Sessions, servers and helpers

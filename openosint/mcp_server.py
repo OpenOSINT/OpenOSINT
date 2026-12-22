@@ -55,7 +55,7 @@ from openosint.tools.search_dns import run_dns_osint  # noqa: E402
 from openosint.tools.search_rdap import run_rdap_osint  # noqa: E402
 from openosint.tools.search_domain import run_domain_osint  # noqa: E402
 from openosint.tools.search_dorks_live import run_dorks_live_osint  # noqa: E402
-from openosint.tools.search_email import run_email_osint  # noqa: E402
+from openosint.tools.search_email import DESCRIPTION as SEARCH_EMAIL_DESCRIPTION, run_email_osint  # noqa: E402
 from openosint.tools.search_gdelt_geo import run_gdelt_geo_osint, split_geojson_fence  # noqa: E402
 from openosint.tools.search_github import run_github_osint  # noqa: E402
 from openosint.tools.search_ip import run_ip_osint  # noqa: E402
@@ -106,7 +106,7 @@ def _all_tools() -> list[Tool]:
     return [
         Tool(
             name="search_email",
-            description="Enumerate accounts linked to an email using holehe.",
+            description=SEARCH_EMAIL_DESCRIPTION,
             inputSchema=_with_json(
                 {
                     "type": "object",

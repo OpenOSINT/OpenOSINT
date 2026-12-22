@@ -85,7 +85,7 @@
   <article class="prose">
     <nav class="crumbs" aria-label="Breadcrumb"><a href="/blog/">&larr; Blog</a></nav>
     <h1>The Best OSINT CLI Tools in 2025: A Developer&#39;s Comparison</h1>
-    <p class="meta"><time datetime="2026-05-24">2026-05-24</time> &middot; 4 min read</p>
+    <p class="meta"><time datetime="2026-05-24">2026-05-24</time> &middot; 5 min read</p>
     <h2>The fragmented ecosystem problem</h2>
 <div class="indent">
 <p>There are hundreds of OSINT tools on GitHub. Most are single-purpose Python scripts written for a specific investigation need and then abandoned. The challenge isn't finding tools &mdash; it's filtering for ones that still work, don't silently leak queries to third parties, have acceptable false positive rates, produce parseable output, and integrate into a larger workflow without requiring a GUI. This article covers the ones that pass that bar in 2025, organized by investigation category.</p>
@@ -94,12 +94,14 @@
 
 <h2>Email: Holehe and breach checking</h2>
 <div class="indent">
-<p><strong>holehe</strong> is the current standard for email-based account enumeration. It covers 300+ services using password-reset probes &mdash; not login attempts. Install: <code>pip install holehe</code>. The site list is maintained as platforms change their reset flows. False positive rate is low; most false positives come from platforms that return 200 for all reset requests regardless of account existence.</p>
-<pre>$ holehe target@example.com --only-used
-[+] Spotify
-[+] GitHub
-[+] WordPress
-[*] 3 accounts found / 312 services tested</pre>
+<p><strong>holehe</strong> checks whether an email address is registered on a service, by asking its public sign-up, login or profile endpoints. Install: <code>pip install holehe==1.61</code>. It has had no release since 2022 and many of its checks no longer work: when we tested all 123 modules on 22 December 2026, nine gave usable answers. Many of the others report "no account" when the site only blocked the request, so do not read a "not used" from holehe's own command line as a negative. OpenOSINT's <code>search_email</code> runs only the nine and says which ones could not be checked.</p>
+<pre>$ openosint --allow-active email target@example.com
+[+] en.gravatar.com: registered (unverified) Target Name / https://gravatar.com/target-handle
+[+] spotify.com: registered
+[-] replit.com: not registered (unverified)
+...
+[not checked] all other services: not supported, so nothing is known about them
+Checked 9 of 9 tested services.</pre>
 <p>For breach exposure, the HIBP v3 API is the standard. No local binary &mdash; query via REST. OpenOSINT's <code>search_breach</code> wraps the API with error handling and timeout control. Requires <code>HIBP_API_KEY</code>. The <a href="/blog/email-osint-guide.html">email OSINT guide</a> covers combining holehe and HIBP in a single investigation workflow.</p>
 </div>
 
@@ -129,8 +131,8 @@
 
 <h2>The case for a unified layer</h2>
 <div class="indent">
-<p>Fragmented tools create two investigation bottlenecks. First, context switching: you run holehe, read the output, decide to check HIBP, read that, notice a GitHub username, run sherlock. Each step requires you to manually carry context from the previous one. Second, no cross-tool correlation: holehe finding GitHub and sherlock confirming the same username on 12 other platforms are connected facts, but no individual tool surfaces that connection.</p>
-<p>OpenOSINT solves both by wrapping best-in-class tools for each category under a single AI-driven loop. The AI receives each tool's real output and decides what to run next. If holehe returns a GitHub username, the model calls <code>search_username</code> immediately. If an IP appears in output, it calls <code>search_ip</code> and <code>search_abuseipdb</code>. The analyst states the target once; the AI produces a correlated report.</p>
+<p>Fragmented tools create two investigation bottlenecks. First, context switching: you run holehe, read the output, decide to check HIBP, read that, notice a handle in a Gravatar profile, run sherlock. Each step requires you to manually carry context from the previous one. Second, no cross-tool correlation: holehe finding a Gravatar profile and sherlock finding the same username on 12 other platforms are connected facts, but no individual tool surfaces that connection.</p>
+<p>OpenOSINT solves both by wrapping best-in-class tools for each category under a single AI-driven loop. The AI receives each tool's real output and decides what to run next. If holehe returns a Gravatar profile with a handle, the model calls <code>search_username</code> immediately. If an IP appears in output, it calls <code>search_ip</code> and <code>search_abuseipdb</code>. The analyst states the target once; the AI produces a correlated report.</p>
 <pre># Without unification: 4 manual steps, results not connected
 $ holehe target@example.com
 $ hibp-cli target@example.com

@@ -281,10 +281,10 @@ console.log('\nsearch_footprint');
 // ---------------------------------------------------------------------------
 console.log('\nsearch_email (Type-B demo)');
 {
-  const output = `[DEMO DATA — install holehe: pip install holehe]\n[+] github.com     — demo@example.com registered (sample)\n[+] spotify.com    — demo@example.com registered (sample)\n[-] twitter.com    — not found (sample)\n[*] Holehe scan complete — 2 of 3 checked (SAMPLE OUTPUT — not a real result)`;
+  const output = `[DEMO DATA — install holehe: pip install holehe==1.61]\n[+] spotify.com    — demo@example.com registered (sample)\n[+] twitter.com    — demo@example.com registered (sample)\n[-] replit.com     — not registered (sample)\n[not checked] all other services: not supported (SAMPLE OUTPUT — not a real result)`;
   const { nodes, edges } = extractEntities('search_email', 'demo@example.com', output);
   assert(nodes.length === 2, '2 social_account nodes (only [+] lines)');
-  assertNode(nodes, 'social_account', 'github.com',  'github platform node');
+  assertNode(nodes, 'social_account', 'twitter.com', 'twitter platform node');
   assertNode(nodes, 'social_account', 'spotify.com', 'spotify platform node');
   assertEdge(edges, 'found on');
   const rootId = makeTargetNode('demo@example.com').id;

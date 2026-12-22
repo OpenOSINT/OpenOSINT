@@ -12,7 +12,7 @@ modified: '2026-05-24'
 
 <h2>The manual OSINT bottleneck</h2>
 <div class="indent">
-<p>Before AI agents, a standard email investigation looked like this: run holehe against the target email, wait 30–90 seconds, read 40 lines of output identifying which platforms have an account. Decide manually whether any of those usernames are worth pivoting to. Run sherlock against a discovered username, wait another 60 seconds, read another block of output. Decide whether to check breach databases. Run an HIBP API call, parse the JSON, check which breach categories are represented. Decide whether any breach metadata suggests a platform worth querying.</p>
+<p>Before AI agents, a standard email investigation looked like this: run holehe against the target email, wait 30–90 seconds, read the output to see which services have an account. Decide manually whether any of those usernames are worth pivoting to. Run sherlock against a discovered username, wait another 60 seconds, read another block of output. Decide whether to check breach databases. Run an HIBP API call, parse the JSON, check which breach categories are represented. Decide whether any breach metadata suggests a platform worth querying.</p>
 
 <p>Each decision point requires the analyst to hold context from prior steps in working memory while reading new output. For a single target, this is manageable — fifteen to twenty minutes of focused work. For ten targets in parallel, it becomes an organizational problem. Analysts use spreadsheets, notes, and ticket systems to track state across targets. The tooling is fragmented; the state management is entirely manual.</p>
 
@@ -45,7 +45,7 @@ modified: '2026-05-24'
 
 <p>Concrete examples of how this manifests in practice:</p>
 <ul>
-<li>holehe returns a GitHub account for the target email. The agent extracts the GitHub username and issues a <code>search_username</code> call for that username across 300+ platforms.</li>
+<li>holehe returns a Gravatar profile for the target email. The agent takes the handle from the profile address and issues a <code>search_username</code> call for that username across 300+ platforms.</li>
 <li><code>search_ip</code> returns an ASN registered to a hosting provider the agent recognizes as frequently associated with VPN or proxy services. The agent flags this and calls <code>search_abuseipdb</code> to check abuse reports before concluding anything about the IP's owner.</li>
 <li>A domain WHOIS lookup returns registrar privacy protection — no registrant data visible. The agent pivots to certificate transparency via <code>search_domain</code>, looking for subdomains that may have been issued certificates with real organizational data in the CN field.</li>
 <li>A breach lookup returns a 2015 LinkedIn breach entry. The agent notes that the account existed at that time, which is useful even if the current account is deleted or renamed.</li>

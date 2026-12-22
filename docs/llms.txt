@@ -24,7 +24,7 @@ Optional, enables active tools (noisy; see README "Passive by default"): append 
 Claude Desktop / Cursor: `{"mcpServers": {"openosint": {"command": "uvx", "args": ["--from", "openosint", "openosint-mcp"], "env": {}}}}`
 
 ## Tools (22; the active ones are off by default)
-- `search_email` — enumerate online services registered against an email address (via holehe)
+- `search_email` — check whether an email address is registered on nine tested services (via holehe); each is reported as registered, not registered or not checked
 - `search_username` — search a username across 400+ platforms (via sherlock); noisy, off by default (--allow-active)
 - `search_leakcheck` — look up an email or username in LeakCheck's breach data, sponsored (keyless; with your own LEAKCHECK_API_KEY also records, phone numbers and domains; passwords are never shown)
 - `search_breach` — check if an email appears in known data breaches (HaveIBeenPwned v3 API, requires HIBP_API_KEY)

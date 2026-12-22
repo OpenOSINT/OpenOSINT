@@ -1,6 +1,6 @@
 search_email:
   method: holehe
-  finds: Accounts linked to an email (noisy, off by default)
+  finds: Accounts for an email on nine tested services (noisy, off by default)
   binary: holehe
 search_username:
   method: sherlock

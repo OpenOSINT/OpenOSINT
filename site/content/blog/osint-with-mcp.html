@@ -69,12 +69,13 @@ claude mcp list</pre>
 <p>Claude will call tools in sequence:</p>
 <pre>  &rarr; generate_dorks('suspicious@example.com')
   &rarr; search_email('suspicious@example.com')
-  &check; Found: GitHub, WordPress, Gravatar
+  &check; Registered: Gravatar, Spotify (9 of 9 tested services checked)
 
   &rarr; search_breach('suspicious@example.com')
   &check; Found in 1 breach: LinkedIn (2016)
 
-  Summary: The email is registered on GitHub, WordPress, and Gravatar.
+  Summary: The email is registered on Spotify and, unverified, on Gravatar.
+  Only nine services were checked, so it may have accounts elsewhere.
   It appeared in the LinkedIn 2016 breach (leaked: email, password hash).</pre>
 </div>
 

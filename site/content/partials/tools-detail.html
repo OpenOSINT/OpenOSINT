@@ -1,12 +1,23 @@
 <h2 id="search_email"><code>search_email</code></h2>
 <div class="indent">
-<p>Enumerates online services linked to an email address using <a href="https://github.com/megadose/holehe" target="_blank" rel="noopener">holehe</a>. Works by sending password-reset probes &mdash; no login required on target services.</p>
-<p><b>MCP parameter:</b> <code>email</code> (string) &nbsp;|&nbsp; <b>CLI:</b> <code>openosint email &lt;address&gt; [-t &lt;seconds&gt;]</code></p>
-<p><b>Requires:</b> <code>pip install holehe</code></p>
-<pre>$ openosint email target@example.com -t 60
-[+] Spotify        https://open.spotify.com/user/target
-[+] WordPress      https://wordpress.com/target
-[+] GitHub         account exists</pre>
+<p>Checks whether an email address is registered on nine tested services (Any.do, Gravatar, LastPass, Office 365, Replit, Spotify, Twitter, XNXX, XVideos), using <a href="https://github.com/megadose/holehe" target="_blank" rel="noopener">holehe</a>. Each one is reported as registered, not registered or not checked. A service that refused, limited or failed the request is "not checked", never "not registered".</p>
+<p>We tested all 123 holehe modules on 22 December 2026, with holehe commit <code>14da70f</code>; the nine are identical in release 1.61, the version to install. Spotify was confirmed with an account known to exist; the other eight are marked "unverified". The rest are not supported, so a result without accounts does not mean that the person has none elsewhere.</p>
+<p><code>--all-services</code> (command line only) also runs the unsupported modules. Their hits are listed apart, as unverified leads, and a "no" from them is not counted.</p>
+<p><b>MCP parameter:</b> <code>email</code> (string) &nbsp;|&nbsp; <b>CLI:</b> <code>openosint email &lt;address&gt; [-t &lt;seconds&gt;] [--all-services]</code></p>
+<p><b>Requires:</b> <code>pip install holehe==1.61</code></p>
+<pre>$ openosint --allow-active email target@example.com -t 60
+[+] en.gravatar.com: registered (unverified) Target Name / https://gravatar.com/target-handle
+[+] spotify.com: registered
+[-] any.do: not registered (unverified)
+[-] lastpass.com: not registered (unverified)
+[-] office365.com: not registered (unverified)
+[-] twitter.com: not registered (unverified)
+[-] xnxx.com: not registered (unverified)
+[-] xvideos.com: not registered (unverified)
+
+[not checked] replit (HTTP 429)
+[not checked] all other services: not supported, so nothing is known about them
+Checked 8 of 9 tested services.</pre>
 <p>See the <a href="/blog/email-osint-guide.html">email OSINT guide</a> for a full workflow.</p>
 </div>
 

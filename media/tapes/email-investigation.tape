@@ -57,19 +57,16 @@ Type "  → search_email(email='john.doe.dev@proton.me')"
 Enter
 Sleep 2200ms
 
-Type "    Spotify       account found  (spotify.com/user/jdoedev)"
+Type "    [+] spotify.com: registered"
 Enter
 Sleep 250ms
-Type "    GitHub        account found  (github.com/john-doe-dev)"
+Type "    [+] en.gravatar.com: registered (unverified)"
 Enter
 Sleep 250ms
-Type "    Gravatar      account found  (gravatar.com/jdoedev)"
+Type "    [-] twitter.com: not registered (unverified)"
 Enter
 Sleep 250ms
-Type "    LinkedIn      account found  (linkedin.com/in/johndoedev)"
-Enter
-Sleep 250ms
-Type "    WordPress     account found  (johndoedev.wordpress.com)"
+Type "    Checked 9 of 9 tested services. All others: not checked."
 Enter
 Sleep 1400ms
 
@@ -101,13 +98,13 @@ Enter
 Enter
 Type "  Target:   john.doe.dev@proton.me"
 Enter
-Type "  Accounts: Spotify · GitHub · Gravatar · LinkedIn · WordPress (5 found)"
+Type "  Accounts: Spotify · Gravatar (2 of 9 tested services)"
 Enter
 Type "  Breaches: LinkedIn 2016 · Adobe 2013 (credential rotation advised)"
 Enter
 Type "  Dorks:    6 search URLs generated for deeper research"
 Enter
-Type "  Verdict:  Single identity confirmed across platforms — High confidence"
+Type "  Verdict:  Two leads to verify — other services were not checked"
 Enter
 Enter
 Type "  ✓ Report saved → reports/2026-05-19_21-04-37_report.md"

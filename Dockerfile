@@ -15,8 +15,9 @@ COPY . .
 RUN pip install --no-cache-dir -e ".[graph,ollama,openai]" \
     && apt-get purge -y --auto-remove build-essential pkg-config
 
-# Optional OSINT binaries available via pip
-RUN pip install --no-cache-dir holehe sherlock-project sublist3r
+# Optional OSINT binaries available via pip. holehe: the version its supported services were checked against
+# (HOLEHE_REQUIREMENT in openosint/tools/search_email.py).
+RUN pip install --no-cache-dir holehe==1.61 sherlock-project sublist3r
 
 RUN mkdir -p /app/reports /data
 

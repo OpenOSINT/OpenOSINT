@@ -56,7 +56,7 @@ Sleep 1200ms
 Type "  openosint:search_email(email='dev.researcher47@proton.me')"
 Enter
 Sleep 1800ms
-Type "    → 5 accounts found: GitHub, Twitter, Dev.to, Keybase, GitLab"
+Type "    → Registered: Spotify, Twitter (9 of 9 tested services checked)"
 Enter
 Sleep 800ms
 
@@ -90,7 +90,7 @@ Sleep 1800ms
 Type "  ## OSINT Report — dev.researcher47@proton.me"
 Enter
 Enter
-Type "  Accounts (5): GitHub · Twitter · Dev.to · Keybase · GitLab"
+Type "  Accounts: Spotify · Twitter (of 9 tested services)"
 Enter
 Type "  Username:     devresearcher47 — active on 8 platforms"
 Enter

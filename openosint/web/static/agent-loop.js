@@ -84,11 +84,11 @@ export function historyEntry(list, text, tools) {
 // ---------------------------------------------------------------------------
 
 const _TYPE_B_DEMO = {
-  search_email: `[DEMO DATA — install holehe: pip install holehe]
-[+] github.com     — demo@example.com registered (sample)
+  search_email: `[DEMO DATA — install holehe: pip install holehe==1.61]
 [+] spotify.com    — demo@example.com registered (sample)
-[-] twitter.com    — not found (sample)
-[*] Holehe scan complete — 2 of 3 checked (SAMPLE OUTPUT — not a real result)`,
+[+] twitter.com    — demo@example.com registered (sample)
+[-] replit.com     — not registered (sample)
+[not checked] all other services: not supported (SAMPLE OUTPUT — not a real result)`,
 
   search_username: `[DEMO DATA — install sherlock: pip install sherlock-project]
 [+] GitHub         https://github.com/demouser (sample)

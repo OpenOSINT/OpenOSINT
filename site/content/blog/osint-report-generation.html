@@ -27,8 +27,8 @@ openosint multi targets.txt --json &gt; bulk_results.json</pre>
   "tools_run": ["search_email", "search_breach", "generate_dorks"],
   "results": {
     "search_email": {
-      "accounts_found": ["GitHub", "Spotify", "WordPress"],
-      "services_tested": 312
+      "accounts_found": ["Gravatar", "Spotify"],
+      "services_checked": 9
     },
     "search_breach": {
       "breaches": [
@@ -37,7 +37,7 @@ openosint multi targets.txt --json &gt; bulk_results.json</pre>
       ]
     }
   },
-  "summary": "2 breach exposures found. GitHub account confirmed."
+  "summary": "2 breach exposures found. Spotify account found."
 }</pre>
 <p>The <code>timestamp</code> field is ISO 8601 UTC. For multi-target output, results is an array of these objects. The schema is stable across OpenOSINT versions from v2.0 onward; breaking changes are versioned.</p>
 </div>

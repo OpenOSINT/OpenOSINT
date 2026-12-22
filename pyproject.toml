@@ -124,7 +124,7 @@ include = ["openosint*"]
 exclude = ["assets*", "docs*", "scripts*", "tests*"]
 
 [tool.setuptools.package-data]
-openosint = ["web/*.html", "web/**/*", "sponsors.json"]
+openosint = ["web/*.html", "web/**/*", "sponsors.json", "tools/holehe_services.json"]
 "openosint.playbooks" = ["recipes/*.yaml"]
 "openosint.graph" = ["data/*.json"]
 
