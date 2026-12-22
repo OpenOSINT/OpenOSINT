@@ -465,7 +465,7 @@ def _setup_token_is_waived(request: "Request") -> bool:
 
 
 def _setup_request_is_authorized(request: "Request") -> bool:
-    """Gate for every route that changes settings or stored data.
+    """Gate for every route that changes settings or stored data, and for graph reads once a token is set.
 
     Once OPENOSINT_SETUP_TOKEN is set, every request must present it. It is unset by default; then only a
     direct local request (see above) may make changes, and changes from elsewhere are off
@@ -496,17 +496,25 @@ def _check_setup_attempt_limit(ip: str) -> bool:
     return _sliding_window_allow(_SETUP_ATTEMPTS, ip, _SETUP_RL_MAX, _SETUP_RL_WINDOW_SECS, _MAX_IP_BUCKETS)
 
 
-def _setup_denial(request: "Request") -> JSONResponse | None:
-    """The refusal (429 or 403) for a request that may not change anything here; None when it may."""
+_GRAPH_READ_FORBIDDEN_MESSAGE = (
+    "Reading the stored graph needs the setup token, because OPENOSINT_SETUP_TOKEN is set on the server."
+)
+
+
+def _setup_denial(request: "Request", message: str = _SETUP_FORBIDDEN_MESSAGE) -> JSONResponse | None:
+    """The refusal (429 or 403) for a request that needs the setup token and lacks it; None when it may proceed."""
     if _setup_token_is_waived(request):
         return None
+    refusal = JSONResponse({"status": "error", "message": message, "needs_setup_token": True}, status_code=403)
+    if not request.headers.get("X-Setup-Token"):
+        return refusal  # not a guess: opening the graph page without the token must not use up the attempts
     ip = request.client.host if request.client else "unknown"
     if not _check_setup_attempt_limit(ip):
         return JSONResponse(
             {"status": "error", "message": "Too many setup attempts. Wait a minute and retry."}, status_code=429
         )
     if not _setup_request_is_authorized(request):
-        return JSONResponse({"status": "error", "message": _SETUP_FORBIDDEN_MESSAGE}, status_code=403)
+        return refusal
     _SETUP_ATTEMPTS[ip].pop()  # only wrong tokens count: reviewing pairs takes many right ones
     return None
 
@@ -519,6 +527,16 @@ def _graph_denial(request: "Request") -> JSONResponse | None:
     return JSONResponse(
         {"status": "error", "message": f"The stored graph is not available here: {reason}."}, status_code=403
     )
+
+
+def _graph_read_denial(request: "Request") -> JSONResponse | None:
+    """The refusal for reading the stored graph. A configured setup token is needed here as for decisions,
+    also from this computer: a proxy that sends no forwarding headers looks like a local browser.
+    Without one, reads stay open to every unrestricted request, unlike decisions.
+    """
+    if denied := _graph_denial(request):
+        return denied
+    return _setup_denial(request, _GRAPH_READ_FORBIDDEN_MESSAGE) if _setup_token() else None
 
 
 def _get_client_ip(request: "Request") -> str:
@@ -2827,7 +2845,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         cross_layer: bool = False,
         dataset: str | None = None,
     ):
-        if denied := _graph_denial(request):
+        if denied := _graph_read_denial(request):
             return denied
         try:
             from openosint.graph.web_view import (
@@ -2862,7 +2880,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
 
     @app.get("/api/graph/entity")
     async def graph_entity(request: Request, entity_id: str):
-        if denied := _graph_denial(request):
+        if denied := _graph_read_denial(request):
             return denied
         try:
             from openosint.graph.web_view import (
@@ -2896,7 +2914,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         max_score: float | None = None,
         dataset: str | None = None,
     ):
-        if denied := _graph_denial(request):
+        if denied := _graph_read_denial(request):
             return denied
         try:
             from dataclasses import asdict

@@ -35,6 +35,23 @@ const $ = (id) => document.getElementById(id);
 
 function setStatus(msg) { $("status").textContent = msg || ""; }
 
+// Every /api/graph/* request goes through here: it sends the setup token if one was typed, and shows the
+// field for it when the server asks. The token stays in the field; it is never stored.
+async function graphFetch(url, options = {}) {
+  const token = $("token").value.trim();
+  const headers = { ...options.headers, ...(token ? { "X-Setup-Token": token } : {}) };
+  const r = await fetch(url, { ...options, headers });
+  if (r.status === 403 || r.status === 429) {
+    const d = await r.clone().json().catch(() => ({}));
+    if (d.needs_setup_token) {
+      $("token-row").style.display = "";
+      $("empty").classList.remove("show");  // "no graph data yet" would be wrong: we cannot know
+    }
+    if (d.needs_setup_token || r.status === 429) setStatus(d.message);
+  }
+  return r;
+}
+
 function baseStyle() {
   return [
     { selector: "node[!isBridge]", style: {
@@ -190,9 +207,9 @@ async function showEntity(entityId) {
   openSide('<p style="color:var(--muted)">Loading…</p>');
   let detail;
   try {
-    const r = await fetch("/api/graph/entity?entity_id=" + encodeURIComponent(entityId));
+    const r = await graphFetch("/api/graph/entity?entity_id=" + encodeURIComponent(entityId));
     if (r.status === 404) return openSide(`<p style="color:var(--muted)">Entity not found.</p>`);
-    if (!r.ok) return openSide(`<p style="color:var(--neg)">Error ${r.status}.</p>`);
+    if (!r.ok) return openSide(`<p style="color:var(--neg)">${esc(await refusalText(r))}</p>`);
     detail = await r.json();
   } catch (e) {
     return openSide(`<p style="color:var(--neg)">Request failed.</p>`);
@@ -266,10 +283,10 @@ async function load() {
   setStatus("loading…");
   closeSide();
   try {
-    const r = await fetch("/api/graph/subgraph?" + params.toString());
+    const r = await graphFetch("/api/graph/subgraph?" + params.toString());
     if (r.status === 503) { setStatus("graph extra not installed"); showGraphUnavailable(); return; }
     if (r.status === 400) { setStatus("invalid entity id"); return; }
-    if (r.status === 403) { setStatus(await refusalText(r)); return; }
+    if (r.status === 403 || r.status === 429) { setStatus(await refusalText(r)); return; }
     if (!r.ok) { setStatus("error " + r.status); return; }
     const data = await r.json();
     render(data);
@@ -299,7 +316,8 @@ function drawLegend() {
   $("legend").innerHTML = rows + '<div style="height:6px"></div>' + lines;
 }
 
-$("load").addEventListener("click", load);
+$("load").addEventListener("click", () => ($("token-row").style.display === "none" ? load() : retryWithToken()));
+$("token").addEventListener("keydown", (e) => { if (e.key === "Enter") retryWithToken(); });
 $("entity").addEventListener("keydown", (e) => { if (e.key === "Enter") load(); });
 $("relayout").addEventListener("click", () => cy && cy.layout({ name: "cose", animate: true }).run());
 $("png").addEventListener("click", () => {
@@ -318,13 +336,28 @@ $("png").addEventListener("click", () => {
 
 const review = { queue: [], index: 0, busy: false, last: null };
 
+// False when the server refused the request (403 or 429).
 async function refreshReviewCount() {
   try {
-    const r = await fetch("/api/graph/review/candidates");
-    if (!r.ok) return;
+    const r = await graphFetch("/api/graph/review/candidates");
+    if (!r.ok) return r.status !== 403 && r.status !== 429;
     const data = await r.json();
     $("reviewCount").textContent = data.candidates.length;
   } catch (e) { /* leave stale count */ }
+  return true;
+}
+
+// Load again what was refused. One request first, so that a wrong token costs one attempt and not three.
+async function retryWithToken() {
+  setStatus("");
+  if (!(await refreshReviewCount())) return;
+  if ($("entity").value.trim()) await load();
+  else {
+    setStatus("enter an entity id");
+    if (!cy) $("empty").classList.add("show");
+  }
+  // Not when a pair is on screen: that would start the queue again from the first one.
+  if ($("review").classList.contains("open") && !$("rv-foot").classList.contains("show")) await enterReview();
 }
 
 async function enterReview(focusPair) {
@@ -334,7 +367,7 @@ async function enterReview(focusPair) {
   $("rv-foot").classList.remove("show");
   let data;
   try {
-    const r = await fetch("/api/graph/review/candidates");
+    const r = await graphFetch("/api/graph/review/candidates");
     if (r.status === 503) return renderReviewUnavailable();
     if (!r.ok) { $("rv-body").innerHTML = `<p class="rv-empty">${esc(await refusalText(r))}</p>`; return; }
     data = await r.json();
@@ -405,7 +438,7 @@ async function renderCard() {
 }
 
 async function fetchEntity(id) {
-  const r = await fetch("/api/graph/entity?entity_id=" + encodeURIComponent(id));
+  const r = await graphFetch("/api/graph/entity?entity_id=" + encodeURIComponent(id));
   if (!r.ok) throw new Error("entity " + r.status);
   return r.json();
 }
@@ -509,15 +542,11 @@ async function decide(decision) {
 }
 
 async function postDecide(a, b, decision) {
-  const headers = { "Content-Type": "application/json" };
-  const token = $("rv-token").value.trim();
-  if (token) headers["X-Setup-Token"] = token;
-  const r = await fetch("/api/graph/review/decide", {
-    method: "POST", headers,
+  const r = await graphFetch("/api/graph/review/decide", {
+    method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ entity_id: a, canonical_id: b, decision }),
   });
   if (r.ok) return { ok: true };
-  if (r.status === 403) $("rv-token-row").style.display = "block";  // not a direct local browser
   return { ok: false, message: await refusalText(r) };
 }
 

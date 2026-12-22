@@ -223,6 +223,73 @@ class TestGraphRoutes:
         assert codes == {200}
 
 
+# shape -> (peer, bind host, environment, OPENOSINT_TRUSTED_PROXY, request headers)
+READ_SHAPES = {
+    "direct local": (("127.0.0.1", 1), "127.0.0.1", {}, False, {}),
+    "direct local, proxy trusted": (("127.0.0.1", 1), "127.0.0.1", {}, True, {}),
+    "trusted proxy": (("127.0.0.1", 1), "127.0.0.1", {}, True, {"X-Forwarded-For": "203.0.113.9"}),
+    "compose": (BRIDGE, "0.0.0.0", {"OPENOSINT_PUBLISHED_BIND": "127.0.0.1"}, False, {}),
+    "undeclared proxy": (("127.0.0.1", 1), "127.0.0.1", {}, False, {"X-Forwarded-For": "203.0.113.9"}),
+    "contradicting headers": (("127.0.0.1", 1), "127.0.0.1", {}, True, {"X-Forwarded-Proto": "https, http"}),
+    "allow-remote": (REMOTE, "0.0.0.0", {}, False, {}),
+    "allow-remote, trusted proxy": (REMOTE, "0.0.0.0", {}, True, {"X-Forwarded-For": "203.0.113.9"}),
+    "demo mode": (("127.0.0.1", 1), "127.0.0.1", {"OPENOSINT_DEMO_MODE": "1"}, False, {}),
+    "demo mode, trusted proxy": (
+        ("127.0.0.1", 1), "127.0.0.1", {"OPENOSINT_DEMO_MODE": "1"}, True, {"X-Forwarded-For": "203.0.113.9"},
+    ),
+}
+UNRESTRICTED = {"direct local", "direct local, proxy trusted", "trusted proxy", "compose"}
+
+
+class TestGraphReads:
+    """Restricted: never. Otherwise: with the token if one is configured, freely if not."""
+
+    @pytest.fixture
+    def shaped(self, monkeypatch):
+        def make(shape):
+            peer, host, env, trusted, headers = READ_SHAPES[shape]
+            for name, value in env.items():
+                monkeypatch.setenv(name, value)
+            monkeypatch.setattr(ws, "OPENOSINT_TRUSTED_PROXY", trusted)
+            return client(peer, host=host), headers
+
+        return make
+
+    @pytest.mark.parametrize("sent", [None, "wrong", TOKEN])
+    @pytest.mark.parametrize("configured", [False, True])
+    @pytest.mark.parametrize("shape", READ_SHAPES)
+    @pytest.mark.parametrize("path", GRAPH_READS)
+    async def test_every_combination(self, path, shape, configured, sent, shaped, monkeypatch):
+        if configured:
+            monkeypatch.setenv("OPENOSINT_SETUP_TOKEN", TOKEN)
+        c, headers = shaped(shape)
+        if sent:
+            headers = {**headers, "X-Setup-Token": sent}
+        async with c:
+            code = (await c.get(path, headers=headers)).status_code
+        readable = shape in UNRESTRICTED and (not configured or sent == TOKEN)
+        assert (code in (200, 404)) if readable else (code == 403)  # 404: the store is empty
+
+    async def test_wrong_tokens_are_throttled_and_share_the_limit_with_decisions(self, shaped, monkeypatch):
+        monkeypatch.setenv("OPENOSINT_SETUP_TOKEN", TOKEN)
+        c, headers = shaped("trusted proxy")
+        async with c:
+            wrong = {**headers, "X-Setup-Token": "wrong"}
+            codes = [(await c.get(GRAPH_READS[i % 3], headers=wrong)).status_code for i in range(ws._SETUP_RL_MAX + 1)]
+            assert codes == [403] * ws._SETUP_RL_MAX + [429]
+            r = await c.post("/api/graph/review/decide", json=DECISION, headers={**headers, **WITH_TOKEN})
+            assert r.status_code == 429
+
+    @pytest.mark.parametrize("sent", [{}, WITH_TOKEN])
+    async def test_opening_the_page_and_reading_with_the_token_do_not_count_as_guesses(self, sent, shaped, monkeypatch):
+        monkeypatch.setenv("OPENOSINT_SETUP_TOKEN", TOKEN)
+        c, headers = shaped("trusted proxy")
+        async with c:
+            for _ in range(ws._SETUP_RL_MAX + 5):
+                await c.get(GRAPH_READS[2], headers={**headers, **sent})
+            assert (await c.get(GRAPH_READS[2], headers={**headers, **WITH_TOKEN})).status_code == 200
+
+
 class TestServerSideAiSettings:
     """A restricted request never uses, or learns, the operator's own AI endpoint."""
 
@@ -289,4 +356,5 @@ class TestLegitimateFlowsStillWork:
         async with client(BRIDGE, host="0.0.0.0") as c:
             assert (await save_key(c)).status_code == 403
             assert (await save_key(c, WITH_TOKEN)).status_code == 200
-            assert (await c.get(GRAPH_READS[2])).status_code == 200
+            assert (await c.get(GRAPH_READS[2])).status_code == 403
+            assert (await c.get(GRAPH_READS[2], headers=WITH_TOKEN)).status_code == 200
