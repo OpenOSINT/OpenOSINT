@@ -316,10 +316,10 @@ def test_run_exposure_rejects_a_bad_resolver_before_any_lookup():
         asyncio.run(runner.run_exposure("example.com", resolver="999.1.1.1"))
 
 
-def test_cli_bad_resolver_exits_2_with_a_clean_message():
+def test_cli_bad_resolver_exits_2_with_a_clean_message(tmp_path):
     out = subprocess.run(
         [sys.executable, "-m", "openosint.cli", "exposure", "example.com", "--resolver", "nope"],
-        capture_output=True, text=True, timeout=60,
+        capture_output=True, text=True, timeout=60, cwd=tmp_path,
     )
     assert out.returncode == 2 and "not an IP address" in out.stderr and "Traceback" not in out.stderr
 

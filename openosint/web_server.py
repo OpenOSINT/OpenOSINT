@@ -240,7 +240,7 @@ OPENOSINT_TRUSTED_PROXY: bool = os.getenv("OPENOSINT_TRUSTED_PROXY", "").strip()
 # _get_client_ip's TRUSTED_PROXY-gated use for that); only presence is used
 # here, to decide whether a loopback bind can still be assumed private.
 _FORWARDING_HEADER_NAMES: tuple[str, ...] = (
-    "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "forwarded", "cf-connecting-ip",
+    "x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "forwarded", "cf-connecting-ip", "x-real-ip",
 )
 
 _FORWARDED_PARAM_RE = re.compile(r'(proto|host)="?([^;,"\s]+)"?', re.IGNORECASE)
@@ -262,7 +262,7 @@ def _request_carries_forwarding_signals(request: "Request") -> bool:
     to do with proxying) and is deliberately not checked here.
     """
     headers = request.headers
-    return any(headers.get(name) for name in _FORWARDING_HEADER_NAMES)
+    return any(name in headers for name in _FORWARDING_HEADER_NAMES)
 
 
 def _forwarding_headers_look_inconsistent(request: "Request") -> bool:
@@ -439,32 +439,50 @@ def _is_loopback_request(request: "Request") -> bool:
     return bool(request.client) and request.client.host in _LOOPBACK_HOSTS
 
 
-def _setup_request_is_authorized(request: "Request") -> bool:
-    """Gate for /api/setup that does not depend on network topology.
+def _is_direct_local_request(request: "Request") -> bool:
+    """True only for a client on this computer that talks to a private instance without a proxy in between.
 
-    request.client.host reflects whatever peer terminates the TCP connection
-    to this process — on a PaaS like Heroku that's the platform's router, a
-    distinct network peer, not loopback. That's the normal case and it's
-    already rejected below. But this must not be the *only* line of defense:
-    a future deploy behind an on-host reverse proxy (nginx sidecar, buildpack,
-    etc.) would make the router's connection look like loopback and silently
-    reopen GHSA-cqr4-hcfp-m6m4. So a loopback caller is always allowed (the
-    single-user local CLI case), and a non-loopback caller is allowed only if
-    it presents a token matching OPENOSINT_SETUP_TOKEN — which is unset by
-    default, so remote /api/setup is off unless an operator opts in.
+    A loopback peer alone does not show that: an on-host proxy is one too. OPENOSINT_TRUSTED_PROXY lifts
+    the restriction for relayed requests, but it does not make them local.
     """
-    if _is_loopback_request(request):
+    return (
+        _is_loopback_request(request)
+        and not _request_carries_forwarding_signals(request)
+        and not _request_restriction(request)[0]
+    )
+
+
+def _setup_token() -> str:
+    return os.environ.get("OPENOSINT_SETUP_TOKEN", "").strip()
+
+
+def _setup_token_is_waived(request: "Request") -> bool:
+    """First-run local setup: no token is configured and the request is a direct local one.
+
+    A configured token is never waived: a proxy that sends no forwarding headers looks like a local browser.
+    """
+    return not _setup_token() and _is_direct_local_request(request)
+
+
+def _setup_request_is_authorized(request: "Request") -> bool:
+    """Gate for every route that changes settings or stored data.
+
+    Once OPENOSINT_SETUP_TOKEN is set, every request must present it. It is unset by default; then only a
+    direct local request (see above) may make changes, and changes from elsewhere are off
+    (GHSA-cqr4-hcfp-m6m4).
+    """
+    if _setup_token_is_waived(request):
         return True
-    expected = os.environ.get("OPENOSINT_SETUP_TOKEN", "").strip()
+    expected = _setup_token()
     if not expected:
         return False
     supplied = request.headers.get("X-Setup-Token", "")
-    return secrets.compare_digest(supplied, expected)
+    return secrets.compare_digest(supplied.encode(), expected.encode())
 
 
 _SETUP_FORBIDDEN_MESSAGE = (
-    "Saving keys from the browser is only allowed from localhost, or with the setup token "
-    "(set OPENOSINT_SETUP_TOKEN on the server and enter it here). In Docker the browser "
+    "Saving keys, settings or graph decisions needs the setup token if OPENOSINT_SETUP_TOKEN is set on the "
+    "server: enter it here. If it is not set, this is only allowed from localhost. In Docker the browser "
     "does not reach the server over loopback: set the keys in your compose environment or "
     ".env file, or set OPENOSINT_SETUP_TOKEN."
 )
@@ -474,8 +492,33 @@ _SETUP_ATTEMPTS: dict[str, "_deque[float]"] = {}
 
 
 def _check_setup_attempt_limit(ip: str) -> bool:
-    """Throttle non-loopback /api/setup callers so the token cannot be brute-forced."""
+    """Throttle callers that need the setup token, so it cannot be brute-forced."""
     return _sliding_window_allow(_SETUP_ATTEMPTS, ip, _SETUP_RL_MAX, _SETUP_RL_WINDOW_SECS, _MAX_IP_BUCKETS)
+
+
+def _setup_denial(request: "Request") -> JSONResponse | None:
+    """The refusal (429 or 403) for a request that may not change anything here; None when it may."""
+    if _setup_token_is_waived(request):
+        return None
+    ip = request.client.host if request.client else "unknown"
+    if not _check_setup_attempt_limit(ip):
+        return JSONResponse(
+            {"status": "error", "message": "Too many setup attempts. Wait a minute and retry."}, status_code=429
+        )
+    if not _setup_request_is_authorized(request):
+        return JSONResponse({"status": "error", "message": _SETUP_FORBIDDEN_MESSAGE}, status_code=403)
+    _SETUP_ATTEMPTS[ip].pop()  # only wrong tokens count: reviewing pairs takes many right ones
+    return None
+
+
+def _graph_denial(request: "Request") -> JSONResponse | None:
+    """The refusal for a restricted request to the stored graph, which is the operator's own data."""
+    restricted, reason = _request_restriction(request)
+    if not restricted:
+        return None
+    return JSONResponse(
+        {"status": "error", "message": f"The stored graph is not available here: {reason}."}, status_code=403
+    )
 
 
 def _get_client_ip(request: "Request") -> str:
@@ -2021,8 +2064,9 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
 
     @app.get("/api/health")
     async def health(request: Request):
-        ai_backend, ollama_host, ollama_reachable = _get_ai_backend()
         restricted, restriction_reason = _request_restriction(request)
+        # Restricted: the server's own backend is not used, so it is not contacted or named either.
+        ai_backend, ollama_host, ollama_reachable = ("none", None, None) if restricted else _get_ai_backend()
         return {
             "status": "ok",
             "version": _VERSION,
@@ -2102,7 +2146,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         return {
             "allow_active": is_tool_enabled("search_username"),
             "restricted": restricted,
-            "can_change": _is_loopback_request(request) and not restricted,
+            "can_change": _setup_token_is_waived(request),
             "max_tool_calls": max_tool_calls(),
             # The browser loop refuses to send to another provider than this one.
             "provider": os.environ.get(providers.ENV, "").strip().lower() or None,
@@ -2122,8 +2166,8 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
                 {"status": "error", "message": f"Active tools cannot be enabled here: {reason}."},
                 status_code=403,
             )
-        if not _setup_request_is_authorized(request):
-            return JSONResponse({"status": "error", "message": _SETUP_FORBIDDEN_MESSAGE}, status_code=403)
+        if denied := _setup_denial(request):
+            return denied
         if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
             return JSONResponse(
                 {"status": "error", "message": "Content-Type must be application/json."}, status_code=415
@@ -2439,7 +2483,11 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
     # ------------------------------------------------------------------
 
     @app.get("/api/chat/test")
-    async def chat_test():
+    async def chat_test(request: Request):
+        restricted, restriction_reason = _request_restriction(request)
+        if restricted:  # /api/chat refuses it too; do not probe, or name, the operator's endpoint
+            message = f"Server-side LLM is disabled ({restriction_reason}) — add your own API key in Settings."
+            return {"status": "ok", "backend": "none", "ollama_reachable": None, "message": message}
         try:
             configured = _configured_backend()
         except providers.ProviderError as exc:
@@ -2509,9 +2557,14 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             base_url, refused = await _client_address("OPENAI_BASE_URL", req.openai_base_url)
             api_key = (req.openai_api_key or "").strip()  # no os.environ fallback, ever
         else:
+            restricted, restriction_reason = _request_restriction(request)
             base_url = os.environ.get("OPENAI_BASE_URL", "").strip()
             api_key = os.environ.get("OPENAI_API_KEY", "").strip()
-            refused = refusal("OPENAI_BASE_URL", base_url)
+            refused = (
+                f"The server's own endpoint cannot be tested here: {restriction_reason}."
+                if restricted
+                else refusal("OPENAI_BASE_URL", base_url)
+            )
 
         if refused:
             return {"status": "ok", "reachable": False, "auth_ok": False, "status_code": None, "message": refused}
@@ -2642,18 +2695,9 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
     async def setup(request: Request):
         # GHSA-cqr4-hcfp-m6m4: this endpoint writes to live process env vars
         # and the config file, so it must never be reachable from the network.
-        # Loopback callers are always allowed; anyone else needs OPENOSINT_SETUP_TOKEN.
-        client_ip = request.client.host if request.client else "unknown"
-        if not _is_loopback_request(request) and not _check_setup_attempt_limit(client_ip):
-            return JSONResponse(
-                {"status": "error", "message": "Too many setup attempts. Wait a minute and retry."},
-                status_code=429,
-            )
-        if not _setup_request_is_authorized(request):
-            return JSONResponse(
-                {"status": "error", "message": _SETUP_FORBIDDEN_MESSAGE},
-                status_code=403,
-            )
+        # Without OPENOSINT_SETUP_TOKEN only a direct local browser is allowed; with it, only its holder.
+        if denied := _setup_denial(request):
+            return denied
 
         if request.headers.get("content-type", "").split(";")[0].strip().lower() != "application/json":
             return JSONResponse(
@@ -2728,7 +2772,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
     @app.get("/api/setup/status")
     async def setup_status(request: Request):
         restricted, _ = _request_restriction(request)
-        can_save = _is_loopback_request(request)
+        can_save = _setup_token_is_waived(request)  # without entering the token
         fields = public_catalog()
         if not restricted:
             saved = set(read_config())  # names only; values never leave config_store
@@ -2744,7 +2788,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
             "can_save": can_save,
             "restricted": restricted,
             "forbidden_message": None if can_save else _SETUP_FORBIDDEN_MESSAGE,
-            "config_path": str(config_path()) if can_save else None,
+            "config_path": str(config_path()) if _is_direct_local_request(request) else None,
             "keys": fields,
         }
 
@@ -2777,11 +2821,14 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
 
     @app.get("/api/graph/subgraph")
     async def graph_subgraph(
+        request: Request,
         entity_id: str,
         depth: int = 1,
         cross_layer: bool = False,
         dataset: str | None = None,
     ):
+        if denied := _graph_denial(request):
+            return denied
         try:
             from openosint.graph.web_view import (
                 build_subgraph,
@@ -2814,7 +2861,9 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         return await asyncio.to_thread(_work)
 
     @app.get("/api/graph/entity")
-    async def graph_entity(entity_id: str):
+    async def graph_entity(request: Request, entity_id: str):
+        if denied := _graph_denial(request):
+            return denied
         try:
             from openosint.graph.web_view import (
                 entity_detail,
@@ -2841,11 +2890,14 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
 
     @app.get("/api/graph/review/candidates")
     async def graph_review_candidates(
+        request: Request,
         schema: str | None = None,
         min_score: float | None = None,
         max_score: float | None = None,
         dataset: str | None = None,
     ):
+        if denied := _graph_denial(request):
+            return denied
         try:
             from dataclasses import asdict
 
@@ -2871,7 +2923,9 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         return {"candidates": await asyncio.to_thread(_work)}
 
     @app.post("/api/graph/review/decide")
-    async def graph_review_decide(req: GraphDecideRequest):
+    async def graph_review_decide(req: GraphDecideRequest, request: Request):
+        if denied := _graph_denial(request) or _setup_denial(request):
+            return denied
         try:
             from openosint.graph.review import decide_review_candidate
             from openosint.graph.web_view import (

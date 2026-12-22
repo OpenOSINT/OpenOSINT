@@ -398,7 +398,7 @@ class TestStreamOpenaiToolCalls:
                             {
                                 "id": "c1",
                                 "function": {
-                                    "name": "search_whois",
+                                    "name": "generate_dorks",
                                     "arguments": json.dumps({"input": "example.com"}),
                                 },
                             }
@@ -414,7 +414,7 @@ class TestStreamOpenaiToolCalls:
                 mreq.post.side_effect = self._two_call_side_effect(first, second)
                 events = await _collect(
                     _stream_openai(
-                        [{"role": "user", "content": "whois check"}],
+                        [{"role": "user", "content": "dorks check"}],
                         "http://localhost:4000/v1",
                         "",
                         "gpt-4o-mini",
@@ -422,7 +422,7 @@ class TestStreamOpenaiToolCalls:
                 )
 
         start = next(e for e in events if e["type"] == "tool_start")
-        assert start["tool"] == "search_whois"
+        assert start["tool"] == "generate_dorks"
 
     async def test_assistant_message_before_tool_results_in_history(self):
         """assistant turn (with tool_calls) must precede tool result messages."""

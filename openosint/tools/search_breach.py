@@ -15,6 +15,7 @@ import os
 
 import requests
 
+from openosint import validate
 from openosint.settings_catalog import missing_from, missing_keys_message
 from openosint.proxy import get_requests_proxies
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
@@ -40,7 +41,7 @@ def _fetch_hibp_breaches(email: str, timeout_seconds: int, api_key: str) -> list
         raise OSINTError("HIBP API key is not set.")  # run_breach_osint reports this clearly first
 
     headers = {"hibp-api-key": api_key, "user-agent": _USER_AGENT}
-    url = _HIBP_API_URL.format(email=email)
+    url = _HIBP_API_URL.format(email=validate.path_segment(email))
 
     try:
         response = requests.get(
@@ -112,6 +113,7 @@ async def run_breach_osint(
         return missing_keys_message("search_breach", ["HIBP_API_KEY"])
     logger.info("Starting breach check for: %s", email)
     try:
+        email = validate.email(email)
         breaches = await asyncio.to_thread(_fetch_hibp_breaches, email, timeout_seconds, resolved_key)
         result = _format_breach_results(breaches, email)
         logger.info("Breach check complete for: %s", email)

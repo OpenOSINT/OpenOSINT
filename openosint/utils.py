@@ -55,8 +55,8 @@ def attribution_line(tool: str) -> str:
 
 
 def network_reason(exc: BaseException) -> str:
-    """Why a request failed, in plain words; the library's own text goes to the debug log."""
-    logger.debug("Request failed: %s", exc)
+    """Why a request failed, in plain words. The library's own text is never shown or logged: it can repeat the key."""
+    logger.debug("Request failed: %s", type(exc).__name__)
     text = f"{type(exc).__name__} {exc}".lower()
     if "timeout" in text or "timed out" in text:
         return "no answer in time (timeout)"

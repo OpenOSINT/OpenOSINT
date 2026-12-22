@@ -53,11 +53,13 @@ Bound to `127.0.0.1` or `localhost` (the default), keys in your `.env` work as b
 
 ### Behind a reverse proxy
 
-A loopback bind only means the OS accepted the connection from this machine; it says nothing about who can reach it if nginx, Caddy, a Docker or Kubernetes sidecar, or a tunnel forwards requests from elsewhere. By default, a request carrying proxy-forwarding headers (`X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, `Forwarded`, `CF-Connecting-IP`) is treated like a non-loopback bind: your local keys are never used, breach lookups are blocked, and the caller is told why.
+A loopback bind only means the OS accepted the connection from this machine; it says nothing about who can reach it if nginx, Caddy, a Docker or Kubernetes sidecar, or a tunnel forwards requests from elsewhere. By default, a request carrying proxy-forwarding headers (`X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, `Forwarded`, `CF-Connecting-IP`, `X-Real-IP`) is treated like a non-loopback bind: your local keys are never used, breach lookups and the stored entity graph are blocked, and the caller is told why. Make sure your proxy sends `X-Forwarded-For`; nginx adds none of these headers unless you configure it.
 
 To make requests relayed by your own proxy behave like a normal local instance, set `OPENOSINT_TRUSTED_PROXY=true`. This is separate from the older `TRUSTED_PROXY`, which only affects which IP a rate-limit bucket is attributed to; reusing it would have silently upgraded a rate-limit-only setting into one that also permits credentialed access. Setting `OPENOSINT_TRUSTED_PROXY` does not blindly trust the forwarded headers' content: internally inconsistent values (for example two disagreeing `X-Forwarded-Proto` values on one request) are still treated as public.
 
 Setting it means you choose to serve credentialed lookups to whoever your reverse proxy relays to this instance, and you are the controller for their queries, as any operator of a hosted service is for its users. Put real authentication in front of it if "whoever the proxy relays" is broader than you intend.
+
+Saving keys, enabling active tools and accepting or rejecting pairs on the `/graph` page work without a token only if `OPENOSINT_SETUP_TOKEN` is not set, in a browser on the same computer, with no proxy in between and on an instance that is not restricted. Once `OPENOSINT_SETUP_TOKEN` is set, every browser must send it, also one on the same computer: enter it when the page asks, or send it as `X-Setup-Token`. Set it whenever a proxy is in front of OpenOSINT: a proxy that sends none of the headers above cannot be told apart from a local browser, and the token still protects your settings.
 
 **LeakCheck is the exception.** Its results may not be served to other people, so with `OPENOSINT_TRUSTED_PROXY=true` the server's `LEAKCHECK_API_KEY` is never used for a web request, even one you make yourself on the same computer. In the web UI `search_leakcheck` then runs without a key: email and username searches work, phone and domain searches are refused with a message that says why. To run those, do one of the following:
 
@@ -72,7 +74,7 @@ LeakCheck does permit an organisation to use its own key behind its own reverse 
 docker compose up --build
 ```
 
-The container publishes `127.0.0.1:8080` only. A browser reaches the container over the Docker network, so it cannot save keys by default. Set the keys in your compose environment or `.env`, or set `OPENOSINT_SETUP_TOKEN` to a long random string and enter it in the UI's key panel.
+The container publishes `127.0.0.1:8080` only. A browser reaches the container over the Docker network, so it cannot save keys by default. Set the keys in your compose environment or `.env`, or set `OPENOSINT_SETUP_TOKEN` to a long random string and enter it in the UI's key panel. The review buttons on the `/graph` page ask for the same token.
 
 To use [Ollama](https://ollama.com) on the same computer, put this line in `.env` next to `docker-compose.yml`. Inside the container `localhost` is the container itself.
 

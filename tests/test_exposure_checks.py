@@ -253,10 +253,10 @@ def test_the_cli_passes_the_selection_and_leaves_the_default_call_alone(monkeypa
     assert seen == [{"checks": ("email",)}, {}]  # no new keyword unless the flag was given
 
 
-def test_the_cli_rejects_unknown_checks_with_a_clean_message():
+def test_the_cli_rejects_unknown_checks_with_a_clean_message(tmp_path):
     out = subprocess.run(
         [sys.executable, "-m", "openosint.cli", "exposure", "example.com", "--checks", "email,ssl"],
-        capture_output=True, text=True, timeout=60,
+        capture_output=True, text=True, timeout=60, cwd=tmp_path,
     )
 
     assert out.returncode == 2 and "Unknown check" in out.stderr and "Traceback" not in out.stderr

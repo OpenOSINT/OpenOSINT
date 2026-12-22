@@ -98,11 +98,13 @@ class TestGate:
     def test_openai_compatible_on_with_a_hosted_api(self, base_url):
         assert board_invite.take("repl", "openai", base_url) is True
 
-    def test_config_env_key_turns_it_off(self, monkeypatch):
+    def test_config_env_key_turns_it_off(self, monkeypatch, tmp_path):
         from openosint import config_store, env
 
         config_store.write_config({board_invite.OPT_OUT_ENV: "1"})
         monkeypatch.setattr(env, "_load_attempted", False)
+        (tmp_path / "empty.env").touch()
+        monkeypatch.setenv("OPENOSINT_ENV_FILE", str(tmp_path / "empty.env"))  # not the .env found upward from here
         env.load_env_or_exit()
         assert board_invite.is_enabled() is False
 

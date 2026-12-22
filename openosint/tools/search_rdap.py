@@ -23,6 +23,7 @@ import time
 
 import requests
 
+from openosint import validate
 from openosint.proxy import get_requests_proxies
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
 from openosint.utils import network_reason
@@ -111,7 +112,7 @@ def fetch_rdap_data(domain: str, bootstrap: dict[str, list[str]], timeout_second
 
     last_exc: Exception = ToolExecutionError(f"RDAP lookup failed for '{domain}'.")
     for base_url in base_urls:
-        url = f"{base_url.rstrip('/')}/domain/{domain}"
+        url = f"{base_url.rstrip('/')}/domain/{validate.path_segment(domain)}"
         try:
             response = requests.get(
                 url,

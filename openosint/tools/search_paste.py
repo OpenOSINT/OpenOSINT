@@ -13,6 +13,7 @@ import logging
 
 import requests
 
+from openosint import validate
 from openosint.proxy import get_requests_proxies
 from openosint.tools.exceptions import OSINTError, ToolExecutionError
 from openosint.utils import network_reason
@@ -37,7 +38,7 @@ def _fetch_paste_data(query: str, timeout_seconds: int) -> list[dict]:
     """
     try:
         response = requests.get(
-            _PSBDMP_URL.format(query=query),
+            _PSBDMP_URL.format(query=validate.path_segment(query.strip())),
             timeout=timeout_seconds,
             proxies=get_requests_proxies(),
         )

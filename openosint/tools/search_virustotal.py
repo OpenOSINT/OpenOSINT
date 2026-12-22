@@ -24,6 +24,7 @@ import re
 
 import requests
 
+from openosint import validate
 from openosint.settings_catalog import missing_keys_message
 from openosint.proxy import get_requests_proxies
 from openosint.tool_policy import disabled_result, is_tool_enabled
@@ -187,7 +188,7 @@ def _format_hash(data: dict) -> str:
 def _lookup_ip(api_key: str, ip: str, timeout: int) -> str:
     try:
         response = requests.get(
-            f"{_BASE_URL}/ip_addresses/{ip}",
+            f"{_BASE_URL}/ip_addresses/{validate.path_segment(ip)}",
             headers=_headers(api_key),
             timeout=timeout,
             proxies=get_requests_proxies(),
@@ -201,7 +202,7 @@ def _lookup_ip(api_key: str, ip: str, timeout: int) -> str:
 def _lookup_domain(api_key: str, domain: str, timeout: int) -> str:
     try:
         response = requests.get(
-            f"{_BASE_URL}/domains/{domain}",
+            f"{_BASE_URL}/domains/{validate.path_segment(domain)}",
             headers=_headers(api_key),
             timeout=timeout,
             proxies=get_requests_proxies(),
@@ -224,7 +225,7 @@ async def _lookup_url(api_key: str, target_url: str, timeout: int) -> str:
             proxies=get_requests_proxies(),
         )
     except requests.RequestException as exc:
-        raise OSINTError(f"Network error submitting URL to VirusTotal: {exc}") from exc
+        raise OSINTError(f"Network error submitting URL to VirusTotal: {network_reason(exc)}") from exc
     _validate_response(submit_response)
 
     analysis_id = submit_response.json().get("data", {}).get("id", "")
@@ -238,13 +239,13 @@ async def _lookup_url(api_key: str, target_url: str, timeout: int) -> str:
         try:
             poll_response = await asyncio.to_thread(
                 requests.get,
-                f"{_BASE_URL}/analyses/{analysis_id}",
+                f"{_BASE_URL}/analyses/{validate.path_segment(analysis_id)}",
                 headers=_headers(api_key),
                 timeout=timeout,
                 proxies=get_requests_proxies(),
             )
         except requests.RequestException as exc:
-            raise OSINTError(f"Network error polling VirusTotal analysis: {exc}") from exc
+            raise OSINTError(f"Network error polling VirusTotal analysis: {network_reason(exc)}") from exc
         _validate_response(poll_response)
         poll_data = poll_response.json()
         status = poll_data.get("data", {}).get("attributes", {}).get("status", "")
@@ -257,7 +258,7 @@ async def _lookup_url(api_key: str, target_url: str, timeout: int) -> str:
 def _lookup_hash(api_key: str, file_hash: str, timeout: int) -> str:
     try:
         response = requests.get(
-            f"{_BASE_URL}/files/{file_hash}",
+            f"{_BASE_URL}/files/{validate.path_segment(file_hash)}",
             headers=_headers(api_key),
             timeout=timeout,
             proxies=get_requests_proxies(),
@@ -305,7 +306,7 @@ async def run_virustotal_osint(target: str, timeout_seconds: int = _DEFAULT_TIME
         if input_type == "ip":
             result = await asyncio.to_thread(_lookup_ip, resolved_key, target, timeout_seconds)
         elif input_type == "domain":
-            result = await asyncio.to_thread(_lookup_domain, resolved_key, target, timeout_seconds)
+            result = await asyncio.to_thread(_lookup_domain, resolved_key, validate.domain(target), timeout_seconds)
         elif input_type == "url":
             result = await _lookup_url(resolved_key, target, timeout_seconds)
         else:

@@ -9,8 +9,36 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.43.1] — 2026-12-22
+
+An update is recommended for everyone, first of all if you host the web UI for others.
+
+### Upgrade notes
+
+**You use `openosint web` only on your own computer, without a proxy and without `OPENOSINT_SETUP_TOKEN`:** update; there is nothing to change.
+
+**You host the web UI for others, or reach it through a proxy** (nginx, Caddy, a tunnel, a container sidecar), with `--allow-remote`, or in demo mode:
+
+- **Set `OPENOSINT_SETUP_TOKEN`** to a long random string if you want to change settings from the browser. Once it is set, every browser must send it to save keys or AI settings, to switch active tools on or off (they stay off on a restricted instance), and to accept or reject pairs on the `/graph` page. This now includes a browser on the same computer. If it is not set, only a browser on the same computer, with no proxy in between and on an instance that is not restricted, can do these things.
+- **Where to enter it:** in Settings, under "API keys". The `/graph` page has its own token field, which appears when the token is needed. Scripts send it as the `X-Setup-Token` header.
+- **Your proxy must send `X-Forwarded-For`.** OpenOSINT uses the forwarding headers to see that a request came through a proxy. nginx sends none unless you configure it: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`. Set `OPENOSINT_SETUP_TOKEN` as well.
+- **`X-Real-IP` now counts as a forwarding header.** If your proxy sends only that one, its requests are now restricted until you set `OPENOSINT_TRUSTED_PROXY=true`. See "Behind a reverse proxy" in the Web UI docs.
+- **The stored entity graph is not available on a restricted instance**: demo mode, `--allow-remote`, or a proxy without `OPENOSINT_TRUSTED_PROXY=true`.
+
+**Docker Compose:** the review buttons on the `/graph` page now ask for the setup token, as saving keys already did.
+
+### Changed
+- Web UI: request authorization is stricter, as described above. A restricted instance also no longer tests or names the server's own AI endpoint.
+- `search_breach` accepts only an email address and `search_virustotal` only an IP address, domain, URL or file hash. `search_github` looks up a profile only for a valid GitHub login; anything else is a search.
+
 ### Fixed
+- Lookup inputs are validated and encoded before they become part of a request address.
+- Network errors and `--verbose` logs are shorter: they give the reason without the request address.
+- Web UI: "Save" in the OpenAI settings and the active-tools switch send the setup token. When the server refuses, the page shows its reason, and the switch goes back to its real state.
 - Website: on the sponsors page, the LeakCheck and TestMu AI logos could not be read by visitors whose system is in dark mode.
+
+### Tests
+- The test suite no longer reads the user's own settings, and it blocks outbound network calls.
 
 ## [2.43.0] — 2026-12-21
 

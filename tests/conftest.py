@@ -1,15 +1,100 @@
 """Shared pytest configuration."""
 
 import os
+import runpy
+import subprocess
 import tempfile
+import threading
+from pathlib import Path
 
 import pytest
 
-# Point OPENOSINT_HOME at a throwaway directory BEFORE any openosint module is
-# imported: openosint.env reads the data directory's config.env at import time, and session_history resolves its
-# directory at import time. Without this, a test run would read and write the
-# developer's real ~/.openosint.
-os.environ["OPENOSINT_HOME"] = tempfile.mkdtemp(prefix="openosint-test-home-")
+ROOT = Path(__file__).resolve().parent.parent
+_GUARD = ROOT / "tests" / "netguard"
+_REAL_HOME = Path.home()
+
+# Everything here runs BEFORE any openosint module is imported: openosint.env reads the
+# data directory's config.env and a .env at import time, and session_history resolves its
+# directory at import time. Without this, a test run would use the developer's real keys.
+# HOME moves too: a child given only HOME would otherwise find the real ~/.openosint.
+_TEST_HOME = tempfile.mkdtemp(prefix="openosint-test-home-")
+os.environ["HOME"] = os.environ["USERPROFILE"] = _TEST_HOME
+os.environ["OPENOSINT_HOME"] = str(Path(_TEST_HOME) / ".openosint")
+
+# The guard (tests/netguard): any outbound call or read of a real key file fails the test.
+_GUARD_LOG = Path(_TEST_HOME) / "guard.log"
+_GUARD_ENV = {
+    "OPENOSINT_TEST_GUARD_LOG": str(_GUARD_LOG),
+    "OPENOSINT_TEST_GUARD_FILES": os.pathsep.join(
+        [
+            str(_REAL_HOME / ".openosint"),
+            str(_REAL_HOME / ".config" / "openosint"),
+            *(str(folder / ".env") for folder in (ROOT, *ROOT.parents)),  # a .env is searched for upward
+        ]
+    ),
+}
+os.environ.update(_GUARD_ENV)
+runpy.run_path(str(_GUARD / "sitecustomize.py"))
+
+_popen_init = subprocess.Popen.__init__
+
+
+def _guarded_popen_init(self, *args, env=None, **kwargs):
+    """Every child gets the guard, and imports this checkout: the interpreter's own install may be another one."""
+    child = dict(os.environ if env is None else env)
+    paths = [str(_GUARD), child.get("PYTHONPATH", ""), str(ROOT)]  # a test's own path beats this checkout
+    node = f'{child.get("NODE_OPTIONS", "")} --require "{(_GUARD / "guard.cjs").as_posix()}"'.strip()
+    child |= {**_GUARD_ENV, "PYTHONPATH": os.pathsep.join(p for p in paths if p), "NODE_OPTIONS": node}
+    _popen_init(self, *args, env=child, **kwargs)
+
+
+subprocess.Popen.__init__ = _guarded_popen_init
+
+
+def _drop_real_settings():
+    """Forget keys exported in the developer's shell, and never look for a .env in this process."""
+    import openosint.env as env_module
+    from openosint.settings_catalog import SETTING_NAMES
+
+    env_module._load_attempted = True
+    for name in SETTING_NAMES:
+        os.environ.pop(name, None)
+
+
+_drop_real_settings()
+
+
+def _guard_reports():
+    if not _GUARD_LOG.exists():
+        return ""
+    text = _GUARD_LOG.read_text(encoding="utf-8")
+    _GUARD_LOG.unlink()
+    return text
+
+
+@pytest.fixture(autouse=True)
+def _nothing_leaves_this_machine():
+    yield
+    reports = _guard_reports()
+    if reports:
+        pytest.fail(f"the test guard refused:\n{reports}", pytrace=False)
+
+
+@pytest.fixture
+def leftover_threads_end_first(monkeypatch):
+    """Wait for a test's own threads BEFORE monkeypatch is undone: a leftover one would then call the real source."""
+    before = set(threading.enumerate())
+    yield
+    for thread in set(threading.enumerate()) - before:
+        thread.join(5)
+
+
+def pytest_sessionfinish(session):
+    """A call made outside a test (at import, or by a child that outlived its test) fails the run too."""
+    reports = _guard_reports()
+    if reports:
+        print(f"\nthe test guard refused, outside a test:\n{reports}")
+        session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
 @pytest.fixture(autouse=True)

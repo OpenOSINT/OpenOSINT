@@ -250,7 +250,7 @@
       <label class="flex items-start gap-2 text-xs text-primary mb-2">
         <input type="checkbox" class="mt-0.5"
                :checked="policy.allow_active"
-               :disabled="!policy.can_change"
+               :disabled="policy.restricted || (!policy.can_change && !setupToken.trim())"
                @change="setAllowActive($event.target.checked)">
         <span>
           Enable active tools (noisy or touches the target)
@@ -262,6 +262,7 @@
         </span>
       </label>
       <p x-show="policy.restricted" class="text-xs text-warning mb-2">Active tools are not available on this public/restricted instance<span x-show="policy.restriction_reason"> (<span x-text="policy.restriction_reason"></span>)</span>.</p>
+      <p x-show="!policy.restricted && !policy.can_change && !setupToken.trim()" class="text-xs text-warning mb-2" data-testid="policy-needs-token">To change this, enter the setup token under "API keys" above.</p>
       <p x-show="policyMsg" class="text-xs text-error mb-2" x-text="policyMsg"></p>
       <ul class="space-y-1">
         <template x-for="t in tools" :key="t.name">
@@ -1197,12 +1198,12 @@ document.addEventListener('alpine:init', () => {
       try {
         const r = await fetch('/api/policy', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: window._setupClient.setupHeaders(this.setupToken),
           body: JSON.stringify({ allow_active: value }),
         });
         const d = await r.json().catch(() => ({}));
-        if (!r.ok) { this.policyMsg = d.message || 'Could not change the mode.'; return; }
-        await this.fetchTools();
+        if (!r.ok) this.policyMsg = d.message || 'Could not change the mode.';
+        await this.fetchTools(); // after a refusal too: puts the checkbox back to the server's state
       } catch { this.policyMsg = 'Could not reach the server.'; }
     },
 
@@ -1991,11 +1992,11 @@ document.addEventListener('alpine:init', () => {
       try {
         const r = await fetch('/api/setup', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: window._setupClient.setupHeaders(this.setupToken),
           body: JSON.stringify(body),
         });
-        if (!r.ok) throw new Error('Save failed');
-        const d = await r.json();
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.message || 'Save failed');
         if (d.rejected?.includes('OPENAI_BASE_URL')) throw new Error(d.message || 'Not saved: the Base URL is not a valid address.');
         this.openaiTestOk = true; this.openaiTestResult = 'Saved';
         await this.fetchHealth();

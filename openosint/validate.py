@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
+from urllib.parse import quote
 
 from openosint.tools.exceptions import OSINTError
 
@@ -18,6 +19,13 @@ _PHONE_RE = re.compile(r"\+?\d[\d ().-]{4,24}")
 
 class InvalidInput(OSINTError):
     """The target is malformed; nothing was started."""
+
+
+def path_segment(value: str) -> str:
+    """*value* encoded as exactly one segment of a URL path. quote() leaves "." and ".." alone, so they are refused."""
+    if value in ("", ".", ".."):
+        raise InvalidInput(f"Invalid value {value!r}: it cannot be looked up.")
+    return quote(value, safe="")
 
 
 def username(value: str) -> str:
