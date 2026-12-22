@@ -21,7 +21,7 @@ Update if you create reports with `openosint playbook`, `openosint multi` or the
 
 ### Changed
 - In report files, `<`, `>`, `[`, `]`, `|`, `~`, `` ` `` and `\` in such text now have a backslash before them. Markdown viewers do not show it; the PDF does.
-- `SECURITY.md`, the privacy policy and the demo pages say when the public demo was switched off: `demo.openosint.tech` has redirected since 2026-11-14, and the demo itself ran until 2026-12-22.
+- `SECURITY.md`, the privacy policy, the subprocessors page and the demo pages say when the public demo was switched off: `demo.openosint.tech` has redirected since 2026-11-14, and the demo itself ran until 2026-12-22.
 
 ## [2.43.1] — 2026-12-21
 
