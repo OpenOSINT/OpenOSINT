@@ -1431,7 +1431,7 @@ async def _with_key_prompts(events: AsyncIterator[dict]) -> AsyncIterator[dict]:
 def _given_check(call: RanTool) -> Check:
     """A check of the browser's loop, with the status /api/run gave it, whatever its text looks like."""
     is_same = call.outcome is classify(call.output)
-    return Check(call.tool, target_of(call.input), call.output, known_outcome=None if is_same else call.outcome)
+    return Check(call.tool, target_of(call.input, call.tool), call.output, known_outcome=None if is_same else call.outcome)
 
 
 def _earlier_checks(history: list[dict]) -> list[Check]:
@@ -1512,7 +1512,7 @@ async def _with_checks(events: AsyncIterator[dict], history: list[dict]) -> Asyn
             started = lost(event.get("tool", ""), pending)
             yield {"type": "checks", "content": shown, "if_lost": _if_lost(started, ran, earlier, has_text)}
         elif kind == "tool_result":
-            check = Check(event.get("tool", ""), target_of(pending), event.get("output") or "")
+            check = Check(event.get("tool", ""), target_of(pending, event.get("tool", "")), event.get("output") or "")
             event = {**event, "outcome": check.outcome.value}
             started = None
             ran.append(check)

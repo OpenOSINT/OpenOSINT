@@ -281,3 +281,15 @@ def test_an_odd_target_does_not_break_reading_the_list_back():
 
     checks = [Check("search_breach", target_of("## Checks"), "No breaches found"), Check("search_paste", "z", "found 3")]
     assert [c.tool for c in checks_from_text(finalize("x", checks))] == ["search_paste", "search_breach"]
+
+
+def test_target_of_uses_named_target_argument_over_numeric_options():
+    from openosint.checks_report import target_of
+
+    assert target_of({"max_queries": "3", "target": "example.com"}, "search_footprint") == "example.com"
+    assert target_of({"maxpoints": "250", "timespan": "24h", "query": "ukraine war"}, "search_gdelt_geo") == "ukraine war"
+    assert target_of({"search_type": "username", "query": "johndoe"}, "search_leakcheck") == "johndoe"
+    # Backwards-compatible when tool name is omitted
+    assert target_of({"max_queries": "3", "target": "example.com"}) == "example.com"
+    assert target_of({"maxpoints": "250", "query": "ukraine war"}) == "ukraine war"
+
