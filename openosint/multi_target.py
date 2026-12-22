@@ -21,6 +21,7 @@ from typing import Any
 
 from openosint.agent import AgentResponse
 from openosint.checks_report import is_own_line, narrative_of
+from openosint.markdown_text import inline
 from openosint.tool_policy import ENV_MAX_CALLS, ENV_MAX_CALLS_MULTI, ToolBudget, max_tool_calls_multi
 
 logger = logging.getLogger(__name__)
@@ -98,7 +99,7 @@ def _build_summary(results: list[tuple[str, AgentResponse]], date_prefix: str) -
         "",
     ]
     for target, response in results:
-        lines.append(f"## {target}")
+        lines.append(f"## {inline(target)}")
         lines.append("")
         narrative = narrative_of(response.report)
         lines += [response.report.removesuffix(narrative).strip(), "", _excerpt(narrative)]

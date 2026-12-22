@@ -14,6 +14,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import escape
 
 logger = logging.getLogger(__name__)
 
@@ -97,15 +98,14 @@ def _build_pdf_story(content: str, styles: dict[str, Any], date_str: str) -> lis
         if stripped.startswith("```"):
             is_in_code_block = not is_in_code_block
             continue
+        safe = escape(stripped)  # Paragraph reads markup, and an <img> in it opens a file or a URL
         if is_in_code_block or stripped.startswith("[+]") or stripped.startswith("[*]"):
-            safe = stripped.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             story.append(Paragraph(safe, styles["mono"]))
         elif stripped.startswith("# ") and not stripped.startswith("## "):
-            story.append(Paragraph(stripped[2:], styles["h1"]))
+            story.append(Paragraph(safe[2:], styles["h1"]))
         elif stripped.startswith("## "):
-            story.append(Paragraph(stripped[3:], styles["h2"]))
+            story.append(Paragraph(safe[3:], styles["h2"]))
         elif stripped.startswith("**") or stripped:
-            safe = stripped.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             story.append(Paragraph(safe, styles["body"]))
         else:
             story.append(Spacer(1, 3 * mm))

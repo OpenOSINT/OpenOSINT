@@ -14,6 +14,7 @@ from typing import Awaitable, Callable
 
 from openosint.brightdata import DISCLOSURE_PLACEHOLDER, LINK_PLACEHOLDER, resolve
 from openosint.checks_report import group_check, list_lines
+from openosint.markdown_text import block, code, inline, link
 from openosint.outcome import NOT_CHECKED_LINE, Outcome, classify, failure_text, not_checked_parts
 from openosint.tools.generate_dorks import run_dork_osint
 from openosint.tools.search_breach import run_breach_osint
@@ -196,10 +197,10 @@ def _format_whois(output: str) -> str:
             key, _, value = content.partition(": ")
             rows.append((key.strip(), value.strip()))
     if not rows:
-        return f"```\n{output.strip()}\n```"
+        return block(output)
     lines = ["| Field | Value |", "|---|---|"]
     for key, value in rows:
-        lines.append(f"| {key} | {value} |")
+        lines.append(f"| {inline(key)} | {inline(value)} |")
     return "\n".join(lines)
 
 
@@ -212,19 +213,19 @@ def _format_dns(output: str) -> str:
             ips = [ip.strip() for ip in stripped[9:].split(",") if ip.strip()]
             if ips:
                 t = ["**A Records**", "", "| IP Address |", "|---|"]
-                t.extend(f"| `{ip}` |" for ip in ips)
+                t.extend(f"| {code(ip)} |" for ip in ips)
                 sections.append("\n".join(t))
         elif stripped.startswith("[DNS] AAAA: "):
             ips = [ip.strip() for ip in stripped[12:].split(",") if ip.strip()]
             if ips:
                 t = ["**AAAA Records**", "", "| IPv6 Address |", "|---|"]
-                t.extend(f"| `{ip}` |" for ip in ips)
+                t.extend(f"| {code(ip)} |" for ip in ips)
                 sections.append("\n".join(t))
         elif stripped.startswith("[DNS] NS: "):
             nss = [ns.strip().rstrip(".") for ns in stripped[10:].split(",") if ns.strip()]
             if nss:
                 t = ["**NS Records**", "", "| Nameserver |", "|---|"]
-                t.extend(f"| `{ns}` |" for ns in nss)
+                t.extend(f"| {code(ns)} |" for ns in nss)
                 sections.append("\n".join(t))
 
     mx_items = _parse_dns_bullets(output, "[DNS] MX records:")
@@ -234,17 +235,17 @@ def _format_dns(output: str) -> str:
             parts = item.split(None, 1)
             priority = parts[0] if len(parts) == 2 else "—"
             host = parts[1] if len(parts) == 2 else item
-            t.append(f"| {priority} | `{host}` |")
+            t.append(f"| {inline(priority)} | {code(host)} |")
         sections.append("\n".join(t))
 
     email_lines: list[str] = []
     for line in output.splitlines():
         stripped = line.strip()
         if stripped.startswith("[DNS] SPF:"):
-            email_lines.append(f"- **SPF:** `{stripped[10:].strip()}`")
+            email_lines.append(f"- **SPF:** {code(stripped[10:])}")
         elif stripped.startswith("[DNS] DMARC:"):
             dmarc_raw = stripped[12:].strip().strip('"')
-            email_lines.append(f"- **DMARC:** `{dmarc_raw}`")
+            email_lines.append(f"- **DMARC:** {code(dmarc_raw)}")
     if email_lines:
         sections.append("**Email Security**\n\n" + "\n".join(email_lines))
 
@@ -260,16 +261,16 @@ def _format_dns(output: str) -> str:
                 status = "Revoked / not published" if (m and not m.group(1)) else "Active"
             else:
                 sel, status = item, "Unknown"
-            t.append(f"| `{sel}` | {status} |")
+            t.append(f"| {code(sel)} | {status} |")
         sections.append("\n".join(t))
 
     txt_items = _parse_dns_bullets(output, "[DNS] TXT (other):")
     if txt_items:
         t = ["**TXT Records**"]
-        t.extend(f"- `{item}`" for item in txt_items)
+        t.extend(f"- {code(item)}" for item in txt_items)
         sections.append("\n".join(t))
 
-    return "\n\n".join(sections) if sections else f"```\n{output.strip()}\n```"
+    return "\n\n".join(sections) if sections else block(output)
 
 
 def _format_dorks(output: str) -> str:
@@ -289,8 +290,8 @@ def _format_dorks(output: str) -> str:
                 continue
         i += 1
     if not dorks:
-        return f"```\n{output.strip()}\n```"
-    return "\n".join(f"{idx}. [{q}]({u})" for idx, (q, u) in enumerate(dorks, 1))
+        return block(output)
+    return "\n".join(f"{idx}. {link(q, u)}" for idx, (q, u) in enumerate(dorks, 1))
 
 
 def _format_subdomains(output: str) -> str:
@@ -300,9 +301,9 @@ def _format_subdomains(output: str) -> str:
         if line.strip().startswith("[+] ") and "." in line.strip()[4:]
     ]
     if not subs:
-        return f"```\n{output.strip()}\n```"
+        return block(output)
     t = ["| Subdomain |", "|---|"]
-    t.extend(f"| `{s}` |" for s in subs)
+    t.extend(f"| {code(s)} |" for s in subs)
     return "\n".join(t)
 
 
@@ -373,15 +374,15 @@ def _format_footprint(output: str) -> str:
         query_blocks.append((current_query, current_results))
 
     if not query_blocks:
-        return f"```\n{output.strip()}\n```"
+        return block(output)
 
     rendered: list[str] = []
     counter = 0
     for position, (query_text, results) in enumerate(query_blocks):
-        rendered.append(f"**Query: `{query_text}`**")
+        rendered.append(f"**Query: {code(query_text)}**")
         rendered.append("")
         if position in failed_queries:
-            rendered.append(f"> ⚠ Not checked: {failed_queries[position]}")
+            rendered.append(f"> ⚠ Not checked: {inline(failed_queries[position])}")
             rendered.append("")
             continue
         if not results:
@@ -392,14 +393,13 @@ def _format_footprint(output: str) -> str:
             counter += 1
             title = r["title"] or "Untitled"
             url, display, snippet = r["url"], r["display"], r["snippet"]
-            link = f"[{title}]({url})" if url else title
-            rendered.append(f"{counter}. **{link}**  ")
+            rendered.append(f"{counter}. **{link(title, url)}**  ")
             if display and snippet:
-                rendered.append(f"   `{display}` — {snippet}")
+                rendered.append(f"   {code(display)} — {inline(snippet)}")
             elif display:
-                rendered.append(f"   `{display}`")
+                rendered.append(f"   {code(display)}")
             elif snippet:
-                rendered.append(f"   {snippet}")
+                rendered.append(f"   {inline(snippet)}")
             rendered.append("")
 
     return "\n".join(rendered).rstrip()
@@ -415,10 +415,10 @@ def _format_ip_info(output: str) -> str:
             key, _, value = content.partition(": ")
             rows.append((key.strip(), value.strip()))
     if not rows:
-        return f"```\n{output.strip()}\n```"
+        return block(output)
     lines = ["| Field | Value |", "|---|---|"]
     for key, value in rows:
-        lines.append(f"| {key} | {value} |")
+        lines.append(f"| {inline(key)} | {inline(value)} |")
     return "\n".join(lines)
 
 
@@ -432,10 +432,10 @@ def _format_virustotal(output: str) -> str:
             key, _, value = content.partition(": ")
             rows.append((key.strip(), value.strip()))
     if not rows:
-        return f"```\n{output.strip()}\n```"
+        return block(output)
     lines = ["| Field | Value |", "|---|---|"]
     for key, value in rows:
-        lines.append(f"| {key} | {value} |")
+        lines.append(f"| {inline(key)} | {inline(value)} |")
     return "\n".join(lines)
 
 
@@ -455,14 +455,14 @@ def _format_paste(output: str) -> str:
             url, _, date = url_date.partition(" (")
             date = date.rstrip(")")
             label = date if date else url
-            links.append(f"[{label}]({url.strip()})")
+            links.append(link(label, url.strip()))
     if not links:
-        return f"```\n{stripped}\n```"
+        return block(output)
     result: list[str] = []
     if header:
-        result.append(f"**{header}**")
+        result.append(f"**{inline(header)}**")
         result.append("")
-    result.extend(f"{i}. {link}" for i, link in enumerate(links, 1))
+    result.extend(f"{i}. {item}" for i, item in enumerate(links, 1))
     return "\n".join(result)
 
 
@@ -477,10 +477,10 @@ def _format_username(output: str) -> str:
             if url.startswith("http"):
                 rows.append((platform.strip(), url.strip()))
     if not rows:
-        return f"```\n{output.strip()}\n```"
+        return block(output)
     lines = ["| Platform | Profile URL |", "|---|---|"]
     for platform, url in rows:
-        lines.append(f"| {platform} | [{url}]({url}) |")
+        lines.append(f"| {inline(platform)} | {link(url, url)} |")
     return "\n".join(lines)
 
 
@@ -493,16 +493,16 @@ def _format_holehe(output: str) -> str:
             platform = stripped[4:].strip()
             if platform:
                 host = platform if "." in platform else f"{platform}.com"
-                found.append(f"- [{host}](https://{host})")
+                found.append(f"- {link(host, f'https://{host}')}")
     if not found:
-        return f"```\n{output.strip()}\n```"
+        return block(output)
     return "\n".join(found)
 
 
 def _format_step_output(tool_name: str, output: str) -> str:
     """The tool's result as Markdown, then whatever the tool says it could not check."""
     lines = output.splitlines()
-    notes = [f"> ⚠ {ln.strip()}" for ln in lines if ln.strip().startswith(NOT_CHECKED_LINE)]
+    notes = [f"> ⚠ {NOT_CHECKED_LINE} {inline(part)}" for part in not_checked_parts(output)]
     rest = "\n".join(ln for ln in lines if not ln.strip().startswith(NOT_CHECKED_LINE))
     return "\n\n".join([_format_result(tool_name, rest), *notes])
 
@@ -529,7 +529,7 @@ def _format_result(tool_name: str, output: str) -> str:
         return _format_username(output)
     if tool_name == "search_email":
         return _format_holehe(output)
-    return f"```\n{output.strip()}\n```"
+    return block(output)
 
 
 # ---------------------------------------------------------------------------
@@ -583,7 +583,7 @@ def _build_observations(
                 "+": "permissive — spoofing risk",
                 "?": "neutral",
             }.get(qualifier, "unknown")
-            parts.append(f"SPF `{spf_val}` ({label})")
+            parts.append(f"SPF {code(spf_val)} ({label})")
         else:
             parts.append("SPF not checked" if is_spf_failed else "no SPF record")
 
@@ -798,9 +798,9 @@ def _build_report(
     steps_map: dict[str, tuple[str, str]],
 ) -> str:
     lines: list[str] = [
-        f"# {recipe_label} — {target}",
+        f"# {recipe_label} — {inline(target)}",
         "",
-        f"**Target:** {target}  ",
+        f"**Target:** {inline(target)}  ",
         f"**Target type:** {target_type}  ",
         f"**Date:** {date_str}  ",
         f"**Recipe:** {recipe_name}  ",
@@ -848,7 +848,7 @@ def _build_report(
         elif state == StepState.EMPTY:
             lines.append("> ⚠ Not checked: the tool returned no output.")
         else:
-            lines.append(f"> ⚠ Not checked: {failure_text(output)}")
+            lines.append(f"> ⚠ Not checked: {inline(failure_text(output))}")
 
         lines.append("")
         lines.append("---")

@@ -383,4 +383,4 @@ def target_of(tool_input: object) -> str:
     # search_type says what the target is; it is never the target.
     values = [v for k, v in tool_input.items() if k != "search_type"] if isinstance(tool_input, dict) else [tool_input]
     first = next((v for v in values if isinstance(v, str) and v.strip()), "")
-    return re.sub(r"[\s()*,;#]+", " ", first).strip()[:80]
+    return re.sub(r"[\s()*,;#<>`]+", " ", first).strip()[:80]
