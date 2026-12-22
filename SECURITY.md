@@ -72,7 +72,7 @@ We will keep you informed at each step. If you have not heard back within 72 hou
 
 ### Out of scope
 
-- **The retired public demo** — `demo.openosint.tech` was shut down on 2026-11-14 and now only redirects to the OpenOSINT Cloud app. Reports about it are not accepted.
+- **The retired public demo** — `demo.openosint.tech` has redirected to the OpenOSINT Cloud app since 2026-11-14. The demo stayed reachable at its herokuapp address until 2026-12-22, when it was switched off. Reports about it are not accepted.
 - **Third-party APIs (Shodan, VirusTotal, Censys, IP2Location, etc.)** — OpenOSINT is a BYOK (bring your own key) tool. When you run it yourself, your API keys go directly from your environment to the respective APIs and never touch OpenOSINT's servers. (Keys you store in the hosted service are kept there, encrypted; see the [privacy policy](legal/PRIVACY_POLICY.md).) Vulnerabilities in those upstream services should be reported to those providers.
 - Social-engineering attacks against maintainers
 - Denial-of-service attacks against the OpenOSINT Cloud service or its hosts
