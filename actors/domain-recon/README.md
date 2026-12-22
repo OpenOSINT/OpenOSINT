@@ -158,7 +158,7 @@ Example prompt: *"Check example.com's email-spoofing grade and RDAP registration
 
 | Actor | Give it | Get back | Price |
 |---|---|---|---|
-| [OpenOSINT Email Recon](https://apify.com/complete_analogy/openosint-email-recon?utm_source=apify&utm_medium=actor-readme&utm_campaign=domain-recon-crosssell) | an email address | which of 9 services it is registered on | from $0.015/run |
+| [OpenOSINT Email Recon](https://apify.com/complete_analogy/openosint-email-recon?utm_source=apify&utm_medium=actor-readme&utm_campaign=domain-recon-crosssell) | an email address | which of 9 services it is registered on | pay per account found |
 | [OpenOSINT Username Recon](https://apify.com/complete_analogy/openosint-username-recon?utm_source=apify&utm_medium=actor-readme&utm_campaign=domain-recon-crosssell) | a username | every platform where it's registered, false positives filtered out | $0.04/username |
 
 Chain them in one investigation: pull a domain from a discovered email's provider, or check the usernames found in a WHOIS/RDAP registrant history against Username Recon.
