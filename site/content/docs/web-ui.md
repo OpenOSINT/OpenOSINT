@@ -61,6 +61,8 @@ Setting it means you choose to serve credentialed lookups to whoever your revers
 
 Saving keys, enabling active tools and accepting or rejecting pairs on the `/graph` page work without a token only if `OPENOSINT_SETUP_TOKEN` is not set, in a browser on the same computer, with no proxy in between and on an instance that is not restricted. Once `OPENOSINT_SETUP_TOKEN` is set, every browser must send it, also one on the same computer: enter it when the page asks, or send it as `X-Setup-Token`. Set it whenever a proxy is in front of OpenOSINT: a proxy that sends none of the headers above cannot be told apart from a local browser, and the token still protects your settings.
 
+In releases after 2.43.1, reading the stored graph (the `/graph` page and the `GET /api/graph/*` routes) also needs the token once it is set, under the same rule. Without a token, everyone your trusted proxy relays can read the graph.
+
 **LeakCheck is the exception.** Its results may not be served to other people, so with `OPENOSINT_TRUSTED_PROXY=true` the server's `LEAKCHECK_API_KEY` is never used for a web request, even one you make yourself on the same computer. In the web UI `search_leakcheck` then runs without a key: email and username searches work, phone and domain searches are refused with a message that says why. To run those, do one of the following:
 
 - Send your own key with the request. A LeakCheck key saved in the page's Settings is stored on the server, so it is not used either. Call the API: `POST /api/run/search_leakcheck` with `{"input": "example.com", "api_keys": {"LEAKCHECK_API_KEY": "your-key"}}`.
@@ -74,7 +76,7 @@ LeakCheck does permit an organisation to use its own key behind its own reverse 
 docker compose up --build
 ```
 
-The container publishes `127.0.0.1:8080` only. A browser reaches the container over the Docker network, so it cannot save keys by default. Set the keys in your compose environment or `.env`, or set `OPENOSINT_SETUP_TOKEN` to a long random string and enter it in the UI's key panel. The review buttons on the `/graph` page ask for the same token.
+The container publishes `127.0.0.1:8080` only. A browser reaches the container over the Docker network, so it cannot save keys by default. Set the keys in your compose environment or `.env`, or set `OPENOSINT_SETUP_TOKEN` to a long random string and enter it in the UI's key panel. The `/graph` page asks for the same token: for the review buttons and, in releases after 2.43.1, to show the graph.
 
 To use [Ollama](https://ollama.com) on the same computer, put this line in `.env` next to `docker-compose.yml`. Inside the container `localhost` is the container itself.
 
