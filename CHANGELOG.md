@@ -9,6 +9,19 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.43.2] — 2026-12-22
+
+Update if you create reports with `openosint playbook`, `openosint multi` or the interactive REPL, above all for targets that you did not write yourself. The details are in the project's [security advisories](https://github.com/OpenOSINT/OpenOSINT/security/advisories).
+
+### Fixed
+- PDF reports: headings are escaped like the rest of the text. A heading with markup in it no longer changes the PDF or stops it from being created.
+- Markdown reports: targets, and text that comes from a source (page titles, WHOIS and DNS values, error messages), are written as text. They can no longer add HTML, images or links of their own, or end a code block early.
+- Markdown reports: only `http` and `https` addresses become links.
+
+### Changed
+- In report files, `<`, `>`, `[`, `]`, `|`, `` ` `` and `\` in such text now have a backslash before them. Markdown viewers do not show it; the PDF does.
+- `SECURITY.md`, the privacy policy and the demo pages say when the public demo was switched off: `demo.openosint.tech` has redirected since 2026-11-14, and the demo itself ran until 2026-12-22.
+
 ## [2.43.1] — 2026-12-21
 
 Security release. Update if you run the web UI behind a proxy, with `--allow-remote` or in demo mode, or if you use the lookup tools with input that you did not write yourself (an AI agent, the MCP server, an API). The details are in the project's [security advisories](https://github.com/OpenOSINT/OpenOSINT/security/advisories).
