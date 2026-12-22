@@ -39,6 +39,9 @@ Security release. Update if you run the web UI behind a proxy, with `--allow-rem
 - Web UI: "Save" in the OpenAI settings and the active-tools switch send the setup token. When the server refuses, the page shows its reason, and the switch goes back to its real state.
 - Website: on the sponsors page, the LeakCheck and TestMu AI logos could not be read by visitors whose system is in dark mode.
 
+### Tests
+- The test suite no longer reads the user's own settings, and it blocks outbound network calls.
+
 ## [2.43.0] — 2026-12-21
 
 ### Added
