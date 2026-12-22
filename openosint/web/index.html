@@ -1977,10 +1977,6 @@ document.addEventListener('alpine:init', () => {
     async saveOpenai() {
       this.openaiTestResult = 'Saving...';
       this.openaiTestOk = false;
-      // Persist to localStorage (per-request payload) AND to the server .env so
-      // the configuration survives reloads and is used as the env default.
-      this.settings.chatModel = 'openai';
-      this.saveLocalSettings();
       const body = {};
       if ((this.settings.openaiBaseUrl || '').trim()) body.OPENAI_BASE_URL = this.settings.openaiBaseUrl.trim();
       if ((this.settings.openaiModel   || '').trim()) body.OPENAI_MODEL    = this.settings.openaiModel.trim();
@@ -1998,6 +1994,9 @@ document.addEventListener('alpine:init', () => {
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.message || 'Save failed');
         if (d.rejected?.includes('OPENAI_BASE_URL')) throw new Error(d.message || 'Not saved: the Base URL is not a valid address.');
+        // Persist to localStorage only after the server accepts the address.
+        this.settings.chatModel = 'openai';
+        this.saveLocalSettings();
         this.openaiTestOk = true; this.openaiTestResult = 'Saved';
         await this.fetchHealth();
         setTimeout(() => { if (this.openaiTestResult === 'Saved') this.openaiTestResult = ''; }, 3000);
