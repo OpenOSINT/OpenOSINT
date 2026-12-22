@@ -9,6 +9,7 @@ import pytest
 from markdown_it import MarkdownIt
 
 from openosint import multi_target
+from openosint.markdown_text import code, inline
 from openosint.pdf_report import generate_pdf_report
 from openosint.playbooks import runner
 from openosint.playbooks.loader import load_recipe
@@ -92,6 +93,60 @@ def _assert_only_text(markdown):
 
 def _report(target, tool="search_dns", output="", state=StepState.SUCCESS):
     return runner._build_report("L", "r", "domain", target, "d", [("s", tool, state, output)], "", "", {"s": ("S", tool)})
+
+
+def _multi_summary(target):
+    return multi_target._build_summary([(target, SimpleNamespace(report="R", content="R", error=""))], "d")
+
+
+@pytest.fixture
+def readable_pdf(monkeypatch):
+    """Page text is stored uncompressed, so a test can look for it in the file."""
+    from reportlab import rl_config
+
+    monkeypatch.setattr(rl_config, "pageCompression", 0)
+
+
+async def test_playbook_title_has_no_backslashes_in_the_pdf(tmp_path, readable_pdf):
+    pdf = await _pdf(tmp_path, _report("a[b]_c_*d*"))
+    assert b" a[b]_c_*d*) Tj" in pdf.read_bytes()
+
+
+async def test_multi_target_heading_has_no_backslashes_in_the_pdf(tmp_path, readable_pdf):
+    pdf = await _pdf(tmp_path, _multi_summary("a[b]_c_*d*"))
+    assert b"(a[b]_c_*d*) Tj" in pdf.read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("markdown", "shown"),
+    [
+        (inline(r"a\[b]<i>|~`c"), r"a\[b]<i>|~`c"),
+        (r"\# a", "# a"),
+        (r"C:\dir", r"C:\dir"),
+        (code("a|b\\[c]"), r"`a|b\[c]`"),
+        (r"\[a\] `\[b\]` \[c\]", r"[a] `\[b\]` [c]"),
+        ("```\n" + r"\[a\]" + "\n```", r"\[a\]"),
+        (r"\&lt;img\&gt;", "&lt;img&gt;"),
+    ],
+)
+def test_pdf_text_reads_markdown_escapes(markdown, shown):
+    from reportlab.lib.styles import getSampleStyleSheet
+
+    from openosint import pdf_report
+
+    story = pdf_report._build_pdf_story(markdown, pdf_report._build_pdf_styles(getSampleStyleSheet()), "d")
+    assert story[-1].getPlainText() == shown
+
+
+@pytest.mark.parametrize("build", [_report, _multi_summary])
+async def test_escaped_img_stays_text_in_the_pdf(tmp_path, picture, web_hits, readable_pdf, build):
+    for source in (picture, web_hits.url, "/no/such/file.png"):
+        pdf = await _pdf(tmp_path, build(f'<img src="{source}" width="8" height="8"/>'))
+        assert pdf is not None
+        assert IMAGE_MARK not in pdf.read_bytes()
+        assert b"<) Tj (img src=" in pdf.read_bytes()  # reportlab ends a piece of text after "<"
+        pdf.unlink()
+    assert web_hits.paths == []
 
 
 @pytest.mark.parametrize("target", [HOSTILE, "a\n\n" + HOSTILE, "a\\" + HOSTILE])
