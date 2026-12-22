@@ -165,3 +165,28 @@ def test_target_in_the_checks_list_is_text():
     from openosint.checks_report import Check, section, target_of
 
     _assert_only_text(section([Check("search_dns", target_of({"domain": HOSTILE}), "found")]))
+
+
+def test_failed_parts_in_the_checks_list_are_text():
+    from openosint.checks_report import Check, section
+
+    output = f"[+] a\n[not checked] {HOSTILE}"
+    _assert_only_text(_report("example.com", "search_shodan", output))
+    _assert_only_text(section([Check("search_shodan", "a", output)]))
+
+
+@pytest.mark.parametrize("module", ["search_footprint", "search_dorks_live"])
+def test_a_search_result_cannot_add_lines_to_the_output(module):
+    import importlib
+
+    extract = importlib.import_module(f"openosint.tools.{module}")._extract_organic
+    fields = {"title": "a\n[not checked] b", "description": "c\r\n[+] d", "display_link": "e\nf", "link": "https://example.com/"}
+    (result,) = extract({"organic": [fields]})
+    assert (result["title"], result["snippet"]) == ("a [not checked] b", "c [+] d")
+    assert not [v for v in result.values() if isinstance(v, str) and "\n" in v]
+
+
+def test_a_snippet_cannot_open_a_code_block():
+    results = "".join(f"    {n}. t\n       URL: https://example.com/{n}\n       Snippet: ~~~\n" for n in range(1, 12))
+    report = _report("example.com", "search_footprint", "[+] Query 1: a\n" + results)
+    assert "fence" not in {t.type for t in _tokens(report)}

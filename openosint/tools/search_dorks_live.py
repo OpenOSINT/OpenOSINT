@@ -38,7 +38,7 @@ from openosint.brightdata_response import (
 )
 from openosint.settings_catalog import missing_from, missing_keys_message
 from openosint.tools.exceptions import OSINTError
-from openosint.utils import network_reason
+from openosint.utils import network_reason, one_line
 from openosint.tools.generate_dorks import _DORK_TEMPLATES
 
 logger = logging.getLogger(__name__)
@@ -137,8 +137,8 @@ def _extract_organic(data: dict) -> list[dict]:
     organic = data.get("organic", [])
     results = []
     for item in organic[:5]:
-        title = item.get("title", "")
-        snippet = item.get("description", "") or item.get("snippet", "")
+        title = one_line(item.get("title"))
+        snippet = one_line(item.get("description") or item.get("snippet"))
         results.append({"title": title, "url": _clean_link(item), "snippet": snippet})
     return results
 

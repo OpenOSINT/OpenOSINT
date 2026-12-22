@@ -54,6 +54,11 @@ def attribution_line(tool: str) -> str:
     return f"Results via {tool} ({_UPSTREAM_URLS[tool]})"
 
 
+def one_line(value: object) -> str:
+    """A field of a source on one line: a line break in it could pass for a line of our own output."""
+    return " ".join(str(value or "").split())
+
+
 def network_reason(exc: BaseException) -> str:
     """Why a request failed, in plain words. The library's own text is never shown or logged: it can repeat the key."""
     logger.debug("Request failed: %s", type(exc).__name__)

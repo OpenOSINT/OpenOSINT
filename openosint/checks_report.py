@@ -276,7 +276,9 @@ def group_check(entry: str, outcome: Outcome, failed_parts: list[str]) -> dict[s
     name = {Outcome.FOUND: "Found", Outcome.NOT_FOUND: "Nothing found", Outcome.NOT_CHECKED: "Failed"}[outcome]
     if not failed_parts:
         return {name: [entry]}
-    reasons = ", ".join(part.replace(";", ",").rstrip(".") for part in failed_parts)
+    # Dropped, not escaped: checks_from_text reads this list back, and the web chat would show a backslash.
+    plain = [" ".join(re.sub(r"[<>\[\]`\\]", " ", part).split()) for part in failed_parts]
+    reasons = ", ".join(part.replace(";", ",").rstrip(".") for part in plain)
     return {name: [f"{entry}, incomplete"], "Failed": [f"{entry}: {reasons}"]}
 
 

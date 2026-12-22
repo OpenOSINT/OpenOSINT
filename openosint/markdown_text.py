@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from urllib.parse import quote
 
-_SPECIAL = re.compile(r"[\\`<>\[\]|]")
+_SPECIAL = re.compile(r"[\\`~<>\[\]|]")
 _NOT_IN_A_LINK = re.compile(r"[\s()<>\\|\[\]`]")
 
 

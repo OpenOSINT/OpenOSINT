@@ -36,7 +36,7 @@ from openosint.brightdata_response import classify, status_hint
 from openosint.regexes import detect_entity_kind
 from openosint.settings_catalog import missing_from, missing_keys_message
 from openosint.tools.exceptions import OSINTError
-from openosint.utils import network_reason
+from openosint.utils import network_reason, one_line
 
 logger = logging.getLogger(__name__)
 
@@ -118,16 +118,16 @@ def _fetch_serp(url: str, api_key: str, zone: str, timeout: int) -> dict:
 def _extract_organic(data: dict) -> list[dict]:
     results = []
     for rank, item in enumerate(data.get("organic", [])[:5], start=1):
-        link = item.get("link", "") or item.get("url", "")
+        link = one_line(item.get("link") or item.get("url"))
         if not link:
             continue
         results.append(
             {
                 "rank": rank,
-                "title": item.get("title", ""),
+                "title": one_line(item.get("title")),
                 "url": link,
-                "display_url": item.get("display_link", "") or urlparse(link).netloc,
-                "snippet": (item.get("description", "") or item.get("snippet", ""))[:200],
+                "display_url": one_line(item.get("display_link")) or urlparse(link).netloc,
+                "snippet": one_line(item.get("description") or item.get("snippet"))[:200],
             }
         )
     return results
