@@ -93,7 +93,7 @@
 </ul>
 <p><b>Purposes and legal bases (GDPR Art. 6):</b> providing the Service and processing payments &mdash; performance of a contract; security, abuse prevention, and metering &mdash; legitimate interests; legal and tax compliance &mdash; legal obligation.</p>
 <p><b>Data about third parties in queries:</b> a result may include personal data about a third party. For that data <b>you are the data controller</b>, responsible for your lawful basis and for honoring data-subject rights. We process it on your behalf transiently to return the result to you.</p>
-<p><b>Recipients:</b> <b>Gumroad</b> (digital-product payments), <b>Heroku</b> (Cloud API hosting and its Postgres database), <b>IP2Location</b> (a sponsored lookup where we do hold and use our own key on your behalf &mdash; the one exception to the BYOK model above), <b>Formspree</b> (waitlist form submissions), and <b>GitHub</b>/<b>Google</b> (OAuth identity providers for dashboard sign-in only, not query content). A current, detailed list is available at <a href="/subprocessors/">openosint.tech/subprocessors</a>. Where data is transferred outside the EEA, we rely on appropriate safeguards such as Standard Contractual Clauses.</p>
+<p><b>Recipients:</b> <b>Gumroad</b> (digital-product payments), <b>Heroku</b> (Cloud API hosting and its Postgres database), <b>IP2Location</b> (an integration partner lookup, with API access provided in kind, where we do hold and use our own key on your behalf &mdash; the one exception to the BYOK model above), <b>Formspree</b> (waitlist form submissions), and <b>GitHub</b>/<b>Google</b> (OAuth identity providers for dashboard sign-in only, not query content). A current, detailed list is available at <a href="/subprocessors/">openosint.tech/subprocessors</a>. Where data is transferred outside the EEA, we rely on appropriate safeguards such as Standard Contractual Clauses.</p>
 <p><b>Retention:</b> account and billing records are kept as required for legal/tax purposes. Usage metadata &mdash; the redacted identifier, tool name, timing, and status described above &mdash; is retained for 365 days (12 months) and then deleted or anonymized; this figure is pinned in code at <code>cloud/config.py:USAGE_METADATA_RETENTION_DAYS</code> specifically so it cannot silently drift from what this policy states. <b>Open item:</b> whether the underlying Heroku log-drain for this application is actually configured to this figure has not been verified against this repository &mdash; it is an account-level setting outside version control. Stored BYOK credentials are deleted when you remove them or close your account. Waitlist signups are deleted if OpenOSINT Cloud has not launched within 12 months of signup; you may request removal at any time via <a href="mailto:commercial@openosint.tech">commercial@openosint.tech</a>.</p>
 </div>
 
@@ -139,7 +139,7 @@
       <div class="foot-brand">
         <p class="name">OpenOSINT</p>
         <p>For authorised research and investigation only. Passive does not mean anonymous.</p>
-        <p>Part of Microsoft for Startups. Sponsored by IP2Location, TestMu AI and LeakCheck.</p>
+        <p>Part of Microsoft for Startups. Sponsored by TestMu AI and LeakCheck.</p>
       </div>
       <div class="foot-cols">
         <nav aria-label="Product">

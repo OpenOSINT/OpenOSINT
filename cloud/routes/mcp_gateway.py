@@ -131,7 +131,7 @@ async def search_ip(target: str) -> str:
 
 @_mcp.tool(description=(
     "Enhanced IP intelligence: geolocation, ISP, VPN/Proxy/Tor/datacenter detection, "
-    "threat score. Sponsored by IP2Location.io — server key included, no setup required."
+    "threat score. Server key included, no setup required."
 ))
 async def search_ip2location(target: str) -> str:
     """target: IPv4 or IPv6 address (e.g. 8.8.8.8)"""

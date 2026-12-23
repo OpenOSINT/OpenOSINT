@@ -7,7 +7,6 @@ geolocation, ISP, ASN, and detection of VPN, proxy, Tor exit nodes,
 and datacenter hosting.
 
 Requires IP2LOCATION_API_KEY environment variable.
-Sponsored integration.
 """
 
 from __future__ import annotations
@@ -150,7 +149,7 @@ async def run_ip2location_osint(
     Retrieve enhanced IP intelligence via the IP2Location.io API.
 
     Returns geolocation, ISP, ASN, and detects VPN, proxy, Tor exit nodes,
-    and datacenter hosting. Sponsored integration.
+    and datacenter hosting.
 
     Requires ``IP2LOCATION_API_KEY`` environment variable.
 

@@ -11,11 +11,11 @@ A **Featured Integration** sponsor is the recommended, default provider for one 
 | GitHub stars | ![GitHub stars](https://img.shields.io/github/stars/OpenOSINT/OpenOSINT?style=flat-square) | live |
 | GitHub forks | ![GitHub forks](https://img.shields.io/github/forks/OpenOSINT/OpenOSINT?style=flat-square) | live |
 | PyPI downloads / month | ![PyPI downloads](https://img.shields.io/pypi/dm/openosint?style=flat-square&label=PyPI%20downloads) | live |
-| GitHub repo views (14-day, GitHub's max window) | 4,958 total / 2,375 unique | [`data/metrics/2026-07-25.json`](data/metrics/2026-07-25.json) |
-| GitHub repo clones (14-day) | 831 total / 529 unique | [`data/metrics/2026-07-25.json`](data/metrics/2026-07-25.json) |
+| GitHub repo views (14-day, GitHub's max window) | 2,955 total / 1,619 unique visitors | GitHub traffic, 2026-12-23 |
+| GitHub repo clones (14-day) | 4,374 total / 1,353 unique cloners | GitHub traffic, 2026-12-23 |
 | MCP Registry | Published — `io.github.OpenOSINT/openosint` | — |
 
-We don't run site analytics, so there's no "website visits" figure — GitHub's own traffic numbers above are the real proxy. Snapshot dated 2026-07-25; a fresh one lands weekly at [`data/metrics/`](data/metrics/) via [`scripts/sponsor_metrics.py`](scripts/sponsor_metrics.py).
+We don't run site analytics, so there's no "website visits" figure — GitHub's own traffic numbers above are the real proxy. Snapshot dated 2026-12-23; a fresh one lands weekly at [`data/metrics/`](data/metrics/) via [`scripts/sponsor_metrics.py`](scripts/sponsor_metrics.py).
 
 Who's behind those numbers: security researchers and pentesters evaluating IP intelligence, breach data, and proxy-detection APIs; OSINT practitioners building investigation workflows; developers wiring intelligence tools into automated pipelines and AI agents; red teams and SOC analysts running the MCP server against Claude or Ollama. They arrive **motivated** — already running an OSINT framework, actively choosing a data provider — not general blog traffic.
 
@@ -37,7 +37,7 @@ Fiscal host: Open Collective / Open Source Collective — [opencollective.com/op
 - Sponsor badge in the README badge row
 - "Featured (sponsored)" label, listed first in the Integrations table
 - CLI startup banner on every `openosint` invocation
-- Tool documentation page, sponsor-labeled, with a direct API-key sign-up link — see [docs/integrations/](docs/integrations/index.md) for the live examples (IP2Location.io, LeakCheck)
+- Tool documentation page, sponsor-labeled, with a direct API-key sign-up link — see [docs/integrations/](docs/integrations/index.md) for a live example (LeakCheck)
 - Web UI settings panel — Featured integrations list
 - `openosint sponsors` CLI subcommand output
 - MCP Registry listing credit
@@ -59,7 +59,7 @@ This is the core mechanic: **one sponsor per category, full stop.** A taken cate
 |----------|--------|
 | Breach / Compromised-Credential Data | TAKEN — LeakCheck |
 | Email / Identity Lookup | **OPEN** |
-| IP Geolocation & Threat Intelligence | TAKEN — IP2Location.io |
+| IP Geolocation & Threat Intelligence | **OPEN** |
 
 Your product doesn't map to a category above? Email us — new categories get created alongside a new live tool integration, not as a naming exercise.
 
@@ -75,7 +75,7 @@ Your product doesn't map to a category above? Email us — new categories get cr
 2. Custom terms, multi-year contracts, or invoicing: email [commercial@openosint.tech](mailto:commercial@openosint.tech?subject=OpenOSINT%20Sponsorship%20Inquiry).
 3. Once payment is confirmed we'll ask for a logo, tagline, sign-up URL, and API-key docs — placement typically ships within a few days.
 
-Current sponsors: **[IP2Location.io](https://www.ip2location.io)** (IP Geolocation & Threat Intelligence), **[LeakCheck](https://leakcheck.io/?from=gh_openosint)** (Breach / Compromised-Credential Data)
+Current sponsors: **[TestMu AI](https://www.testmuai.com/?utm_source=openosint&utm_medium=opensourcecollab)**, **[LeakCheck](https://leakcheck.io/?from=gh_openosint)** (Breach / Compromised-Credential Data)
 
 ---
 

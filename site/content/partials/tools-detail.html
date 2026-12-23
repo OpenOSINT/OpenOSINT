@@ -140,7 +140,7 @@
 
 <h2 id="search_ip2location"><code>search_ip2location</code></h2>
 <div class="indent">
-<p>Queries the <a href="https://www.ip2location.io" target="_blank" rel="noopener">IP2Location.io</a> API (sponsored integration). Returns geolocation to city level, ISP, ASN, domain, and &mdash; on the Security Plan &mdash; VPN, proxy, Tor exit node, and datacenter classification.</p>
+<p>Queries the <a href="https://www.ip2location.io" target="_blank" rel="noopener">IP2Location.io</a> API. Returns geolocation to city level, ISP, ASN, domain, and &mdash; on the Security Plan &mdash; VPN, proxy, Tor exit node, and datacenter classification.</p>
 <p><b>MCP parameter:</b> <code>ip</code> (string &mdash; IPv4 or IPv6) &nbsp;|&nbsp; <b>Requires:</b> <code>IP2LOCATION_API_KEY</code></p>
 <p><b>CLI:</b> <code>openosint ip2location &lt;address&gt; [-t &lt;seconds&gt;]</code></p>
 <pre>$ openosint ip2location 8.8.8.8
@@ -259,13 +259,13 @@ This domain is for use in illustrative examples in documents.</pre>
 <h2 id="integrations">Integrations</h2>
 <table>
 <tr><th>Service</th><th>Tool</th><th>Tier</th><th>Auth</th></tr>
-<tr><td><a href="https://www.ip2location.io" target="_blank" rel="noopener">IP2Location.io</a></td><td><code>search_ip2location</code></td><td>Featured (sponsored)</td><td>API key, free tier</td></tr>
 <tr><td><a href="https://leakcheck.io/?from=gh_openosint" target="_blank" rel="noopener sponsored">LeakCheck</a></td><td><code>search_leakcheck</code></td><td>Featured (sponsored)</td><td>None for email and username; API key, paid, for records</td></tr>
 <tr><td><a href="https://www.abuseipdb.com" target="_blank" rel="noopener">AbuseIPDB</a></td><td><code>search_abuseipdb</code></td><td>Community</td><td>API key, free tier</td></tr>
 <tr><td><a href="https://censys.io" target="_blank" rel="noopener">Censys</a></td><td><code>search_censys</code></td><td>Community</td><td>API key, free tier</td></tr>
 <tr><td><a href="https://github.com" target="_blank" rel="noopener">GitHub</a></td><td><code>search_github</code></td><td>Community</td><td>Token optional</td></tr>
 <tr><td><a href="https://haveibeenpwned.com" target="_blank" rel="noopener">HaveIBeenPwned</a></td><td><code>search_breach</code></td><td>Community</td><td>API key, paid</td></tr>
 <tr><td><a href="https://github.com/megadose/holehe" target="_blank" rel="noopener">holehe</a></td><td><code>search_email</code></td><td>Community</td><td>None, local binary</td></tr>
+<tr><td><a href="https://www.ip2location.io" target="_blank" rel="noopener">IP2Location.io</a></td><td><code>search_ip2location</code></td><td>Community</td><td>API key, free tier</td></tr>
 <tr><td><a href="https://ipinfo.io" target="_blank" rel="noopener">ipinfo.io</a></td><td><code>search_ip</code></td><td>Community</td><td>Token optional</td></tr>
 <tr><td><a href="https://github.com/sundowndev/phoneinfoga" target="_blank" rel="noopener">phoneinfoga</a></td><td><code>search_phone</code></td><td>Community</td><td>None, local binary</td></tr>
 <tr><td><a href="https://psbdmp.ws" target="_blank" rel="noopener">psbdmp.ws</a></td><td><code>search_paste</code></td><td>Community</td><td>None</td></tr>

@@ -6,7 +6,7 @@ description: Every external party that receives query content or credentials fro
 ---
 <h1 id="intro">SUB-PROCESSORS</h1>
 <div class="indent">
-<p>This page covers the surface the operator directly hosts and controls: <b>OpenOSINT Cloud</b> (the paid API). The public demo was switched off on 2026-12-22 and is no longer covered: <code>demo.openosint.tech</code> has redirected to the OpenOSINT Cloud app since 2026-11-14, but the demo stayed reachable at its herokuapp address until 2026-12-22. This page lists every external party that receives query content, result content, credentials, or personal data when you use OpenOSINT Cloud, built directly from the deployed code and infrastructure configuration rather than from a general description of the product. This list is referenced in our <a href="/privacy/">Privacy Policy</a> (&sect;5). Last updated: 2026-12-22.</p>
+<p>This page covers the surface the operator directly hosts and controls: <b>OpenOSINT Cloud</b> (the paid API). The public demo was switched off on 2026-12-22 and is no longer covered: <code>demo.openosint.tech</code> has redirected to the OpenOSINT Cloud app since 2026-11-14, but the demo stayed reachable at its herokuapp address until 2026-12-22. This page lists every external party that receives query content, result content, credentials, or personal data when you use OpenOSINT Cloud, built directly from the deployed code and infrastructure configuration rather than from a general description of the product. This list is referenced in our <a href="/privacy/">Privacy Policy</a> (&sect;5). Last updated: 2026-12-23.</p>
 <p>The website openosint.tech uses Cloudflare Web Analytics, which is cookieless and does no cross-site tracking. It collects the page URL, referrer, browser and device type and country, and is processed by Cloudflare, Inc.</p>
 <p>If you self-host OpenOSINT (the open-source CLI, MCP server, or local web UI) with your own API keys, this page does not apply to that use — you are the controller for that processing, and your relationship with whichever providers you configure is your own. See our <a href="/privacy/">Privacy Policy</a> (&sect;3).</p>
 </div>
@@ -39,7 +39,7 @@ description: Every external party that receives query content or credentials fro
 <tr>
   <td><b>IP2Location</b></td>
   <td>OpenOSINT Cloud only</td>
-  <td>IP address submitted to <code>search_ip2location</code>. This is a sponsored, platform-tier lookup by design — the operator's own key is used for every Cloud customer, not BYOK (see <code>cloud/key_sources.py</code>).</td>
+  <td>IP address submitted to <code>search_ip2location</code>. This is an integration partner, platform-tier lookup by design, with API access provided in kind — the operator's own key is used for every Cloud customer, not BYOK (see <code>cloud/key_sources.py</code>).</td>
   <td>Malaysia / USA</td>
   <td>Standard Contractual Clauses (SCCs)</td>
 </tr>

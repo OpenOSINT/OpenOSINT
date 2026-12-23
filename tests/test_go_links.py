@@ -1,4 +1,4 @@
-"""data/go_links.json must point every go.openosint.tech slug at the exact sponsors.json URL."""
+"""data/go_links.json must point every go.openosint.tech slug at the exact sponsor or partner URL."""
 
 from __future__ import annotations
 
@@ -10,6 +10,8 @@ import requests
 
 ROOT = Path(__file__).parent.parent
 _SLUG_TO_SPONSOR = {"ip2location": "IP2Location.io", "testmu": "TestMu AI", "leakcheck": "LeakCheck"}
+# An integration partner, not a sponsor, so not in sponsors.json. All its slugs stay: published READMEs link to them.
+_PARTNER_URLS = {"IP2Location.io": "https://www.ip2location.io/?utm_source=openosint&utm_medium=readme&utm_campaign=ip2location"}
 _PLACEMENTS = {"readme-badge", "readme-card", "site-block", "sponsors-page"}
 
 
@@ -33,7 +35,7 @@ def test_go_links_cover_every_sponsor_and_placement():
 
 def test_go_link_targets_match_sponsors_json_exactly():
     sponsors = json.loads((ROOT / "openosint" / "sponsors.json").read_text(encoding="utf-8"))
-    sponsor_urls = {s["name"]: s["url"] for s in sponsors}
+    sponsor_urls = {**_PARTNER_URLS, **{s["name"]: s["url"] for s in sponsors}}
     wrong = {
         slug: target
         for slug, target in _table().items()

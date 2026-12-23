@@ -111,7 +111,6 @@ SETTINGS: tuple[SettingKey, ...] = (
         GROUP_TOOLS,
         _IP2LOCATION_URL,
         used_by=("search_ip2location",),
-        note="Sponsor of OpenOSINT.",
     ),
     SettingKey(
         "CENSYS_API_ID",

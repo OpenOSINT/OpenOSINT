@@ -9,6 +9,12 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- IP2Location.io is now credited as an integration partner that provides API access in kind. It is not a paid sponsor, so its sponsor placements are gone: the README badge and card, the CLI banner, `openosint sponsors`, `/api/sponsors`, the web UI's "Featured integrations" list, the website footer and cards, and the "sponsored" labels. `search_ip2location`, its settings and its integration guide work as before.
+- The sponsor category "IP Geolocation & Threat Intelligence" is open.
+- `SPONSORSHIP.md` and the sponsors page show GitHub traffic as of 2026-12-23. The sponsors page shows the current star and fork counts, and `SPONSORSHIP.md` names TestMu AI as a current sponsor.
+- The privacy policy and the subprocessors page call IP2Location an integration partner instead of a sponsored lookup. What is sent, to whom and why is unchanged.
+
 ## [2.43.3] — 2026-12-22
 
 Update if other people reach your web UI through a proxy with `OPENOSINT_TRUSTED_PROXY=true`, and set `OPENOSINT_SETUP_TOKEN`.
