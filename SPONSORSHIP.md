@@ -75,7 +75,7 @@ Your product doesn't map to a category above? Email us — new categories get cr
 2. Custom terms, multi-year contracts, or invoicing: email [commercial@openosint.tech](mailto:commercial@openosint.tech?subject=OpenOSINT%20Sponsorship%20Inquiry).
 3. Once payment is confirmed we'll ask for a logo, tagline, sign-up URL, and API-key docs — placement typically ships within a few days.
 
-Current sponsors: **[LeakCheck](https://leakcheck.io/?from=gh_openosint)** (Breach / Compromised-Credential Data)
+Current sponsors: **[TestMu AI](https://www.testmuai.com/?utm_source=openosint&utm_medium=opensourcecollab)**, **[LeakCheck](https://leakcheck.io/?from=gh_openosint)** (Breach / Compromised-Credential Data)
 
 ---
 
