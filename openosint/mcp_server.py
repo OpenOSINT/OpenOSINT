@@ -273,7 +273,7 @@ def _all_tools() -> list[Tool]:
             description=(
                 "Enhanced IP intelligence using IP2Location Security Plan. "
                 "Returns geolocation, ISP, ASN, and detects VPN, proxy, Tor exit nodes, "
-                "and datacenter hosting. Sponsored integration. "
+                "and datacenter hosting. "
                 "Uses IP2LOCATION_API_KEY env var."
             ),
             inputSchema=_with_json(

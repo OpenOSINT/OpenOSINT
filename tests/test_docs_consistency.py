@@ -148,10 +148,9 @@ def test_no_retired_product_promotion():
     assert not hits, "retired product promotion found:\n" + "\n".join(hits)
 
 
-# IP2Location, TestMu AI and LeakCheck are paid, active sponsors: their placements on the
+# TestMu AI and LeakCheck are paid, active sponsors: their placements on the
 # home page and in the README must survive any future cleanup.
 _SPONSOR_MARKERS = {
-    "IP2Location": ["IP2Location", "https://go.openosint.tech/ip2location/", "ip2location-logo.png"],
     "TestMu AI": ["TestMu AI", "https://go.openosint.tech/testmu/", "testmu-ai.svg"],
     "LeakCheck": ["LeakCheck", "https://go.openosint.tech/leakcheck/", "leakcheck-logo-on-light.svg"],
 }
@@ -170,6 +169,20 @@ def test_home_and_readme_keep_sponsor_placements():
         if marker not in text
     ]
     assert not missing, "sponsor placement(s) removed:\n" + "\n".join(missing)
+
+
+def test_ip2location_is_credited_as_an_in_kind_partner_and_never_as_a_sponsor():
+    from openosint.sponsors import load_sponsors
+
+    assert not [s["name"] for s in load_sponsors() if "IP2Location" in s["name"]]
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    home = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    for text in (readme, home):
+        assert text.count("https://go.openosint.tech/ip2location/") == 1
+        assert "provides API access in kind" in text and "ip2location-logo.png" not in text
+    paths = [ROOT / "README.md", ROOT / "SPONSORSHIP.md", *(ROOT / "docs").rglob("*.html")]
+    claim = re.compile(r"sponsored by[^.\n]*IP2Location|TAKEN[^\n]*IP2Location|IP2Location[^\n]*\(sponsored", re.IGNORECASE)
+    assert not [str(p.relative_to(ROOT)) for p in paths if claim.search(p.read_text(encoding="utf-8"))]
 
 
 # ---------------------------------------------------------------------------

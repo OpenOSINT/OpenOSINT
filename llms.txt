@@ -37,7 +37,7 @@ Claude Desktop / Cursor: `{"mcpServers": {"openosint": {"command": "uvx", "args"
 - `search_shodan` — open ports, banners, and CVEs from Shodan (requires SHODAN_API_KEY)
 - `search_virustotal` — file/URL/IP verdicts from 70+ antivirus engines (requires VIRUSTOTAL_API_KEY)
 - `search_censys` — internet-facing infrastructure and certificate search (requires CENSYS_API_ID + CENSYS_SECRET)
-- `search_ip2location` — enhanced IP intelligence: geolocation, ISP, VPN/Proxy/Tor/datacenter flags, sponsored (requires IP2LOCATION_API_KEY)
+- `search_ip2location` — enhanced IP intelligence: geolocation, ISP, VPN/Proxy/Tor/datacenter flags (requires IP2LOCATION_API_KEY)
 - `search_abuseipdb` — IP abuse confidence score, reports, country, ISP (requires ABUSEIPDB_API_KEY)
 - `search_github` — GitHub profile, repos, commit-discovered emails, username/keyword search
 - `search_dns` — A/AAAA/MX/NS/TXT/CNAME/SOA records plus SPF, DMARC, DKIM analysis

@@ -1,9 +1,8 @@
 # IP2Location.io
 
-> **Sponsored placement.** IP2Location.io pays for the "IP Geolocation &
-> Threat Intelligence" slot under OpenOSINT's
-> [sponsorship program](../../SPONSORSHIP.md). Inclusion here is paid
-> placement, not a technical endorsement — see the
+> **Integration partner.** IP2Location.io provides API access in kind for this
+> integration. It is not a paid sponsor and holds no exclusive category.
+> Inclusion here is not a technical endorsement — see the
 > [disclaimer](index.md#disclaimer).
 
 ## What it does

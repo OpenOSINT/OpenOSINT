@@ -187,7 +187,7 @@ Out of credits returns a 402 pointing at `commercial@openosint.tech` instead of 
 | Variable | Required | Purpose |
 |---|---|---|
 | `DATABASE_URL` | Production | Heroku Postgres DSN (set by addon) |
-| `IP2LOCATION_API_KEY` | Recommended | search_ip2location tool (sponsored) |
+| `IP2LOCATION_API_KEY` | Recommended | search_ip2location tool |
 | `ABUSEIPDB_API_KEY` | Recommended | search_abuseipdb tool |
 | `IPINFO_TOKEN` | Optional | Raises ipinfo.io rate limit |
 
@@ -200,7 +200,7 @@ IP and domain infrastructure intelligence only.
 | Tool | What it returns | Upstream | Key source | Provider string | Typical latency |
 |---|---|---|---|---|---|
 | `search_ip` | Geolocation, ISP, ASN, hostname | ipinfo.io | **customer** (BYOK) | `ipinfo` | ~1 s |
-| `search_ip2location` | Proxy/VPN/Tor/datacenter detection, threat score | IP2Location.io (sponsored) | server | — | ~1–2 s |
+| `search_ip2location` | Proxy/VPN/Tor/datacenter detection, threat score | IP2Location.io | server | — | ~1–2 s |
 | `search_abuseipdb` | IP abuse reputation, report history | AbuseIPDB | **customer** (BYOK) | `abuseipdb` | ~1–2 s |
 | `search_dns` | A, AAAA, MX, NS, TXT, CNAME, SOA records | dnspython | none | — | ~2–5 s |
 | `search_domain` | Subdomain enumeration by scraping search engines and aggregators (noisy; disabled unless the operator enables active tools) | sublist3r | none | — | ~10–30 s |

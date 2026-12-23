@@ -89,7 +89,7 @@ def test_hides_invite_referrals_sponsors_and_campaign_parameters(on, capsys):
     assert brightdata.referral_link() == "https://brightdata.com"
     assert brightdata.disclosure() == ""
     assert not [entry["url"] for entry in settings_catalog.public_catalog() if "utm_" in entry["url"] or "sid1" in entry["url"]]
-    assert "IP2Location.io" in repl._featured_integrations_line()
+    assert "LeakCheck" in repl._featured_integrations_line()
     repl._print_banner("ollama", "m")
     assert "star it" not in capsys.readouterr().err
 
@@ -123,7 +123,7 @@ def test_sponsors_command_keeps_names_and_drops_tracking(on, capsys):
 
     _handle_sponsors()
     out = capsys.readouterr().out
-    assert "IP2Location.io" in out and "TestMu AI" in out
+    assert "LeakCheck" in out and "TestMu AI" in out
     assert "utm_" not in out and "from=" not in out and "go.openosint.tech" not in out
 
 
@@ -148,7 +148,7 @@ async def test_enter_sends_in_the_web_chat():
 async def test_web_keeps_sponsor_names_with_plain_links_and_fetches_no_tiles(on, monkeypatch):
     monkeypatch.setattr(ws, "_fetch_tile", lambda url: pytest.fail(f"requested {url}"))
     sponsors = (await _get("/api/sponsors")).json()["sponsors"]
-    assert [x["name"] for x in sponsors] == ["IP2Location.io", "TestMu AI", "LeakCheck"]
+    assert [x["name"] for x in sponsors] == ["TestMu AI", "LeakCheck"]
     assert not [x["url"] for x in sponsors if "utm_" in x["url"] or "from=" in x["url"]]
     assert (await _get("/api/health")).json()["board_invite"] is None
     tile = await _get("/api/tiles/1/0/0")

@@ -300,7 +300,7 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         "description": (
             "Enhanced IP intelligence using IP2Location Security Plan. "
             "Returns geolocation, ISP, ASN, and detects VPN, proxy, Tor exit nodes, "
-            "and datacenter hosting. Sponsored integration. "
+            "and datacenter hosting. "
             "Uses IP2LOCATION_API_KEY."
         ),
         "input_schema": {

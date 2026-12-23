@@ -2,7 +2,7 @@
 OpenOSINT Cloud — per-tool key-source configuration.
 
 KeySource controls where /v1/enrich resolves the upstream API key:
-  platform         — platform's own env var (sponsored / included perk)
+  platform         — platform's own env var (included perk)
   tenant           — tenant's stored BYOK key (required — 422 if absent)
   tenant_optional  — tenant's stored key when present, else call unauth
   none             — tool needs no credential
@@ -42,7 +42,7 @@ class ToolKeyConfig(NamedTuple):
 
 # Single source of truth for v1 tool credentials.
 TOOL_KEY_CONFIG: dict[str, ToolKeyConfig] = {
-    # Sponsored — key is platform-provided; tenants get this included.
+    # In-kind partner access — key is platform-provided; tenants get this included.
     "search_ip2location": ToolKeyConfig("IP2LOCATION_API_KEY", KeySource.platform, provider=None),
     # Platform pool — Shodan ToS requires attribution on every response, added
     # in cloud/tools.py dispatch() via the ATTRIBUTION map.

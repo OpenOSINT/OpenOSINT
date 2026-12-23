@@ -11,7 +11,6 @@
 [![PyPI downloads](https://img.shields.io/pypi/dm/openosint?style=flat-square&label=PyPI%20downloads)](https://pypi.org/project/openosint/)
 [![License MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
 [![MCP Registry](https://img.shields.io/badge/MCP_Registry-published-blueviolet?style=flat-square)](https://registry.modelcontextprotocol.io/servers/io.github.OpenOSINT/openosint)
-[![Sponsored by IP2Location](https://img.shields.io/badge/sponsored%20by-IP2Location.io-FF6B35?style=flat-square)](https://go.openosint.tech/ip2location/readme-badge)
 [![Sponsored by TestMu AI](https://img.shields.io/badge/sponsored%20by-TestMu%20AI-000000?style=flat-square)](https://go.openosint.tech/testmu/readme-badge)
 [![Sponsored by LeakCheck](https://img.shields.io/badge/sponsored%20by-LeakCheck-5446F8?style=flat-square)](https://go.openosint.tech/leakcheck/readme-badge)
 
@@ -80,7 +79,7 @@ What it can look up. Per-tool docs: [openosint.tech/tools](https://openosint.tec
 | [`search_rdap`](https://openosint.tech/tools/#search_rdap) | Registrar, dates, name servers (RDAP) | No |
 | [`search_whois`](https://openosint.tech/tools/#search_whois) | WHOIS registration data | No |
 | [`search_ip`](https://openosint.tech/tools/#search_ip) | Hostname, ASN, city for an IP | Optional |
-| [`search_ip2location`](https://openosint.tech/tools/#search_ip2location) | Geolocation, ISP, proxy/VPN/Tor flags *(sponsored)* | Yes |
+| [`search_ip2location`](https://openosint.tech/tools/#search_ip2location) | Geolocation, ISP, proxy/VPN/Tor flags | Yes |
 | [`search_gdelt_geo`](https://openosint.tech/tools/#search_gdelt_geo) | Geolocated news mentions (GDELT) | No |
 | [`generate_dorks`](https://openosint.tech/tools/#generate_dorks) | Search-dork URLs for a target | No |
 | [`search_paste`](https://openosint.tech/tools/#search_paste) | Paste-site mentions | No |
@@ -167,12 +166,6 @@ Keys go in the web UI Settings, `~/.openosint/config.env` or the environment. [A
 
 ### Featured Integrations
 
-<a href="https://go.openosint.tech/ip2location/readme-card" rel="noopener sponsored"><img src="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/assets/sponsors/ip2location-logo.png" alt="IP2Location.io logo" height="40"></a>
-
-**[IP2Location.io](https://go.openosint.tech/ip2location/readme-card)** — powers `search_ip2location` · [Integration guide](docs/integrations/ip2location.md)
-
-> Enhanced IP geolocation, ISP, VPN/Proxy/Tor, and datacenter detection
-
 <a href="https://go.openosint.tech/testmu/readme-card" rel="noopener sponsored"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/assets/sponsors/testmu-ai-white.svg"><img src="https://raw.githubusercontent.com/OpenOSINT/OpenOSINT/main/assets/sponsors/testmu-ai.svg" alt="TestMu AI logo" width="353"></picture></a>
 
 **[TestMu AI](https://go.openosint.tech/testmu/readme-card)**
@@ -185,9 +178,11 @@ Keys go in the web UI Settings, `~/.openosint/config.env` or the environment. [A
 
 > Search 10B+ leaked records by email, username, phone or domain
 
-_Open: Email / Identity Lookup — see [SPONSORSHIP.md](SPONSORSHIP.md)._
+_Open: Email / Identity Lookup · IP Geolocation & Threat Intelligence — see [SPONSORSHIP.md](SPONSORSHIP.md)._
 
 <!-- SPONSORS:END -->
+
+**Integration partner (not a paid sponsor):** [IP2Location.io](https://go.openosint.tech/ip2location/readme-card) provides API access in kind for `search_ip2location` · [Integration guide](docs/integrations/ip2location.md)
 
 Sponsor on [Open Collective](https://opencollective.com/openosint_oss) · tiers in [SPONSORSHIP.md](SPONSORSHIP.md) · commercial license and support: [COMMERCIAL.md](./COMMERCIAL.md).
 

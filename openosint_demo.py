@@ -30,7 +30,7 @@ _TOOLS: list[tuple[str, str, str, bool]] = [
     ("search_shodan",      "Shodan API",       "Open ports, banners, CVEs",               True),
     ("search_virustotal",  "VirusTotal API",   "Malware intel — 70+ AV engines",          True),
     ("search_censys",      "Censys API",       "Certificates, ports, infrastructure",     True),
-    ("search_ip2location", "IP2Location.io",   "Geoloc + VPN/Proxy/Tor  (sponsored)",    True),
+    ("search_ip2location", "IP2Location.io",   "Geoloc + VPN/Proxy/Tor",                 True),
     ("search_abuseipdb",   "AbuseIPDB API",    "Abuse reputation, confidence score",      True),
 ]
 

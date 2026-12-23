@@ -405,9 +405,13 @@ def test_every_page_names_the_same_open_categories():
     prospectus = re.findall(r"^\| (.+?) \| \*\*OPEN\*\* \|$", (root / "SPONSORSHIP.md").read_text(encoding="utf-8"), re.M)
     index = re.findall(r"^\| (.+?) \| \*\*Open\*\* \|", (root / "docs/integrations/index.md").read_text(encoding="utf-8"), re.M)
     page = re.findall(
-        r'category-name">([^<]+)</div>\s*<span class="pill pill-open">OPEN', (root / "docs/sponsors.html").read_text(encoding="utf-8")
+        r'category-name">([^<]+)</div>\s*<span class="pill pill-open">OPEN',
+        (root / "docs/sponsors.html").read_text(encoding="utf-8").replace("&amp;", "&"),
     )
-    assert readme and readme[1].split(" · ") == prospectus == index == page == ["Email / Identity Lookup"]
+    assert readme and readme[1].split(" · ") == prospectus == index == page == [
+        "Email / Identity Lookup",
+        "IP Geolocation & Threat Intelligence",
+    ]
 
 
 _DOCS = Path(__file__).resolve().parent.parent / "docs"
