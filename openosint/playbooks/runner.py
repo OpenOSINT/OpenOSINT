@@ -894,6 +894,7 @@ async def run_playbook(
     target: str,
     is_pdf_disabled: bool = False,
     reports_dir: Path | None = None,
+    outcomes: list[Outcome] | None = None,
 ) -> Path:
     """
     Execute *recipe* against *target*.
@@ -903,6 +904,9 @@ async def run_playbook(
     never propagate.  Raises ``OSError`` only when the reports directory cannot
     be created or the report file cannot be written — the caller is responsible
     for handling filesystem-level errors.
+
+    When *outcomes* is given, one Outcome is appended per step: NOT_CHECKED
+    for a step that did not complete, and the tool result's outcome otherwise.
     """
 
     reports_path = reports_dir or Path("reports")
@@ -927,6 +931,8 @@ async def run_playbook(
         logger.info("Playbook '%s': running step '%s' (%s)", recipe.name, step.id, step.tool)
         state, output = await _run_step(step.tool, target)
         step_results.append((step.id, step.tool, state, output))
+        if outcomes is not None:
+            outcomes.append(classify(output) if state is StepState.SUCCESS else Outcome.NOT_CHECKED)
 
     summary = _build_summary(target, recipe.target_type, step_results)
     observations = _build_observations(step_results)

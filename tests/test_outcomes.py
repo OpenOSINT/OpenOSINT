@@ -351,3 +351,67 @@ async def test_sublist3r_error_text_is_never_a_subdomain(monkeypatch, raw, names
     out = await search_domain.run_domain_osint("example.com")
     assert [ln[4:] for ln in out.splitlines() if ln.startswith("[+] ")] == names
     assert out.startswith("Scan error") is (not names)
+
+
+def _exposure_report(*statuses):
+    from openosint.exposure.models import CheckResult, ExposureReport
+
+    checks = tuple(CheckResult(name, status, "passive") for name, status in statuses)
+    return ExposureReport(
+        domain="example.com",
+        registrable_domain="example.com",
+        checked_at="2026-01-01T00:00:00+00:00",
+        duration_ms=1,
+        checks=checks,
+        score=None,
+        grade=None,
+        score_is_partial=False,
+        grade_capped_by_critical=False,
+        excluded_checks=tuple(name for name, status in statuses if status != "ok"),
+        findings=(),
+    )
+
+
+@pytest.mark.parametrize(
+    ("statuses", "code"),
+    [
+        ((("email", "error"), ("registration", "error"), ("tls", "skipped"), ("http_headers", "error")), 1),
+        ((("email", "ok"), ("registration", "error"), ("tls", "error"), ("http_headers", "error")), 0),
+    ],
+)
+def test_exposure_exit_code_is_1_only_when_no_check_completed(monkeypatch, capsys, statuses, code):
+    from openosint import exposure
+
+    async def fake(*args, **kwargs):
+        return _exposure_report(*statuses)
+
+    monkeypatch.setattr(exposure, "run_exposure", fake)
+    monkeypatch.setattr(cli, "_may_contact", lambda domain: False)
+    monkeypatch.setattr("sys.argv", ["openosint", "--json", "exposure", "example.com"])
+    if code:
+        with pytest.raises(SystemExit) as exit_info:
+            cli.main()
+        assert exit_info.value.code == code
+    else:
+        cli.main()
+    assert json.loads(capsys.readouterr().out)["domain"] == "example.com"
+
+
+@pytest.mark.parametrize(("tool_result", "code"), [("Scan error: offline", 1), ("[+] found something", 0)])
+def test_playbook_exit_code_follows_completed_steps(monkeypatch, capsys, tmp_path, tool_result, code):
+    async def step(*args, **kwargs):
+        return tool_result
+
+    for name in ("search_whois", "search_dns", "generate_dorks", "search_domain", "search_footprint"):
+        monkeypatch.setitem(runner.TOOL_MAP, name, step)
+    monkeypatch.setattr(runner, "_missing_requirements", lambda tool: ([], None))
+    monkeypatch.setattr(runner, "is_tool_enabled", lambda tool: True)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("sys.argv", ["openosint", "--no-pdf", "playbook", "domain", "example.com"])
+    if code:
+        with pytest.raises(SystemExit) as exit_info:
+            cli.main()
+        assert exit_info.value.code == code
+    else:
+        cli.main()
+    assert (tmp_path / "reports").is_dir()
