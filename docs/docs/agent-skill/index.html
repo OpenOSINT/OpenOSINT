@@ -156,10 +156,10 @@
         </ol>
       </nav>
       <h1>Agent Skill and Claude Code plugin</h1>
-      <p>OpenOSINT ships as an <a href="https://agentskills.io/">Agent Skill</a> and as a Claude Code plugin. An agent that has it can investigate a domain, IP address or organization with real, passive tools, and is told to cite the tool call behind each finding. It needs <a href="https://docs.astral.sh/uv/getting-started/installation/"><code>uv</code></a> and network access. It needs no API key and no OpenOSINT AI provider: your agent is the model.</p>
+      <p>OpenOSINT ships as an <a href="https://agentskills.io/">Agent Skill</a> and as a Claude Code plugin. An agent that has it can investigate a domain, IP address or organization with real, passive tools, and is told to cite the tool call behind each finding. It needs <a href="https://docs.astral.sh/uv/getting-started/installation/"><code>uv</code></a> and network access. It needs no API key and no OpenOSINT AI provider: your agent is the model. The optional <code>subsoil</code> skill also needs the <a href="https://github.com/subsll/subsoil">Subsoil CLI</a> v1.5.2+ on <code>PATH</code>.</p>
 <h2 id="install">Install</h2>
 <h3 id="claude-code-plugin">Claude Code (plugin)</h3>
-<p>The plugin bundles both skills and a passive <a href="/docs/mcp/">MCP server</a>, pinned to release 2.43.3.</p>
+<p>The plugin bundles all three skills and a passive <a href="/docs/mcp/">MCP server</a>, pinned to release 2.43.3.</p>
 <pre><code class="language-text">/plugin marketplace add OpenOSINT/OpenOSINT
 /plugin install openosint@openosint
 /openosint:osint example.com
@@ -170,7 +170,7 @@
 </code></pre>
 <p>Then ask your agent in plain words, or invoke the skill by name, for example <code>/osint example.com</code> in Claude Code. See <a href="#osint-or-openosintosint-does-nothing">the namespacing note</a> below.</p>
 <h3 id="by-hand">By hand</h3>
-<p>Copy <code>skills/osint/</code> and <code>skills/exposure/</code> from the <a href="https://github.com/OpenOSINT/OpenOSINT/tree/main/skills">repository</a> into the skills folder your agent reads (for Claude Code, <code>~/.claude/skills/</code> or <code>.claude/skills/</code> in a project).</p>
+<p>Copy <code>skills/osint/</code>, <code>skills/exposure/</code> and <code>skills/subsoil/</code> from the <a href="https://github.com/OpenOSINT/OpenOSINT/tree/main/skills">repository</a> into the skills folder your agent reads (for Claude Code, <code>~/.claude/skills/</code> or <code>.claude/skills/</code> in a project).</p>
 <h2 id="what-the-skills-do">What the skills do</h2>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
@@ -191,12 +191,18 @@
 <td>"How exposed is this domain?"</td>
 <td><code>openosint exposure DOMAIN</code>: email authentication and registration, then, once you allow contact with the domain, TLS, security headers and an A to F grade</td>
 </tr>
+<tr>
+<td><code>subsoil</code></td>
+<td>Deeper, evidence-grade domain recon: CT/passive-DNS names, DNS records, email authentication, services, graph</td>
+<td>OpenOSINT <code>rdap</code>, <code>whois</code>, <code>dns</code> and <code>exposure --checks email,registration</code> preflight, then the separately installed <a href="https://github.com/subsll/subsoil">Subsoil CLI</a> in passive or active mode (<code>--passive</code> default, <code>--active</code> explicit); graph, evidence verification and comparison</td>
+</tr>
 </tbody>
 </table></div>
-<p>Both call the <a href="/docs/cli/">CLI</a> with <code>--json</code> through <code>uvx --from openosint==2.43.3 openosint ...</code>, so they work on any agent without an MCP server. When the <code>openosint</code> MCP server is already connected, the <code>osint</code> skill uses its tools instead; they return the same data.</p>
-<p>The report has four parts: target and scope, findings (each with its citation), what was not checked or needs a key, and leads to verify.</p>
+<p>The <code>osint</code> and <code>exposure</code> skills call the <a href="/docs/cli/">CLI</a> with <code>--json</code> through <code>uvx --from openosint==2.43.3 openosint ...</code>, so they work on any agent without an MCP server. The <code>subsoil</code> skill uses that CLI for its passive preflight, then invokes the Subsoil CLI for scans. When the <code>openosint</code> MCP server is already connected, the <code>osint</code> skill uses its tools instead; they return the same data.</p>
+<p>The <code>subsoil</code> skill takes <code>--passive</code> (the default) or <code>--active</code> in its invocation. Passive mode runs the OpenOSINT preflight and Subsoil's strict certificate-transparency/passive-DNS pass. Active mode is explicit user consent for Subsoil's target-facing DNS baseline, email-authentication scoring, wildcard-aware brute force, SRV/PTR and one-shot HTTP/TLS checks; AXFR, response-body capture, recursion, extended wordlists and fast mode still need a separate yes. <strong>Neither mode needs an API key.</strong> API keys only enable optional keyed OpenOSINT tools or Subsoil's opt-in OTX source, and they never unlock active mode. Active mode applies only to the Subsoil CLI invocation; it does not turn on OpenOSINT's own active tools.</p>
+<p>The report has four parts: target and scope, findings (each with its citation), what was not checked or needs a key, and leads to verify. The <code>subsoil</code> skill adds artifact paths and the evidence-chain verdict to the target-and-scope section.</p>
 <h2 id="the-passive-rules">The passive rules</h2>
-<p>The skills give the agent these rules. They are instructions to an AI model, so check that the answer follows them:</p>
+<p>The skills give the agent these rules. They are instructions to an AI model, so check that the answer follows them. The <code>subsoil</code> skill takes its mode explicitly: passive is the default, and active is the user's consent for the target-facing Subsoil preset. Its additional invasive options still need a separate yes; neither mode needs an API key.</p>
 <ol>
 <li><strong>Passive by default.</strong> No <code>--allow-active</code>, no <code>OPENOSINT_ALLOW_ACTIVE</code>, and no <code>scrape</code>, <code>username</code>, <code>email</code> or subdomain brute-force unless you ask for that tool by name. If an active tool would help, the agent says so and asks.</li>
 <li><strong>Authorization.</strong> Only targets you own or are authorized to assess. If the target looks like a private individual, the agent stops and asks what the legitimate purpose is. OpenOSINT is not designed for people search.</li>
@@ -209,9 +215,11 @@
 <h3 id="uvx-is-not-found"><code>uvx</code> is not found</h3>
 <p>Install uv (<code>curl -LsSf https://astral.sh/uv/install.sh | sh</code> on macOS and Linux), then open a new terminal so it is on your <code>PATH</code>. Desktop apps often start with a minimal <code>PATH</code>: for the plugin's MCP server, or any MCP client, use the absolute path from <code>which uvx</code> (macOS, Linux) or <code>where uvx</code> (Windows) as the command.</p>
 <h3 id="osint-or-openosintosint-does-nothing"><code>/osint</code> or <code>/openosint:osint</code> does nothing</h3>
-<p>Skills installed by the Claude Code plugin are namespaced by the plugin name, so they are <code>/openosint:osint</code> and <code>/openosint:exposure</code>. Skills installed on their own (<code>npx skills add</code>, or copied by hand) are not namespaced, so the same skill is <code>/osint</code>. If a command is not found, type <code>/</code> and look at the list to see which form you have.</p>
+<p>Skills installed by the Claude Code plugin are namespaced by the plugin name, so they are <code>/openosint:osint</code>, <code>/openosint:exposure</code> and <code>/openosint:subsoil</code>. Skills installed on their own (<code>npx skills add</code>, or copied by hand) are not namespaced, so the same skill is <code>/osint</code>, <code>/exposure</code> or <code>/subsoil</code>. If a command is not found, type <code>/</code> and look at the list to see which form you have.</p>
 <h3 id="the-first-run-is-slow-or-fails-offline">The first run is slow, or fails offline</h3>
 <p><code>uvx</code> downloads the pinned OpenOSINT release the first time and caches it. That needs network access; later runs start from the cache.</p>
+<h3 id="the-subsoil-skill-asks-for-subsoil">The subsoil skill asks for Subsoil</h3>
+<p>The plugin does not install Subsoil. With Go 1.25+, run <code>go install github.com/subsll/subsoil/cmd/subsoil@v1.5.2</code>, or download a Linux binary from the <a href="https://github.com/subsll/subsoil/releases">Subsoil releases</a>. Then check <code>subsoil version</code>. The other two skills do not need Subsoil.</p>
 <h3 id="a-tool-says-a-key-is-missing">A tool says a key is missing</h3>
 <p>That is expected for the keyed tools (Shodan, Censys, VirusTotal, AbuseIPDB, HaveIBeenPwned). The default flow does not use them. See <a href="/docs/configuration/">Configuration</a> for the variable names, or <a href="/docs/troubleshooting/">Troubleshooting</a>.</p>
 <h3 id="i-want-the-noisy-tools">I want the noisy tools</h3>
