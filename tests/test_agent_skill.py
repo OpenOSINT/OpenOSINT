@@ -65,17 +65,28 @@ def test_subsoil_skill_has_consent_gates_and_covers_the_workflow() -> None:
     meta, body = _split(ROOT / "skills/subsoil/SKILL.md")
     assert "subsoil" in meta["description"].lower()
     assert "subsoil" in meta["compatibility"].lower()
+    assert "--passive" in meta["argument-hint"] and "--active" in meta["argument-hint"]
     lower = body.lower()
     assert "authorized" in lower
     assert "explicit" in lower and "consent" in lower
+    assert "neither mode needs an api key" in lower
     assert "subsoil scan domain --passive" in lower
+    assert "subsoil scan domain --brute --email-analysis --srv --ptr --http" in lower
     assert "subsoil verify" in lower
     for command in ("exposure", "dns", "rdap", "whois"):
         assert f"openosint --json {command} DOMAIN" in body, command
     assert "graph.html" in body
     assert "references/workflows.md" in body
-    for capability in ("--email-analysis", "--srv", "--http", "--axfr", "--brute"):
+    for capability in ("--email-analysis", "--srv", "--http", "--axfr", "--brute", "--capture", "--recursive", "--fast"):
         assert capability in body, capability
+
+
+def test_subsoil_modes_and_key_requirements_are_clear_in_readme() -> None:
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "/openosint:subsoil" in readme
+    assert "--passive" in readme and "--active" in readme
+    assert "Neither mode needs an API key" in readme
+    assert "API keys do not unlock active mode" in readme
 
 
 def test_osint_description_targets_recon() -> None:

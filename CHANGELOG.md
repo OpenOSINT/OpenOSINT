@@ -10,7 +10,7 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Added
-- New `subsoil` Agent Skill for evidence-grade domain recon. It uses OpenOSINT for keyless DNS, RDAP, WHOIS and email/registration preflight, and the separately installed Subsoil CLI (v1.5.2+) for passive certificate-transparency/passive-DNS names, optional DNS and active checks, an entity graph and hash-chained evidence. Deeper scans require explicit consent.
+- New `subsoil` Agent Skill for evidence-grade domain recon. It uses OpenOSINT for keyless DNS, RDAP, WHOIS and email/registration preflight, and the separately installed Subsoil CLI (v1.5.2+) for passive certificate-transparency/passive-DNS names, optional DNS and active checks, an entity graph and hash-chained evidence. The skill accepts `--passive` (default) or `--active`; active mode requires explicit user consent, and additional invasive options still require a separate yes. Neither mode requires an API key; keys only enable optional providers.
 
 ### Changed
 - IP2Location.io is now credited as an integration partner that provides API access in kind. It is not a paid sponsor, so its sponsor placements are gone: the README badge and card, the CLI banner, `openosint sponsors`, `/api/sponsors`, the web UI's "Featured integrations" list, the website footer and cards, and the "sponsored" labels. `search_ip2location`, its settings and its integration guide work as before.

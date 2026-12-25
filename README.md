@@ -116,7 +116,12 @@ Agents and MCP clients are only offered tools that query third-party sources or 
 /openosint:osint example.com
 ```
 
-The plugin also includes `/openosint:subsoil` for evidence-grade domain reconnaissance. It requires the [Subsoil CLI](https://github.com/subsll/subsoil) v1.5.2+ on your `PATH`.
+The plugin also includes `/openosint:subsoil <domain> [--passive|--active]` for evidence-grade domain reconnaissance. It requires the [Subsoil CLI](https://github.com/subsll/subsoil) v1.5.2+ on your `PATH`.
+
+- **Passive** (default): runs the keyless OpenOSINT preflight and Subsoil's certificate-transparency/passive-DNS pass.
+- **Active**: authorizes Subsoil's target-facing DNS baseline, email-authentication scoring, wildcard-aware brute force, SRV/PTR and one-shot HTTP/TLS checks. AXFR, response-body capture, recursion, extended wordlists and fast mode still need a separate yes.
+
+Neither mode needs an API key. API keys do not unlock active mode; optional keys only enable keyed OpenOSINT tools or Subsoil's opt-in OTX source. Active mode applies only to the Subsoil CLI invocation and does not turn on OpenOSINT's own active tools. Subsoil's OTX source uses `SUBSOIL_OTX_KEY` and is never required for either mode.
 
 ```bash
 claude mcp add openosint -- uvx --from openosint openosint-mcp

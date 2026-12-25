@@ -9,7 +9,7 @@
     {
       "name": "openosint",
       "source": "./",
-      "description": "Skills /osint, /exposure and /subsoil plus the OpenOSINT MCP server (passive by default, no API keys needed). /subsoil also requires the Subsoil CLI."
+      "description": "Skills /osint, /exposure and /subsoil plus the OpenOSINT MCP server (passive by default, no API keys needed). /subsoil also requires the Subsoil CLI and accepts --passive or --active."
     }
   ]
 }

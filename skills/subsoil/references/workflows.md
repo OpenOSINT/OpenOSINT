@@ -13,22 +13,35 @@ subsoil version
 
 Linux binaries and `SHA256SUMS` are published on the [Subsoil releases page](https://github.com/subsll/subsoil/releases). Ask before installing software.
 
+## Modes and API keys
+
+- **Passive mode** (default): `/subsoil DOMAIN` or `/subsoil DOMAIN --passive` runs the OpenOSINT preflight and the strict passive Subsoil pass. It never runs target-facing checks.
+- **Active mode**: `/subsoil DOMAIN --active` explicitly authorizes the target-facing preset in the command map. It is a user authorization choice, not an API-key feature.
+
+Neither mode needs an API key. Optional keys only add providers:
+
+- Subsoil OTX is opt-in: set `SUBSOIL_OTX_KEY`; `--sources otx` or `--sources all` needs it. The built-in CT and active checks need no key.
+- OpenOSINT's keyed tools (Shodan, Censys, VirusTotal, AbuseIPDB, HaveIBeenPwned, Bright Data, IPinfo, GitHub and the other keyed rows in the OpenOSINT README) are not used by this skill's preflight. They need their own keys only if you choose them separately.
+
+Setting a key never enables active mode; only the user's explicit mode choice does.
+
 ## Command map
 
-| Capability | Command | Consent |
+| Capability | Command | Needs |
 |---|---|---|
-| Passive CT / passive-DNS names | `subsoil scan DOMAIN --passive --out DIR` | None beyond authorization |
-| DNS baseline + email score | `subsoil scan DOMAIN --no-brute --email-analysis --out DIR` | User agrees to DNS-level checks |
-| SRV and PTR | `subsoil scan DOMAIN --no-brute --srv --ptr --out DIR` | User agrees to service checks |
-| HTTP(S) / TLS | `subsoil scan DOMAIN --no-brute --http --out DIR` | User agrees to HTTP probes |
-| Save response bodies | add `--capture` to an HTTP scan | Separate, explicit consent |
-| Zone transfer | `subsoil scan DOMAIN --no-brute --axfr --out DIR` | User agrees to AXFR attempts |
-| Brute force | `subsoil scan DOMAIN --brute --out DIR` | User agrees to brute force |
-| Extended / deep brute force | add `-e`, `--recursive`, `--fast` | User agrees to the extra load |
+| Passive CT / passive-DNS names | `subsoil scan DOMAIN --passive --out DIR` | Passive mode (default) |
+| Active preset: DNS baseline, email score, brute force, SRV/PTR, HTTP/TLS | `subsoil scan DOMAIN --brute --email-analysis --srv --ptr --http --out DIR` | Active mode |
+| DNS baseline + email score only | `subsoil scan DOMAIN --no-brute --email-analysis --out DIR` | Active mode, or explicit consent to this check |
+| SRV and PTR only | `subsoil scan DOMAIN --no-brute --srv --ptr --out DIR` | Active mode, or explicit consent to this check |
+| HTTP(S) / TLS only | `subsoil scan DOMAIN --no-brute --http --out DIR` | Active mode, or explicit consent to this check |
+| Save response bodies | add `--capture` to an HTTP scan | Extra explicit consent, even in active mode |
+| Zone transfer | `subsoil scan DOMAIN --no-brute --axfr --out DIR` | Extra explicit consent, even in active mode |
+| Brute force only | `subsoil scan DOMAIN --brute --out DIR` | Active mode |
+| Extended / deep brute force | add `-e`, `--recursive`, `--fast` | Extra explicit consent, even in active mode |
 | Verify evidence | `subsoil verify DIR/evidence.jsonl` | Always run it |
 | Case comparison | `subsoil compare FILE --case DIR` | User asks for the comparison |
 
-Use the passive pass first. The email pass cannot be combined with the passive pass. A scan with no mode flag includes both DNS baseline and brute force, so always pass `--no-brute` for a DNS-only pass or `--passive` for strict passive collection.
+Respect the mode the user chose; do not silently upgrade passive to active. The active preset already includes passive collection, so do not run a separate passive pass for the same target. The email pass cannot be combined with the passive pass. A scan with no mode flag includes both DNS baseline and brute force, so the skill passes the mode-specific flags shown above. If the user asks for one specific target-facing check without active mode, obtain explicit consent for that check and run only that row. Email scoring uses the default DKIM selectors; `--dkim-selectors` overrides them.
 
 ## Reading an output directory
 
@@ -48,7 +61,7 @@ Every run writes the selected formats. The defaults include:
 ## Source behaviour and limits
 
 - Default CT sources are `crt.sh` and `certspotter`. With v1.5.2 the crt.sh source falls back to the independent `crt.name` CT index if crt.sh returns an error or times out. Fallback names are labelled `crt.name`; the evidence log adds a `source_fallback` record with the primary error. Disable this with `--no-crt-fallback`; use `--sources` to choose sources.
-- `otx` is optional and needs `SUBSOIL_OTX_KEY`; `hackertarget` is available but noisy. `--sources all` includes them. Never ask the user to paste a key into chat.
+- `otx` is optional and needs `SUBSOIL_OTX_KEY`; `hackertarget` is available but noisy. `--sources all` includes them. These providers are independent of the active/passive mode. Never ask the user to paste a key into chat.
 - A failed source is recorded in `errors` and evidence as a source error. An empty result from a healthy source is not the same thing.
 - The tool caps names and HTTP probes (`--max-hosts`, default 5000; `--max-http`, default 200). Graph rendering caps at 2,500 entities and 5,000 relationships; the JSON, HTML and Markdown reports keep the full findings.
 - `--qps`, `--workers`, `--timeout` and `--source-timeout` tune load. Use `--exclude` to drop a matching name regex; use `--ipv6` for AAAA; use `--no-resolve-ips` to skip IP resolution and hide brute-force addresses.
@@ -63,7 +76,8 @@ Run `subsoil verify DIR/evidence.jsonl` after each pass. Report the verdict, roo
 
 ## Reporting checklist
 
-- [ ] Authorization and target scope stated.
+- [ ] Authorization, target scope and selected mode stated.
+- [ ] API-key use noted, if any; neither mode requires one.
 - [ ] Every check labelled passive, DNS-level or active; unrun checks listed as not checked.
 - [ ] OpenOSINT preflight results cited by command.
 - [ ] Subsoil findings cite `report.json` fields or the command that produced them.
