@@ -48,7 +48,7 @@ def _help_text() -> str:
 
 
 def test_skills_exist() -> None:
-    assert {p.parent.name for p in SKILL_FILES} >= {"osint", "exposure"}
+    assert {p.parent.name for p in SKILL_FILES} >= {"osint", "exposure", "subsoil"}
 
 
 @pytest.mark.parametrize("path", SKILL_FILES, ids=lambda p: p.parent.name)
@@ -59,6 +59,23 @@ def test_frontmatter_is_valid(path: Path) -> None:
     assert 0 < len(meta["description"]) <= 1024
     assert len(meta.get("compatibility", "")) <= 500
     assert len(body.splitlines()) <= 150
+
+
+def test_subsoil_skill_has_consent_gates_and_covers_the_workflow() -> None:
+    meta, body = _split(ROOT / "skills/subsoil/SKILL.md")
+    assert "subsoil" in meta["description"].lower()
+    assert "subsoil" in meta["compatibility"].lower()
+    lower = body.lower()
+    assert "authorized" in lower
+    assert "explicit" in lower and "consent" in lower
+    assert "subsoil scan domain --passive" in lower
+    assert "subsoil verify" in lower
+    for command in ("exposure", "dns", "rdap", "whois"):
+        assert f"openosint --json {command} DOMAIN" in body, command
+    assert "graph.html" in body
+    assert "references/workflows.md" in body
+    for capability in ("--email-analysis", "--srv", "--http", "--axfr", "--brute"):
+        assert capability in body, capability
 
 
 def test_osint_description_targets_recon() -> None:

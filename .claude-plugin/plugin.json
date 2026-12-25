@@ -1,7 +1,7 @@
 {
   "name": "openosint",
   "version": "2.43.3",
-  "description": "Passive OSINT and external exposure checks for domains, IPs and organizations: skills /osint and /exposure plus the OpenOSINT MCP server (passive mode).",
+  "description": "Passive OSINT and external exposure checks for domains, IPs and organizations: skills /osint, /exposure and /subsoil plus the OpenOSINT MCP server (passive mode). The /subsoil skill requires the separately installed Subsoil CLI.",
   "author": { "name": "OpenOSINT", "url": "https://github.com/OpenOSINT" },
   "license": "MIT",
   "homepage": "https://openosint.tech",

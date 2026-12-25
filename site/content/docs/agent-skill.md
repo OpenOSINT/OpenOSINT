@@ -6,13 +6,13 @@ description: "Install the OpenOSINT Agent Skill or Claude Code plugin for passiv
 group: Get started
 order: 2
 ---
-OpenOSINT ships as an [Agent Skill](https://agentskills.io/) and as a Claude Code plugin. An agent that has it can investigate a domain, IP address or organization with real, passive tools, and is told to cite the tool call behind each finding. It needs [`uv`](https://docs.astral.sh/uv/getting-started/installation/) and network access. It needs no API key and no OpenOSINT AI provider: your agent is the model.
+OpenOSINT ships as an [Agent Skill](https://agentskills.io/) and as a Claude Code plugin. An agent that has it can investigate a domain, IP address or organization with real, passive tools, and is told to cite the tool call behind each finding. It needs [`uv`](https://docs.astral.sh/uv/getting-started/installation/) and network access. It needs no API key and no OpenOSINT AI provider: your agent is the model. The optional `subsoil` skill also needs the [Subsoil CLI](https://github.com/subsll/subsoil) v1.5.2+ on `PATH`.
 
 ## Install
 
 ### Claude Code (plugin)
 
-The plugin bundles both skills and a passive [MCP server](/docs/mcp/), pinned to release %%VERSION%%.
+The plugin bundles all three skills and a passive [MCP server](/docs/mcp/), pinned to release %%VERSION%%.
 
 ```text
 /plugin marketplace add OpenOSINT/OpenOSINT
@@ -32,7 +32,7 @@ Then ask your agent in plain words, or invoke the skill by name, for example `/o
 
 ### By hand
 
-Copy `skills/osint/` and `skills/exposure/` from the [repository](https://github.com/OpenOSINT/OpenOSINT/tree/main/skills) into the skills folder your agent reads (for Claude Code, `~/.claude/skills/` or `.claude/skills/` in a project).
+Copy `skills/osint/`, `skills/exposure/` and `skills/subsoil/` from the [repository](https://github.com/OpenOSINT/OpenOSINT/tree/main/skills) into the skills folder your agent reads (for Claude Code, `~/.claude/skills/` or `.claude/skills/` in a project).
 
 ## What the skills do
 
@@ -40,14 +40,15 @@ Copy `skills/osint/` and `skills/exposure/` from the [repository](https://github
 |---|---|---|
 | `osint` | Recon on a domain, IP address or organization | `exposure`, `dns`, `rdap`, `whois`, `dorks`, `gdelt` and `ip` as the target needs, then a Markdown report |
 | `exposure` | "How exposed is this domain?" | `openosint exposure DOMAIN`: email authentication and registration, then, once you allow contact with the domain, TLS, security headers and an A to F grade |
+| `subsoil` | Deeper, evidence-grade domain recon: CT/passive-DNS names, DNS records, email authentication, services, graph | OpenOSINT `rdap`, `whois`, `dns` and `exposure --checks email,registration` preflight, then the separately installed [Subsoil CLI](https://github.com/subsll/subsoil) for strict passive collection, optional consent-gated DNS/active scans, evidence verification and comparison |
 
-Both call the [CLI](/docs/cli/) with `--json` through `uvx --from openosint==%%VERSION%% openosint ...`, so they work on any agent without an MCP server. When the `openosint` MCP server is already connected, the `osint` skill uses its tools instead; they return the same data.
+The `osint` and `exposure` skills call the [CLI](/docs/cli/) with `--json` through `uvx --from openosint==%%VERSION%% openosint ...`, so they work on any agent without an MCP server. The `subsoil` skill uses that CLI for its passive preflight, then invokes the Subsoil CLI for scans. When the `openosint` MCP server is already connected, the `osint` skill uses its tools instead; they return the same data.
 
-The report has four parts: target and scope, findings (each with its citation), what was not checked or needs a key, and leads to verify.
+The report has four parts: target and scope, findings (each with its citation), what was not checked or needs a key, and leads to verify. The `subsoil` skill adds artifact paths and the evidence-chain verdict to the target-and-scope section.
 
 ## The passive rules
 
-The skills give the agent these rules. They are instructions to an AI model, so check that the answer follows them:
+The skills give the agent these rules. They are instructions to an AI model, so check that the answer follows them. The `subsoil` skill adds an explicit consent gate for DNS-level and active Subsoil scans: only its strict passive pass runs without asking.
 
 1. **Passive by default.** No `--allow-active`, no `OPENOSINT_ALLOW_ACTIVE`, and no `scrape`, `username`, `email` or subdomain brute-force unless you ask for that tool by name. If an active tool would help, the agent says so and asks.
 2. **Authorization.** Only targets you own or are authorized to assess. If the target looks like a private individual, the agent stops and asks what the legitimate purpose is. OpenOSINT is not designed for people search.
@@ -65,11 +66,15 @@ Install uv (`curl -LsSf https://astral.sh/uv/install.sh | sh` on macOS and Linux
 
 ### `/osint` or `/openosint:osint` does nothing
 
-Skills installed by the Claude Code plugin are namespaced by the plugin name, so they are `/openosint:osint` and `/openosint:exposure`. Skills installed on their own (`npx skills add`, or copied by hand) are not namespaced, so the same skill is `/osint`. If a command is not found, type `/` and look at the list to see which form you have.
+Skills installed by the Claude Code plugin are namespaced by the plugin name, so they are `/openosint:osint`, `/openosint:exposure` and `/openosint:subsoil`. Skills installed on their own (`npx skills add`, or copied by hand) are not namespaced, so the same skill is `/osint`, `/exposure` or `/subsoil`. If a command is not found, type `/` and look at the list to see which form you have.
 
 ### The first run is slow, or fails offline
 
 `uvx` downloads the pinned OpenOSINT release the first time and caches it. That needs network access; later runs start from the cache.
+
+### The subsoil skill asks for Subsoil
+
+The plugin does not install Subsoil. With Go 1.25+, run `go install github.com/subsll/subsoil/cmd/subsoil@v1.5.2`, or download a Linux binary from the [Subsoil releases](https://github.com/subsll/subsoil/releases). Then check `subsoil version`. The other two skills do not need Subsoil.
 
 ### A tool says a key is missing
 

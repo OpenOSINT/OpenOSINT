@@ -116,6 +116,8 @@ Agents and MCP clients are only offered tools that query third-party sources or 
 /openosint:osint example.com
 ```
 
+The plugin also includes `/openosint:subsoil` for evidence-grade domain reconnaissance. It requires the [Subsoil CLI](https://github.com/subsll/subsoil) v1.5.2+ on your `PATH`.
+
 ```bash
 claude mcp add openosint -- uvx --from openosint openosint-mcp
 # Codex, Gemini CLI, Cursor and other Agent Skills clients
