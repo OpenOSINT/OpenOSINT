@@ -9,7 +9,12 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.44.0] — 2026-12-30
+
+The web UI now asks for a password unless it is bound to loopback. This includes Docker and Docker Compose. Read the upgrade notes before you update.
+
 ### Upgrade notes
+
 **You run the Docker image without `docker-compose.yml` (`docker run`, your own Compose file, Kubernetes):**
 
 - **Mount a volume on `/data`.** The image no longer declares `VOLUME /data`, because Railway refuses to build an image that does. Docker used to create an unnamed volume by itself; without a mount, keys, `graph.db` and history are now deleted with the container. If you never named a volume, copy your data out before you remove the old container: `docker cp <container>:/data ./openosint-data`.
