@@ -9,7 +9,34 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Upgrade notes
+**You run the Docker image without `docker-compose.yml` (`docker run`, your own Compose file, Kubernetes):**
+
+- **Mount a volume on `/data`.** The image no longer declares `VOLUME /data`, because Railway refuses to build an image that does. Docker used to create an unnamed volume by itself; without a mount, keys, `graph.db` and history are now deleted with the container. If you never named a volume, copy your data out before you remove the old container: `docker cp <container>:/data ./openosint-data`.
+- **The web UI asks for a password.** Recommended: leave `OPENOSINT_SETUP_TOKEN` unset and read the generated password in the log of the first start. `OPENOSINT_REQUIRE_LOGIN=0` gives the old, restricted behavior.
+- **`$PORT` is honored.** If your environment sets it, the container listens there instead of on 8080.
+
+**You use the project's `docker-compose.yml`:**
+
+- **The web UI now asks for a password here too.** Update your copy of the file as well. Recommended: remove `OPENOSINT_SETUP_TOKEN` from `.env` and read the generated password with `docker compose logs openosint`.
+- **Full access needs the password.** `OPENOSINT_REQUIRE_LOGIN=0` turns the login off and restricts the instance: no chat, saved keys or graph.
+- **`OPENOSINT_PUBLISHED_BIND` is gone.** It has no effect any more.
+
+**You run `openosint web --allow-remote`:**
+
+- **The web UI asks for a password,** because the server is not bound to loopback. `OPENOSINT_REQUIRE_LOGIN=0` gives the old, restricted behavior.
+
+**You already set `OPENOSINT_SETUP_TOKEN`, and the web UI now asks for a password:**
+
+- **An older, shorter token stops the start.** As the password it needs at least 32 characters, only letters, digits, `-` and `_`, with both letters and digits. Remove it to have one generated, or use `openssl rand -hex 32`. The message says whether it is set in the environment or in `config.env`. A run on loopback without the login still accepts the old token.
+- **`docker compose up -d` still exits with 0 when the server refuses to start.** The reason is in the log: `docker compose logs openosint`.
+
+### Added
+- Web UI: a login in front of every page, file, API route and stream, on by default unless the server is bound to loopback (`OPENOSINT_REQUIRE_LOGIN`). A password is generated, saved in the data directory and printed once, unless you set your own as `OPENOSINT_SETUP_TOKEN`. The owner can then use the chat, saved keys (LeakCheck's too) and the graph on a public address. With the login off, a public bind stays as restricted as before. [Docs](https://openosint.tech/docs/web-ui/#on-a-public-address)
+- A workflow that publishes the Docker image to `ghcr.io/openosint/openosint` on release tags.
+
 ### Changed
+- Docker: the image and `docker-compose.yml` have the login on; the image listens on `$PORT` and has no `VOLUME` line. See the upgrade notes.
 - IP2Location.io is now credited as an integration partner that provides API access in kind. It is not a paid sponsor, so its sponsor placements are gone: the README badge and card, the CLI banner, `openosint sponsors`, `/api/sponsors`, the web UI's "Featured integrations" list, the website footer and cards, and the "sponsored" labels. `search_ip2location`, its settings and its integration guide work as before.
 - The sponsor category "IP Geolocation & Threat Intelligence" is open.
 - `SPONSORSHIP.md` and the sponsors page show GitHub traffic as of 2026-12-23. The sponsors page shows the current star and fork counts, and `SPONSORSHIP.md` names TestMu AI as a current sponsor.

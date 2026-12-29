@@ -22,7 +22,7 @@ OpenOSINT needs **Python 3.10 or newer**. It starts with no API keys and no `.en
 | uv, installed | `uv tool install openosint` |
 | uv, no install | `uvx openosint web` |
 | From source | `git clone https://github.com/OpenOSINT/OpenOSINT.git`, then `pip install -e .` inside it |
-| Docker | `docker compose up --build` from a source checkout; the web UI is then at `http://localhost:8080` |
+| Docker | `docker compose up --build` from a source checkout; the web UI is then at `http://localhost:8080` and asks for a [password](/docs/web-ui/#docker) |
 
 With Docker, run a one-off command like this:
 

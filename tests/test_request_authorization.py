@@ -40,7 +40,7 @@ def _clean(monkeypatch, tmp_path):
     monkeypatch.setattr(ws, "_SETUP_ATTEMPTS", {})
     monkeypatch.setattr(ws, "OPENOSINT_TRUSTED_PROXY", False)
     monkeypatch.setenv("OPENOSINT_GRAPH_DB", str(tmp_path / "graph.db"))
-    for name in ("OPENOSINT_SETUP_TOKEN", "OPENOSINT_DEMO_MODE", "OPENOSINT_PUBLISHED_BIND", "OPENOSINT_ALLOWED_HOSTS"):
+    for name in ("OPENOSINT_SETUP_TOKEN", "OPENOSINT_DEMO_MODE", "OPENOSINT_ALLOWED_HOSTS"):
         monkeypatch.delenv(name, raising=False)
     saved = dict(os.environ)  # the routes write os.environ directly
     for name in (*(s.key for s in SETTINGS), "OPENOSINT_ALLOW_ACTIVE"):
@@ -203,16 +203,11 @@ class TestGraphRoutes:
             assert (await c.post("/api/graph/review/decide", json=DECISION)).status_code == 200
 
 
-    @pytest.mark.parametrize("shape", ["compose", "trusted proxy"])
-    async def test_other_unrestricted_requests_write_with_the_token_only(self, shape, monkeypatch):
+    async def test_a_trusted_proxy_writes_with_the_token_only(self, monkeypatch):
         monkeypatch.setenv("OPENOSINT_SETUP_TOKEN", TOKEN)
-        if shape == "compose":
-            monkeypatch.setenv("OPENOSINT_PUBLISHED_BIND", "127.0.0.1")
-            c, headers = client(BRIDGE, host="0.0.0.0"), {}
-        else:
-            monkeypatch.setattr(ws, "OPENOSINT_TRUSTED_PROXY", True)
-            c, headers = client(), {"X-Forwarded-Proto": "https"}
-        async with c:
+        monkeypatch.setattr(ws, "OPENOSINT_TRUSTED_PROXY", True)
+        headers = {"X-Forwarded-Proto": "https"}
+        async with client() as c:
             url = "/api/graph/review/decide"
             assert (await c.post(url, json=DECISION, headers=headers)).status_code == 403
             # A long review is not throttled: only wrong tokens count.
@@ -228,7 +223,7 @@ READ_SHAPES = {
     "direct local": (("127.0.0.1", 1), "127.0.0.1", {}, False, {}),
     "direct local, proxy trusted": (("127.0.0.1", 1), "127.0.0.1", {}, True, {}),
     "trusted proxy": (("127.0.0.1", 1), "127.0.0.1", {}, True, {"X-Forwarded-For": "203.0.113.9"}),
-    "compose": (BRIDGE, "0.0.0.0", {"OPENOSINT_PUBLISHED_BIND": "127.0.0.1"}, False, {}),
+    "compose, login off": (BRIDGE, "0.0.0.0", {}, False, {}),
     "undeclared proxy": (("127.0.0.1", 1), "127.0.0.1", {}, False, {"X-Forwarded-For": "203.0.113.9"}),
     "contradicting headers": (("127.0.0.1", 1), "127.0.0.1", {}, True, {"X-Forwarded-Proto": "https, http"}),
     "allow-remote": (REMOTE, "0.0.0.0", {}, False, {}),
@@ -238,7 +233,7 @@ READ_SHAPES = {
         ("127.0.0.1", 1), "127.0.0.1", {"OPENOSINT_DEMO_MODE": "1"}, True, {"X-Forwarded-For": "203.0.113.9"},
     ),
 }
-UNRESTRICTED = {"direct local", "direct local, proxy trusted", "trusted proxy", "compose"}
+UNRESTRICTED = {"direct local", "direct local, proxy trusted", "trusted proxy"}
 
 
 class TestGraphReads:
@@ -349,12 +344,3 @@ class TestLegitimateFlowsStillWork:
             assert (await save_key(c, headers)).status_code == 200
             assert (await allow_active(c, headers)).status_code == 200
             assert (await c.get(GRAPH_READS[2], headers=headers)).status_code == 200
-
-    async def test_docker_compose_published_on_loopback_with_the_token(self, monkeypatch):
-        monkeypatch.setenv("OPENOSINT_PUBLISHED_BIND", "127.0.0.1")
-        monkeypatch.setenv("OPENOSINT_SETUP_TOKEN", TOKEN)
-        async with client(BRIDGE, host="0.0.0.0") as c:
-            assert (await save_key(c)).status_code == 403
-            assert (await save_key(c, WITH_TOKEN)).status_code == 200
-            assert (await c.get(GRAPH_READS[2])).status_code == 403
-            assert (await c.get(GRAPH_READS[2], headers=WITH_TOKEN)).status_code == 200

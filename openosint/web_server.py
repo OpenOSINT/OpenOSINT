@@ -66,6 +66,7 @@ from openosint.checks_report import (
 )
 from openosint.model_errors import CUT_OFF, is_cut_off, reason, safe_url, status_reason
 from openosint.env import load_env_or_exit
+from openosint import web_login
 from openosint.local_docs import LocalDocs
 from openosint.local_docs import not_included as docs_not_included
 from openosint.tools.generate_dorks import run_dork_osint
@@ -173,21 +174,6 @@ def _env_forces_demo_mode() -> bool:
     return os.getenv("OPENOSINT_DEMO_MODE", "").strip().lower() in ("1", "true", "yes", "on")
 
 
-def _restriction_lifted_by_declaration(host: str | None) -> bool:
-    """True when a non-loopback bind is declared to be published on loopback only.
-
-    Inside a container the process must bind 0.0.0.0, but `docker compose` can
-    publish the port on 127.0.0.1 alone. OPENOSINT_PUBLISHED_BIND is that
-    declaration, set only by docker-compose.yml (derived from OPENOSINT_BIND),
-    never in the Dockerfile. Exact match after trimming; anything else, empty
-    or unset included, keeps the restriction. An undetermined bind (None)
-    never qualifies. It is only ever consulted for a non-loopback bind.
-    """
-    if host is None or _is_loopback_host(host):
-        return False
-    return os.environ.get("OPENOSINT_PUBLISHED_BIND", "").strip() in _SAFE_BIND_HOSTS
-
-
 def _compute_web_surface(host: str | None) -> str:
     """The Bright Data link surface: loopback -> webui; any other network-exposed server (or an
     undeterminable bind) -> webui-remote."""
@@ -196,14 +182,13 @@ def _compute_web_surface(host: str | None) -> str:
 
 def _compute_demo_mode(host: str | None) -> bool:
     """The network-exposure invariant described above, as a pure function of
-    the bind address (plus the declaration above and the tighten-only env override)."""
-    exposed = not _is_loopback_host(host) and not _restriction_lifted_by_declaration(host)
-    return exposed or _env_forces_demo_mode()
+    the bind address (plus the tighten-only env override)."""
+    return not _is_loopback_host(host) or _env_forces_demo_mode()
 
 
 def _compute_demo_reason(host: str | None) -> str:
     """Why DEMO_MODE is on: the bind address if that is what restricts, else the env override."""
-    if not _is_loopback_host(host) and not _restriction_lifted_by_declaration(host):
+    if not _is_loopback_host(host):
         return "this instance is not bound to loopback"
     if _env_forces_demo_mode():
         return "demo mode is forced by OPENOSINT_DEMO_MODE"
@@ -215,6 +200,8 @@ def _compute_demo_reason(host: str | None) -> str:
 # not-loopback (restricted) — see _is_loopback_host.
 DEMO_MODE: bool = _compute_demo_mode(None)
 DEMO_REASON: str = _compute_demo_reason(None)
+# Set by create_app(host=...) too: whether LoginMiddleware is in front of every route.
+LOGIN_REQUIRED: bool = False
 
 # Trust CF-Connecting-IP / X-Forwarded-For for rate limiting only when
 # explicitly enabled — prevents IP spoofing in local dev.
@@ -300,7 +287,12 @@ def _request_restriction(request: "Request") -> tuple[bool, str]:
     and internally inconsistent forwarding headers are treated as public
     even then. The reason is returned so the caller sees why, rather than a
     silent, unexplained restriction.
+
+    A request that passed the login (OPENOSINT_REQUIRE_LOGIN) is the owner's, whatever the bind address
+    or proxy, so only OPENOSINT_DEMO_MODE still restricts it.
     """
+    if web_login.is_signed_in(request) and not _env_forces_demo_mode():
+        return False, ""
     if DEMO_MODE:
         return True, DEMO_REASON or "demo mode"
     if _forwarding_headers_look_inconsistent(request):
@@ -460,7 +452,10 @@ def _setup_token_is_waived(request: "Request") -> bool:
     """First-run local setup: no token is configured and the request is a direct local one.
 
     A configured token is never waived: a proxy that sends no forwarding headers looks like a local browser.
+    A signed-in request (OPENOSINT_REQUIRE_LOGIN) has already presented it, as its password.
     """
+    if web_login.is_signed_in(request):
+        return True
     return not _setup_token() and _is_direct_local_request(request)
 
 
@@ -898,18 +893,26 @@ _LEAKCHECK_PROXY_REFUSAL = (
     "Scan error: the server's LeakCheck key is not used for web requests on this instance, "
     "and phone and domain searches need a key.\n"
     f"Send your own key with the request ({LEAKCHECK_KEY_ENV} in the api_keys field of "
-    "POST /api/run/search_leakcheck), or use the command line: openosint leakcheck.\n"
+    "POST /api/run/search_leakcheck), turn on the login (OPENOSINT_REQUIRE_LOGIN=1), "
+    "or use the command line: openosint leakcheck.\n"
     "Email and username searches work here without a key."
 )
 
 
+def _is_leakcheck_key_unused() -> bool:
+    return OPENOSINT_TRUSTED_PROXY and not LOGIN_REQUIRED
+
+
 async def _run_leakcheck(value: str, timeout: int, keys: dict | None, search_type: str) -> str:
-    """Behind a trusted proxy the server's own key is never used, whether or not the proxy marks the
-    request: LeakCheck does not allow one account's results to be served to other people."""
+    """Behind a trusted proxy the server's own key is not used, whether or not the proxy marks the request,
+    unless the login is on. LeakCheck's terms: "Accounts and Plans are provided for your own use" and may not
+    be shared (5.1); no redistributing "access to the Service or its data" (5.3). https://leakcheck.io/tos
+    With the login on, every request that gets here is the owner's."""
+    is_shared = _is_leakcheck_key_unused()
     # An empty key means keyless; None lets the tool read the environment.
-    key = (keys or {}).get(LEAKCHECK_KEY_ENV, "" if OPENOSINT_TRUSTED_PROXY else None)
+    key = (keys or {}).get(LEAKCHECK_KEY_ENV, "" if is_shared else None)
     result = await run_leakcheck_osint(value, search_type, timeout_seconds=timeout, api_key=key)
-    if not (OPENOSINT_TRUSTED_PROXY and parse_key_required(result)):
+    if not (is_shared and parse_key_required(result)):
         return result
     type_line = result.splitlines()[-1]
     return f"{_LEAKCHECK_PROXY_REFUSAL}\n{type_line}"
@@ -2054,9 +2057,10 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
     (see the module note near DEMO_MODE's definition). Leave it unset only
     when the bind address genuinely isn't known yet; that fails closed to
     restricted, not open."""
-    global DEMO_MODE, DEMO_REASON
+    global DEMO_MODE, DEMO_REASON, LOGIN_REQUIRED
     DEMO_MODE = _compute_demo_mode(host)
     DEMO_REASON = _compute_demo_reason(host)
+    LOGIN_REQUIRED = web_login.is_required(loopback_bind=_is_loopback_host(host))
     set_surface(_compute_web_surface(host))
 
     app = FastAPI(
@@ -2075,6 +2079,8 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
     )
     app.add_middleware(RequestGuardMiddleware, loopback_bind=_is_loopback_host(host), port=port)
     app.add_middleware(PassiveModeMiddleware)
+    if LOGIN_REQUIRED:  # last added = outermost: it answers before everything above
+        app.add_middleware(web_login.LoginMiddleware, token=web_login.resolve_token())
 
     # ------------------------------------------------------------------
     # GET /api/health
@@ -2088,7 +2094,7 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
         return {
             "status": "ok",
             "version": _VERSION,
-            "demo_mode": DEMO_MODE,
+            "demo_mode": DEMO_MODE and restricted,  # a signed-in owner is not in demo mode
             "restricted": restricted,
             "restriction_reason": restriction_reason or None,
             "setup_complete": _is_setup_complete(),
@@ -2801,6 +2807,9 @@ def create_app(host: str | None = None, port: int | None = None) -> FastAPI:
                 field["saved_in_config"] = field["key"] in saved
                 # Saved to config.env, but a real environment variable wins on every start.
                 field["shadowed"] = field["saved_in_config"] and source == "environment"
+                field["unused"] = (
+                    source is not None and field["key"] == LEAKCHECK_KEY_ENV and _is_leakcheck_key_unused()
+                )
         return {
             "status": "ok",
             "can_save": can_save,
@@ -3130,14 +3139,12 @@ def _print_banner(host: str, port: int) -> None:
             "[*] No AI provider configured (a local Ollama is auto-detected). "
             "Set ANTHROPIC_API_KEY to enable chat; keyless tools work without it."
         )
-    if _restriction_lifted_by_declaration(host):
+    if web_login.is_required(loopback_bind=_is_loopback_host(host)):
         lines.append(
-            "[*] OPENOSINT_PUBLISHED_BIND="
-            f"{os.environ['OPENOSINT_PUBLISHED_BIND'].strip()}: the port is declared "
-            "published on loopback only, so the non-loopback restriction lifted. "
-            "Never set this if the port is reachable from other interfaces."
+            "[*] Login required: any user name, password = OPENOSINT_SETUP_TOKEN. "
+            "Serve it over https only: the password is sent with every request."
         )
-    if _is_loopback_host(host) and not OPENOSINT_TRUSTED_PROXY:
+    elif _is_loopback_host(host) and not OPENOSINT_TRUSTED_PROXY:
         lines.append(
             "[*] Bound to loopback. If you put a reverse proxy in front of this, "
             "set OPENOSINT_TRUSTED_PROXY=true — otherwise credentialed tools and "

@@ -27,7 +27,6 @@ async def test_forced_demo_mode_on_loopback_does_not_claim_a_non_loopback_bind(m
 @pytest.mark.parametrize("path", ["/api/health", "/api/policy"])
 async def test_exposed_bind_still_reports_the_bind(monkeypatch, path):
     monkeypatch.delenv("OPENOSINT_DEMO_MODE", raising=False)
-    monkeypatch.delenv("OPENOSINT_PUBLISHED_BIND", raising=False)
     async with _client("0.0.0.0") as c:
         body = (await c.get(path)).json()
     assert body["restriction_reason"] == BIND
@@ -35,7 +34,6 @@ async def test_exposed_bind_still_reports_the_bind(monkeypatch, path):
 
 async def test_bind_reason_wins_when_both_apply(monkeypatch):
     monkeypatch.setenv("OPENOSINT_DEMO_MODE", "true")
-    monkeypatch.delenv("OPENOSINT_PUBLISHED_BIND", raising=False)
     async with _client("0.0.0.0") as c:
         assert (await c.get("/api/policy")).json()["restriction_reason"] == BIND
 

@@ -102,6 +102,13 @@ def _isolated_openosint_home(tmp_path, monkeypatch):
     """Each test gets its own empty data directory."""
     monkeypatch.setenv("OPENOSINT_HOME", str(tmp_path / "openosint-home"))
 
+
+@pytest.fixture(autouse=True)
+def _login_off_unless_the_test_is_about_it(monkeypatch):
+    """A server that is not bound to loopback asks for a password unless it is told not to."""
+    monkeypatch.setenv("OPENOSINT_REQUIRE_LOGIN", "0")
+
+
 @pytest.fixture(autouse=True)
 def _fresh_key_prompt_session(monkeypatch):
     """The MCP "show the user the link" line is sent once per tool per process; each test is a new session."""

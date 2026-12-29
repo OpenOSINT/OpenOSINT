@@ -367,6 +367,7 @@ async def test_the_integration_page_shows_what_the_tool_prints(api, reply, key):
 def test_every_leakcheck_sign_up_link_is_the_sponsors_exact_address():
     page = (ROOT / "docs/integrations/leakcheck.md").read_text(encoding="utf-8")
     links = re.findall(r"\]\((https://(?:www\.)?leakcheck\.io[^)]*)\)", page)
+    links = [link for link in links if link != "https://leakcheck.io/tos"]  # their terms: not a sign-up link
     assert links and set(links) == {"https://leakcheck.io/?from=gh_openosint"}
 
 
