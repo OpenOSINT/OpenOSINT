@@ -1,26 +1,24 @@
-.git
-.github
-.venv
-.env
-.env.*
-!.env.example
-__pycache__
-*.egg-info
-.pytest_cache
-.ruff_cache
-.mypy_cache
-.coverage
-coverage.json
-reports
-# The pages are served at /docs/; the videos and animations (56 MB) stay out.
+# An allowlist: only what is named here gets into the image, which keeps most private files of the checkout
+# (.env, .private/, .claude/, notes) out. It is no guarantee: inside the allowed folders only the patterns
+# below are left out, so do not keep private files there. Later rules win.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!openosint
+!docs
+
+# Inside the allowed folders. The pages are served at /docs/; the videos and animations (56 MB) stay out.
 docs/**/*.mp4
 docs/**/*.webm
 docs/**/*.gif
-marketing
-media
-demo
-actors
-cloud
-_leadmagnet
-web-demo-edit.gif
-*.log
+**/.env*
+**/config.env
+**/*.db
+**/*.db-*
+**/.private
+**/.claude
+**/CLAUDE.md
+**/.DS_Store
+**/__pycache__
+**/*.log

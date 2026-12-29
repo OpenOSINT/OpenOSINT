@@ -368,6 +368,11 @@
 <td>Once set, saving keys, enabling active tools and reviewing graph pairs need it, from every browser, also one on this computer. Unset, only a browser on this computer with no proxy in between can do these. In releases after 2.43.1, reading the stored graph in the web UI also needs it once set. Sent as <code>X-Setup-Token</code>.</td>
 </tr>
 <tr>
+<td><code>OPENOSINT_REQUIRE_LOGIN</code></td>
+<td>off on a loopback bind, otherwise on</td>
+<td>Puts a login in front of the whole web UI. The password is <code>OPENOSINT_SETUP_TOKEN</code> (at least 32 characters: letters and digits, also <code>-</code> and <code>_</code>), or a generated one if that is unset. <code>0</code>, <code>false</code>, <code>no</code> and <code>off</code> turn it off; an instance that is not bound to loopback is then restricted. Any other value turns it on. See <a href="/docs/web-ui/#on-a-public-address">Web UI</a>.</td>
+</tr>
+<tr>
 <td><code>OPENOSINT_GDELT_WINDOW_HOURS</code></td>
 <td>6 (max 24)</td>
 <td>Hours of news the globe keeps in memory.</td>

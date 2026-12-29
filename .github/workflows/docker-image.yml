@@ -1,0 +1,79 @@
+name: Docker image
+
+# Publishes ghcr.io/openosint/openosint. Release tags and manual runs only: never on pull requests,
+# whose code must not reach a job that can write packages.
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: docker-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    name: Tests
+    permissions:
+      contents: read
+    uses: ./.github/workflows/install-check.yml
+    with:
+      skip_macos: true  # those runners can be unavailable for long stretches
+
+  publish:
+    name: Build, check and push to GHCR
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: The release tag is the version of the package
+        if: github.ref_type == 'tag'
+        run: |
+          version="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "tag $GITHUB_REF_NAME, version $version"; exit 1; }
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      # GHCR rejects uppercase. OpenOSINT/OpenOSINT gives ghcr.io/openosint/openosint; a copy of the
+      # repository gets its own address.
+      - id: image
+        run: echo "name=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+      - id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
+        with:
+          images: ${{ steps.image.outputs.name }}
+          # A release tag gives 2.44.0, 2.44 and latest. A manual run on a branch gives only
+          # sha-<commit>, so it never moves latest.
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,enable=${{ github.ref_type != 'tag' }}
+      - name: Build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          load: true
+          tags: openosint:check
+          labels: ${{ steps.meta.outputs.labels }}
+      - name: The image asks for a password and honours PORT
+        run: bash scripts/ci/check_image.sh openosint:check
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      # The image that was just checked, not a second build of the same source.
+      - name: Push
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while IFS= read -r tag; do
+            docker tag openosint:check "$tag"
+            docker push "$tag"
+          done <<< "$TAGS"

@@ -18,9 +18,9 @@ A tool needs an API key you have not provided. The message names the variable an
 
 ## `the server's LeakCheck key is not used for web requests on this instance`
 
-You ran a phone or domain search with `search_leakcheck` in the web UI of an instance that sets `OPENOSINT_TRUSTED_PROXY=true`. Those searches need a key, and there the server's `LEAKCHECK_API_KEY` is never used for web requests, because LeakCheck does not allow one account's results to be served to other people. Setting the key on the server does not change this. Send your own key with the request, or run `openosint leakcheck` on the command line. Email and username searches work without a key.
+You ran a phone or domain search with `search_leakcheck` in the web UI of an instance that sets `OPENOSINT_TRUSTED_PROXY=true` and has no login. Those searches need a key, and there the server's `LEAKCHECK_API_KEY` is never used for web requests, because LeakCheck accounts are for your own use and may not be shared. Setting the key on the server does not change this. Turn on [the login](/docs/web-ui/#on-a-public-address), send your own key with the request, or run `openosint leakcheck` on the command line. Email and username searches work without a key.
 
-LeakCheck permits an organisation to use its own key behind its own reverse proxy if only its own staff can reach the instance, but the web UI does not support this yet. Staff can use the CLI or the MCP server meanwhile. See [Web UI](/docs/web-ui/#behind-a-reverse-proxy).
+LeakCheck permits an organisation to use its own key behind its own reverse proxy if only its own staff can reach the instance, but without the login the web UI does not support this yet. Staff can use the CLI or the MCP server meanwhile. See [Web UI](/docs/web-ui/#behind-a-reverse-proxy).
 
 ## `Bright Data ...` errors from `search_dorks_live`, `search_footprint` and `scrape_url`
 
@@ -51,7 +51,7 @@ Another program holds the port. Start the UI on another one: `openosint web --po
 
 ## `Refusing to bind to '0.0.0.0'`
 
-`openosint web` only listens on loopback unless you opt in with `--allow-remote` (or `OPENOSINT_ALLOW_REMOTE=1`). That exposes every route to your network, so put it behind a firewall or reverse proxy.
+`openosint web` only listens on loopback unless you opt in with `--allow-remote` (or `OPENOSINT_ALLOW_REMOTE=1`). The web UI then [asks for a password](/docs/web-ui/#on-a-public-address). Put https in front of it.
 
 ## `Host not allowed. Add it to OPENOSINT_ALLOWED_HOSTS.`
 

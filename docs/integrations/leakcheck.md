@@ -52,13 +52,21 @@ example for a username that looks like a domain: `--type username`.
 ### Bring your own key
 
 Use your own key, for your own searches. Do not share one key between people and
-do not serve its results to others. OpenOSINT ships without a key and enforces
-part of this rule:
+do not serve its results to others. [LeakCheck's terms](https://leakcheck.io/tos)
+(last updated 25 December 2026) say:
 
-- **Web server reachable by others** (not bound to this computer, or reached
-  through an undeclared proxy): LeakCheck lookups are refused, with or without a
+> 5.1. Accounts and Plans are provided for your own use and may not be leased,
+> sublicensed, sold, assigned, shared or otherwise transferred to third parties.
+
+Section 5.3 forbids to "resell or redistribute access to the Service or its data".
+OpenOSINT ships without a key and enforces part of this rule:
+
+- **Web server with the login on:** the saved key is used for the signed-in owner.
+  Do not share the password with other people while a LeakCheck key is saved.
+- **Web server reachable by others without the login** (not bound to this computer,
+  or reached through an undeclared proxy): LeakCheck lookups are refused, with or without a
   key.
-- **`OPENOSINT_TRUSTED_PROXY=true`:** the server's key is never used for web
+- **`OPENOSINT_TRUSTED_PROXY=true` without the login:** the server's key is never used for web
   requests. Email and username searches run without a key; phone and domain
   searches need a key sent with the request (see
   [Web UI](https://openosint.tech/docs/web-ui/)).
@@ -66,8 +74,8 @@ part of this rule:
 
 LeakCheck permits one more case: an organisation may use its own key behind its own
 reverse proxy if only its own staff can reach the instance, never clients,
-contractors or the public. The web UI does not support this yet: the server's key
-stays unused for web requests. Until it does, staff can use the CLI or the MCP
+contractors or the public. Without the login the web UI does not support this yet:
+the server's key stays unused for web requests. Until it does, staff can use the CLI or the MCP
 server.
 
 ## Hidden values

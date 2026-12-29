@@ -54,6 +54,7 @@ In a user name or password inside an address, write `/` as `%2F`, `#` as `%23` a
 | `OPENOSINT_ALLOWED_ORIGINS` | unset | Extra browser origins allowed to call `/api/*`. |
 | `OPENOSINT_ALLOW_REMOTE` | off | `1` is the same as `--allow-remote` for `openosint web`. |
 | `OPENOSINT_SETUP_TOKEN` | unset | Once set, saving keys, enabling active tools and reviewing graph pairs need it, from every browser, also one on this computer. Unset, only a browser on this computer with no proxy in between can do these. In releases after 2.43.1, reading the stored graph in the web UI also needs it once set. Sent as `X-Setup-Token`. |
+| `OPENOSINT_REQUIRE_LOGIN` | off on a loopback bind, otherwise on | Puts a login in front of the whole web UI. The password is `OPENOSINT_SETUP_TOKEN` (at least 32 characters: letters and digits, also `-` and `_`), or a generated one if that is unset. `0`, `false`, `no` and `off` turn it off; an instance that is not bound to loopback is then restricted. Any other value turns it on. See [Web UI](/docs/web-ui/#on-a-public-address). |
 | `OPENOSINT_GDELT_WINDOW_HOURS` | 6 (max 24) | Hours of news the globe keeps in memory. |
 | `OPENOSINT_GDELT_MAX_ARTICLES` | 30000 | Hard cap on stored news articles; oldest are dropped first. |
 | `OPENOSINT_GDELT_USE_PROXY` | off | Route GDELT downloads through the proxy. |

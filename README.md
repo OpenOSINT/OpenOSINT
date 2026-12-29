@@ -158,7 +158,7 @@ Keys go in the web UI Settings, `~/.openosint/config.env` or the environment. [A
 
 ### Docker
 
-`docker compose up --build`, then open <http://localhost:8080>. [Docker notes](https://openosint.tech/docs/web-ui/#docker)
+`docker compose up --build`, then open <http://localhost:8080>. It asks for a password: `docker compose logs openosint` shows the generated one. [Docker notes](https://openosint.tech/docs/web-ui/#docker)
 
 ## Sponsors
 

@@ -13,6 +13,12 @@ on:
   schedule:
     - cron: "17 8 * * *"
   workflow_dispatch:
+  # docker-image.yml publishes only after these jobs pass.
+  workflow_call:
+    inputs:
+      skip_macos:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -75,7 +81,7 @@ jobs:
         # Built as a list, not skipped with `if:`, so PRs show no skipped macOS entry.
         os: >-
           ${{ fromJSON(
-          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+          !inputs.skip_macos && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
           || startsWith(github.ref, 'refs/tags/v'))
           && '["ubuntu-latest", "macos-latest", "windows-latest"]'
           || '["ubuntu-latest", "windows-latest"]') }}
@@ -155,6 +161,8 @@ jobs:
   docker:
     name: docker compose up (fresh checkout, no .env)
     runs-on: ubuntu-latest
+    env:
+      CI_PASSWORD: 7f3a9c1e5b20d846c1f0e29b7d4835aa  # for this job only
     steps:
       - uses: actions/checkout@v4
       - name: Confirm there is no .env
@@ -169,33 +177,44 @@ jobs:
           docker compose logs
           exit 1
           SH
-      - name: Default compose is unrestricted with the Host check on
+      - name: Default compose asks for a password
         run: |
-          docker compose up --build -d
+          OPENOSINT_SETUP_TOKEN="$CI_PASSWORD" docker compose up --build -d
           bash "$RUNNER_TEMP/wait.sh"
-          curl -fsS http://localhost:8080/ | grep -q OpenOSINT
-          python3 scripts/ci/check_guard.py http://localhost:8080 --restricted false --fresh
+          python3 scripts/ci/check_guard.py http://localhost:8080 --expect-login "$CI_PASSWORD"
           if docker compose logs | grep -q "Loaded .env"; then
             echo "unexpected 'Loaded .env' line on a fresh install"; docker compose logs; exit 1
           fi
           docker compose exec -T openosint python -c "import followthemoney, icu"
-          # The browser reaches the container over the Docker bridge, not loopback: the UI
-          # must say so (and how to fix it) instead of failing silently.
-          python3 scripts/ci/check_guard.py http://localhost:8080 --expect-setup-blocked
           docker compose down -v
-      - name: Setup token saves a key that survives a restart
+      - name: Compose with OPENOSINT_BIND=0.0.0.0 asks for a password too
         run: |
-          OPENOSINT_SETUP_TOKEN=ci-setup-token docker compose up -d
+          export OPENOSINT_BIND=0.0.0.0 OPENOSINT_SETUP_TOKEN="$CI_PASSWORD"
+          docker compose up -d
           bash "$RUNNER_TEMP/wait.sh"
-          python3 scripts/ci/check_guard.py http://localhost:8080 --save-with-token ci-setup-token
-          docker compose restart
-          bash "$RUNNER_TEMP/wait.sh"
-          python3 scripts/ci/check_guard.py http://localhost:8080 --expect-configured SHODAN_API_KEY
+          python3 scripts/ci/check_guard.py http://localhost:8080 --expect-login "$CI_PASSWORD"
           docker compose down -v
-      - name: OPENOSINT_BIND=0.0.0.0 stays restricted
+      - name: Without the login it is restricted
         run: |
-          OPENOSINT_BIND=0.0.0.0 docker compose up -d
-          bash "$RUNNER_TEMP/wait.sh"
-          python3 scripts/ci/check_guard.py http://localhost:8080 --restricted true
+          export OPENOSINT_REQUIRE_LOGIN=0
+          for bind in 127.0.0.1 0.0.0.0; do
+            OPENOSINT_BIND="$bind" docker compose up -d
+            bash "$RUNNER_TEMP/wait.sh"
+            python3 scripts/ci/check_guard.py http://localhost:8080 --restricted true --expect-setup-blocked
+            docker compose down -v
+          done
+      - name: A weak password stops the start and the log says where it is set
+        run: |
+          OPENOSINT_SETUP_TOKEN='companyname2026!' docker compose up -d
+          docker compose wait openosint || true
+          docker compose logs | grep "It is set in the environment"
+          if docker compose logs | grep -F 'companyname2026!'; then exit 1; fi
+          docker compose down -v
+      - name: The image on its own asks for a password and honours PORT
+        run: |
+          mkdir -p .private .claude openosint/.claude
+          touch .private/marker .claude/marker openosint/.claude/marker CLAUDE.md .env openosint/.env  # must stay out
+          docker build -t openosint:check .
+          bash scripts/ci/check_image.sh openosint:check
       - if: always()
         run: docker compose down -v

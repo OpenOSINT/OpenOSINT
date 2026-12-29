@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<script src="/static/api-header.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OpenOSINT</title>
@@ -217,7 +218,9 @@
                        autocomplete="off"
                        :placeholder="k.configured ? (k.secret ? '••••••••  configured — type to replace' : 'configured — type to replace') : k.key"
                        class="w-full bg-app border border-app rounded-md px-3 py-2 text-sm text-primary focus:outline-none transition-colors">
-                <p x-show="k.configured && !k.shadowed" class="text-accent text-xs mt-1" data-testid="configured-badge"
+                <p x-show="k.unused" class="text-warning text-xs mt-1" data-testid="unused-badge">
+                  ⚠ Saved, but not used by this page: other people may reach it through your proxy, and LeakCheck keys are for your own use. Turn on the login (OPENOSINT_REQUIRE_LOGIN=1) to use it.</p>
+                <p x-show="k.configured && !k.shadowed && !k.unused" class="text-accent text-xs mt-1" data-testid="configured-badge"
                    x-text="'● configured (' + (k.source === 'config' ? 'saved on this computer' : k.source === 'environment' ? 'environment variable' : 'legacy .env file') + ')'"></p>
                 <p x-show="k.shadowed" class="text-warning text-xs mt-1" data-testid="shadowed-badge">
                   ⚠ A saved value exists, but an environment variable of the same name overrides it. Unset the variable and restart to use the saved one.</p>

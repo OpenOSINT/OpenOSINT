@@ -12,6 +12,7 @@ to check is an error, so the guide cannot gain one that nobody ran.
 from __future__ import annotations
 
 import argparse
+import base64
 import os
 import re
 import shlex
@@ -29,6 +30,7 @@ PLACEHOLDER_EXTRA = "openosint[name]"
 EXTRA_UNDER_TEST = "ollama"  # pure Python, so it installs the same way everywhere
 PORT = 8080
 SERVER_SECONDS = 120
+DOCKER_PASSWORD = "4c81f7e2a95b3d607f1ec842d95a0b36"  # the Compose file asks for a login
 
 
 def commands(markdown: str) -> list[str]:
@@ -40,18 +42,22 @@ def commands(markdown: str) -> list[str]:
     return list(dict.fromkeys(c for c in candidates if " " in c and c.split()[0] in PROGRAMS))
 
 
-def _answers(path: str, text: str) -> bool:
+def _answers(path: str, text: str, password: str = "") -> bool:
+    request = urllib.request.Request(f"http://localhost:{PORT}{path}")
+    if password:
+        request.add_header("Authorization", "Basic " + base64.b64encode(f"ci:{password}".encode()).decode())
+        request.add_header("X-OpenOSINT-Request", "1")
     try:
-        with urllib.request.urlopen(f"http://localhost:{PORT}{path}", timeout=3) as response:
+        with urllib.request.urlopen(request, timeout=3) as response:
             return text in response.read().decode("utf-8", "replace")
     except OSError:
         return False
 
 
-def _wait_for_server() -> None:
+def _wait_for_server(password: str = "") -> None:
     deadline = time.monotonic() + SERVER_SECONDS
     while time.monotonic() < deadline:
-        if _answers("/api/health", '"investigation_only"'):  # ours, not another program on the port
+        if _answers("/api/health", '"investigation_only"', password):  # ours, not another program on the port
             return
         time.sleep(1)
     raise RuntimeError(f"nothing answered on port {PORT}")
@@ -107,9 +113,10 @@ class Runner:
         if argv[:3] != ["docker", "compose", "up"]:
             self._run(argv[:3] + ["-T"] + argv[3:] if argv[2] == "run" else argv, cwd=ROOT)
             return
+        self.env["OPENOSINT_SETUP_TOKEN"] = DOCKER_PASSWORD
         self._run([*argv, "--detach"], cwd=ROOT)
-        _wait_for_server()
-        if not _answers("/docs/docs/install/", "Install OpenOSINT"):
+        _wait_for_server(DOCKER_PASSWORD)
+        if not _answers("/docs/docs/install/", "Install OpenOSINT", DOCKER_PASSWORD):
             raise RuntimeError("the image does not serve the documentation at /docs/")
 
 

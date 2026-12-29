@@ -7,7 +7,8 @@ Extra checks for a server reached from a non-loopback peer (Docker):
                                 OPENOSINT_SETUP_TOKEN message, and POST /api/setup is a 403
                                 carrying that same message (not a silent failure)
   --save-with-token TOKEN       POST a test key with X-Setup-Token and expect 200
-  --expect-configured KEY       /api/setup/status lists KEY as configured (after a restart)
+  --expect-login PASSWORD       only this check: nothing but a bare health answer without the
+                                password, also with Host: localhost; everything with it
 
 Always asserts that a request with a foreign Host header and a cross-site POST to
 /api/setup are both rejected with 403. With --restricted, also asserts the value of
@@ -18,6 +19,7 @@ Always asserts that a request with a foreign Host header and a cross-site POST t
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import sys
 import urllib.error
@@ -90,13 +92,6 @@ def check_token_save(base: str, token: str) -> None:
     print("ok  setup token saves a key")
 
 
-def check_configured(base: str, key: str) -> None:
-    _, status = _json(f"{base}/api/setup/status")
-    entry = next(k for k in status["keys"] if k["key"] == key)
-    assert entry.get("configured") is True and entry.get("source") == "config", entry
-    print(f"ok  {key} is configured from the data directory")
-
-
 def check_health(base: str, restricted: bool | None, fresh: bool) -> None:
     with urllib.request.urlopen(f"{base}/api/health", timeout=TIMEOUT_SECS) as resp:
         health = json.load(resp)
@@ -108,6 +103,25 @@ def check_health(base: str, restricted: bool | None, fresh: bool) -> None:
     print(f"ok  health: restricted={health['restricted']} demo_mode={health['demo_mode']}")
 
 
+def check_login(base: str, password: str) -> None:
+    anonymous = {"Host": "localhost"}
+    code, body = _json(f"{base}/api/health", headers=anonymous)
+    assert (code, body) == (200, {"status": "ok"}), f"anonymous health: {code} {body}"
+    for path in ("/", "/graph", "/docs/", "/api/tools", "/api/setup/status", "/api/graph/review/candidates"):
+        code = status_of(f"{base}{path}", headers=anonymous)
+        assert code == 401, f"{path} without a password got {code}, expected 401"
+    chat = {**anonymous, "Content-Type": "application/json"}
+    code = status_of(f"{base}/api/chat", method="POST", headers=chat, body={"message": "hi"})
+    assert code == 401, f"/api/chat without a password got {code}, expected 401"
+    signed_in = {"Authorization": "Basic " + base64.b64encode(f"ci:{password}".encode()).decode()}
+    assert status_of(f"{base}/", headers=signed_in) == 200, "the page does not load with the password"
+    code = status_of(f"{base}/api/chat/test", headers=signed_in)
+    assert code == 403, f"an API request without the page's header got {code}, expected 403"
+    code, health = _json(f"{base}/api/health", headers={**signed_in, "X-OpenOSINT-Request": "1"})
+    assert code == 200 and health["restricted"] is False, f"signed in: {code} {health}"
+    print("ok  the password protects everything but a bare health answer")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("base")
@@ -115,9 +129,12 @@ def main() -> None:
     parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--expect-setup-blocked", action="store_true")
     parser.add_argument("--save-with-token")
-    parser.add_argument("--expect-configured")
+    parser.add_argument("--expect-login")
     args = parser.parse_args()
     base = args.base.rstrip("/")
+    if args.expect_login:
+        check_login(base, args.expect_login)
+        return
     restricted = None if args.restricted is None else args.restricted == "true"
     check_health(base, restricted, args.fresh)
     check_rejections(base)
@@ -125,8 +142,6 @@ def main() -> None:
         check_setup_blocked(base)
     if args.save_with_token:
         check_token_save(base, args.save_with_token)
-    if args.expect_configured:
-        check_configured(base, args.expect_configured)
 
 
 if __name__ == "__main__":

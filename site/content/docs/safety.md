@@ -23,7 +23,7 @@ Enable active tools only when you mean to:
 
 `openosint exposure` follows the same rule: without `--allow-active` it asks in a terminal before it contacts the domain, and in a script it runs only the passive parts.
 
-A web instance in demo mode, bound to a non-loopback address, or reached through a proxy that sends forwarding headers cannot enable active tools. Two settings lift that limit, for when you know who can reach it: `OPENOSINT_TRUSTED_PROXY`, and `OPENOSINT_PUBLISHED_BIND`, which the Docker Compose file sets.
+A web instance in demo mode, bound to a non-loopback address, or reached through a proxy that sends forwarding headers cannot enable active tools. Signing in lifts that limit (`OPENOSINT_REQUIRE_LOGIN`). For a proxy in front of a loopback bind, so does `OPENOSINT_TRUSTED_PROXY`, for when you know who can reach it.
 
 ## Tool-call cap
 

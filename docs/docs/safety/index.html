@@ -187,7 +187,7 @@
 </tbody>
 </table></div>
 <p><code>openosint exposure</code> follows the same rule: without <code>--allow-active</code> it asks in a terminal before it contacts the domain, and in a script it runs only the passive parts.</p>
-<p>A web instance in demo mode, bound to a non-loopback address, or reached through a proxy that sends forwarding headers cannot enable active tools. Two settings lift that limit, for when you know who can reach it: <code>OPENOSINT_TRUSTED_PROXY</code>, and <code>OPENOSINT_PUBLISHED_BIND</code>, which the Docker Compose file sets.</p>
+<p>A web instance in demo mode, bound to a non-loopback address, or reached through a proxy that sends forwarding headers cannot enable active tools. Signing in lifts that limit (<code>OPENOSINT_REQUIRE_LOGIN</code>). For a proxy in front of a loopback bind, so does <code>OPENOSINT_TRUSTED_PROXY</code>, for when you know who can reach it.</p>
 <h2 id="tool-call-cap">Tool-call cap</h2>
 <p>Each user request may spend at most <code>OPENOSINT_MAX_TOOL_CALLS</code> tool calls (default 15); every new message starts a fresh budget. <code>investigate_multi</code> shares one cap across all its targets (<code>OPENOSINT_MAX_TOOL_CALLS_MULTI</code>, default 30). When the cap is reached the investigation stops with an explicit message and keeps the results so far.</p>
 <h2 id="noise-labels">Noise labels</h2>
