@@ -5,7 +5,7 @@
 Requires [uv](https://docs.astral.sh/uv/getting-started/installation/). No API keys for the default flow.
 - Claude Code plugin (skills + passive MCP server): `/plugin marketplace add OpenOSINT/OpenOSINT`, `/plugin install openosint@openosint`, then `/openosint:osint example.com`
 - Any Agent Skills client (Codex, Gemini CLI, Cursor, ...): `npx skills add OpenOSINT/OpenOSINT`, then `/osint example.com`
-- Skills: `osint` (passive recon of a domain, IP or organization) and `exposure` (external exposure of a domain). Both start with passive checks. The A-F grade needs checks that contact the domain, which run only after the user says yes. The skills ask the agent to cite the tool call behind each finding.
+- Skills: `osint` (passive recon of a domain, IP or organization), `exposure` (external exposure of a domain) and `subsoil` (evidence-grade domain recon with DNS, certificate-transparency names, optional checks, an entity graph and a verifiable evidence log). `subsoil` accepts `--passive` (default) or `--active`, needs the separate Subsoil CLI (v1.5.2+), and neither mode needs an API key; keys only enable optional keyed providers. Active mode is an explicit user choice, not an API-key feature. The A-F grade needs checks that contact the domain, which run only after the user says yes. The skills ask the agent to cite the tool call behind each finding.
 - Keyless CLI commands the skills use: `exposure`, `dns`, `rdap`, `whois`, `ip`, `gdelt`, `dorks`.
 
 ## Overview
