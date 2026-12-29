@@ -9,6 +9,9 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+- `exposure` and `playbook` now exit with code 1 when no check completed, as direct lookups already do. Previously they exited 0 even when every check failed.
+
 ### Changed
 - IP2Location.io is now credited as an integration partner that provides API access in kind. It is not a paid sponsor, so its sponsor placements are gone: the README badge and card, the CLI banner, `openosint sponsors`, `/api/sponsors`, the web UI's "Featured integrations" list, the website footer and cards, and the "sponsored" labels. `search_ip2location`, its settings and its integration guide work as before.
 - The sponsor category "IP Geolocation & Threat Intelligence" is open.

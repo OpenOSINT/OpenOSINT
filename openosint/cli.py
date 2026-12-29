@@ -1116,6 +1116,8 @@ async def _handle_exposure(
             print(f"[!] Could not write report to {report_path}: {exc.strerror or exc}", file=sys.stderr)
             sys.exit(1)
         print(f"[*] Report written: {report_path}", file=sys.stderr)
+    if not any(check.status == "ok" for check in report.checks):
+        _outcomes.append(Outcome.NOT_CHECKED)  # no check completed: exit 1, like a failed lookup
 
 
 async def _handle_ip2location(
@@ -1204,7 +1206,7 @@ async def _handle_playbook(
         sys.exit(1)
 
     print(f"[*] Playbook '{recipe.label}' → {target}", file=sys.stderr)
-    report_path = await run_playbook(recipe, target, is_pdf_disabled=is_pdf_disabled)
+    report_path = await run_playbook(recipe, target, is_pdf_disabled=is_pdf_disabled, outcomes=_outcomes)
     print(f"[+] Report: {report_path}", file=sys.stderr)
 
 
