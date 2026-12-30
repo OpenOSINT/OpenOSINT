@@ -75,8 +75,8 @@ A ticked step passed on the live test above. Repeat them on a deploy made from t
 ## Before merging the deploy button
 
 - [x] The real template URL is in `data/go_links.json`.
-- [ ] The same two entries are in the redirect table of the private monitor repo, and the monitor is deployed.
-- [ ] `python scripts/check_go_links.py` passes. A 302 alone proves nothing: the redirect service also answers 302,
+- [x] The same two entries are in the redirect table of the private monitor repo, and the monitor is deployed.
+- [x] `python scripts/check_go_links.py` passes. A 302 alone proves nothing: the redirect service also answers 302,
   to the sponsors page, for a slug it does not know. The script compares the exact target.
 
 ## Open items
