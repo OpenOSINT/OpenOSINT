@@ -266,6 +266,10 @@
 docker run -p 127.0.0.1:8080:8080 -v openosint-data:/data openosint
 </code></pre>
 <p>The image serves these documentation pages at <code>http://localhost:8080/docs/</code>, without the videos. A <code>pip</code> install does not include them.</p>
+<h2 id="one-click-deploy">One-click deploy</h2>
+<p><a href="https://go.openosint.tech/deploy-railway/docs" rel="sponsored noopener" target="_blank">Deploy on Railway</a></p>
+<p>Runs the web UI on your own Railway account, behind a password: read it in the service's Variables, under <code>OPENOSINT_SETUP_TOKEN</code>. Any user name works. Railway bills you for what you use. If you add your own domain, add it to <code>OPENOSINT_ALLOWED_HOSTS</code> too, separated by a comma.</p>
+<p><em>Deploying through this link supports OpenOSINT: Railway pays the project a share of what you spend there, at no extra cost to you.</em></p>
 <h2 id="ai-provider">AI provider</h2>
 <p>The chat follows the rule of the command line: <code>OPENOSINT_PROVIDER</code> first, also over a key typed in the browser; otherwise the only provider that is configured. With several (<code>ANTHROPIC_API_KEY</code>, <code>OPENAI_BASE_URL</code>, <code>OLLAMA_HOST</code>) and no choice, it stops, says so and sends nothing. With none, it looks for Ollama on <code>localhost:11434</code>.</p>
 <h2 id="reading-an-answer">Reading an answer</h2>

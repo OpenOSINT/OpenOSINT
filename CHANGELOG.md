@@ -9,6 +9,8 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Docs: one-click deploy on Railway (README, web UI page), with the values of the template in `docs/deploy/railway.md`.
+
 ## [2.44.0] — 2026-12-30
 
 The web UI now asks for a password unless it is bound to loopback. This includes Docker and Docker Compose. Read the upgrade notes before you update.
