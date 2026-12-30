@@ -1,9 +1,10 @@
-"""data/go_links.json must point every go.openosint.tech slug at the exact sponsor or partner URL."""
+"""data/go_links.json must point every go.openosint.tech slug at the exact sponsor, partner or deploy URL."""
 
 from __future__ import annotations
 
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import requests
@@ -13,6 +14,11 @@ _SLUG_TO_SPONSOR = {"ip2location": "IP2Location.io", "testmu": "TestMu AI", "lea
 # An integration partner, not a sponsor, so not in sponsors.json. All its slugs stay: published READMEs link to them.
 _PARTNER_URLS = {"IP2Location.io": "https://www.ip2location.io/?utm_source=openosint&utm_medium=readme&utm_campaign=ip2location"}
 _PLACEMENTS = {"readme-badge", "readme-card", "site-block", "sponsors-page"}
+_DEPLOY_SLUGS = {"deploy-railway/readme", "deploy-railway/docs"}
+_RAILWAY_URL = (
+    "https://railway.com/deploy/openosint"
+    "?referralCode=Zk3zLF&utm_medium=integration&utm_source=template&utm_campaign=generic"
+)
 
 
 def _load_check_module():
@@ -30,7 +36,21 @@ def _table() -> dict[str, str]:
 
 
 def test_go_links_cover_every_sponsor_and_placement():
-    assert set(_table()) == {f"{s}/{p}" for s in _SLUG_TO_SPONSOR for p in _PLACEMENTS}
+    assert set(_table()) == {f"{s}/{p}" for s in _SLUG_TO_SPONSOR for p in _PLACEMENTS} | _DEPLOY_SLUGS
+
+
+def test_every_slug_has_two_parts():
+    """The redirect service rejects its whole table if one slug is bare."""
+    assert [s for s in _table() if not re.fullmatch(r"[a-z0-9-]+/[a-z0-9-]+", s)] == []
+
+
+def test_deploy_links_go_to_one_railway_template_and_are_used():
+    table = _table()
+    assert {table[slug] for slug in _DEPLOY_SLUGS} == {_RAILWAY_URL}
+    for slug, page in (("readme", "README.md"), ("docs", "docs/docs/web-ui/index.html")):
+        text = (ROOT / page).read_text(encoding="utf-8")
+        assert text.count(f"https://go.openosint.tech/deploy-railway/{slug}\"") == 1
+        assert "at no extra cost to you" in text
 
 
 def test_go_link_targets_match_sponsors_json_exactly():
@@ -39,7 +59,8 @@ def test_go_link_targets_match_sponsors_json_exactly():
     wrong = {
         slug: target
         for slug, target in _table().items()
-        if target != sponsor_urls[_SLUG_TO_SPONSOR[slug.split("/")[0]]]
+        if slug not in _DEPLOY_SLUGS
+        and target != sponsor_urls[_SLUG_TO_SPONSOR[slug.split("/")[0]]]
     }
     assert not wrong, f"go link targets differ from sponsors.json: {wrong}"
 

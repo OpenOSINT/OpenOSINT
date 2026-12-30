@@ -10,5 +10,7 @@
   "leakcheck/readme-badge": "https://leakcheck.io/?from=gh_openosint",
   "leakcheck/readme-card": "https://leakcheck.io/?from=gh_openosint",
   "leakcheck/site-block": "https://leakcheck.io/?from=gh_openosint",
-  "leakcheck/sponsors-page": "https://leakcheck.io/?from=gh_openosint"
+  "leakcheck/sponsors-page": "https://leakcheck.io/?from=gh_openosint",
+  "deploy-railway/readme": "https://railway.com/deploy/openosint?referralCode=Zk3zLF&utm_medium=integration&utm_source=template&utm_campaign=generic",
+  "deploy-railway/docs": "https://railway.com/deploy/openosint?referralCode=Zk3zLF&utm_medium=integration&utm_source=template&utm_campaign=generic"
 }

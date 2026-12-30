@@ -158,7 +158,7 @@ Keys go in the web UI Settings, `~/.openosint/config.env` or the environment. [A
 
 ### Docker
 
-`docker compose up --build`, then open <http://localhost:8080>. It asks for a password: `docker compose logs openosint` shows the generated one. [Docker notes](https://openosint.tech/docs/web-ui/#docker)
+`docker compose up --build`, then open <http://localhost:8080>. It asks for a password: `docker compose logs openosint` shows the generated one. [Docker notes](https://openosint.tech/docs/web-ui/#docker) · no server? [One-click deploy](#one-click-deploy)
 
 ## Sponsors
 
@@ -185,6 +185,14 @@ _Open: Email / Identity Lookup · IP Geolocation & Threat Intelligence — see [
 **Integration partner (not a paid sponsor):** [IP2Location.io](https://go.openosint.tech/ip2location/readme-card) provides API access in kind for `search_ip2location` · [Integration guide](docs/integrations/ip2location.md)
 
 Sponsor on [Open Collective](https://opencollective.com/openosint_oss) · tiers in [SPONSORSHIP.md](SPONSORSHIP.md) · commercial license and support: [COMMERCIAL.md](./COMMERCIAL.md).
+
+## One-click deploy
+
+<a href="https://go.openosint.tech/deploy-railway/readme" rel="noopener sponsored"><img src="https://railway.com/button.svg" alt="Deploy on Railway"></a>
+
+Runs the web UI on your own [Railway](https://railway.com) account, behind a password: read it in the service's Variables, under `OPENOSINT_SETUP_TOKEN`. Any user name works. Railway bills you for what you use.
+
+_Deploying through this button supports OpenOSINT: Railway pays the project a share of what you spend there, at no extra cost to you._
 
 ## Programs
 
