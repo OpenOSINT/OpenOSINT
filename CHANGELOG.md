@@ -36,6 +36,9 @@ The web UI now asks for a password unless it is bound to loopback. This includes
 - **An older, shorter token stops the start.** As the password it needs at least 32 characters, only letters, digits, `-` and `_`, with both letters and digits. Remove it to have one generated, or use `openssl rand -hex 32`. The message says whether it is set in the environment or in `config.env`. A run on loopback without the login still accepts the old token.
 - **`docker compose up -d` still exits with 0 when the server refuses to start.** The reason is in the log: `docker compose logs openosint`.
 
+### Security
+- Fixed: in Docker Compose installs of 2.30.0 to 2.43.3 whose port line in `docker-compose.yml` was edited to publish beyond this computer (for example `"8080:8080"`), anyone who could reach the port could use the chat with the operator's AI key, run lookups with API keys saved on the server and read the stored graph (on 2.43.3 only if no `OPENOSINT_SETUP_TOKEN` was set), without a password (advisory: [GHSA-gv6h-9364-2h55](https://github.com/OpenOSINT/OpenOSINT/security/advisories/GHSA-gv6h-9364-2h55)). If you edited that line, update now, including `docker-compose.yml`. The unmodified file, and `pip`, `pipx` and `uvx` installs on their own, are not affected.
+
 ### Added
 - Web UI: a login in front of every page, file, API route and stream, on by default unless the server is bound to loopback (`OPENOSINT_REQUIRE_LOGIN`). A password is generated, saved in the data directory and printed once, unless you set your own as `OPENOSINT_SETUP_TOKEN`. The owner can then use the chat, saved keys (LeakCheck's too) and the graph on a public address. With the login off, a public bind stays as restricted as before. [Docs](https://openosint.tech/docs/web-ui/#on-a-public-address)
 - A workflow that publishes the Docker image to `ghcr.io/openosint/openosint` on release tags.
