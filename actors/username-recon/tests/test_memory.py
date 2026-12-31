@@ -66,7 +66,9 @@ def test_full_run_with_gzip_bombs_stays_under_the_memory_cap(site, tmp_path):
     print(f"peak RSS: {peak} MB")
     assert peak <= PEAK_LIMIT_MB
     assert exit_code == 0
-    summary = json.loads(next(store.glob("SUMMARY*")).read_text())
+    # The store keeps a metadata file next to each record, and glob order is arbitrary.
+    (record,) = (path for path in store.glob("SUMMARY*") if "__metadata__" not in path.name)
+    summary = json.loads(record.read_text())
     assert list(summary) == usernames
     for entry in summary.values():
         assert entry["status"] == "scanned"
