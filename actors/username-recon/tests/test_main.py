@@ -1,25 +1,33 @@
-"""Unit tests for openosint-username-recon: validation and parsing only.
+"""Unit tests for openosint-username-recon: validation, coverage and billing.
 
-Network calls (sherlock) are always mocked — these tests never hit the
-network or a real Actor run.
+Scans are always mocked here; see test_scanner.py for the real sherlock library.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import time
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-
 from src.main import (
+    _CHUNK_SIZE,
+    EVENT_USERNAME_SCANNED,
     MAX_USERNAMES_PER_RUN,
+    build_status,
     chunk_site_data,
     generate_control_username,
-    scan_chunk,
-    scan_username,
+    load_site_catalog,
+    main,
+    scan_chunks,
+    summarize,
     validate_usernames,
 )
+from src.scanner import SKIP_REASONS, ChunkResult
+
+ACTOR_CONFIG = Path(__file__).parent.parent / ".actor"
 
 
 class TestValidateUsernames:
@@ -33,6 +41,9 @@ class TestValidateUsernames:
         assert valid == ["ok_user"]
         assert "has space" in rejected
         assert "semi;colon" in rejected
+
+    def test_rejects_a_leading_dot_or_hyphen(self):
+        assert validate_usernames(["-rf", ".hidden"]) == ([], ["-rf", ".hidden"])
 
     def test_dedupes_preserving_first_occurrence_order(self):
         valid, rejected = validate_usernames(["alice", "bob", "alice", " bob "])
@@ -63,8 +74,6 @@ class TestChunkSiteData:
         assert chunk_site_data({}, size=40) == []
 
     def test_default_chunk_size_matches_constant(self):
-        from src.main import _CHUNK_SIZE
-
         site_data = {f"site{i}": {} for i in range(_CHUNK_SIZE + 1)}
         chunks = chunk_site_data(site_data)
         assert len(chunks) == 2
@@ -80,151 +89,173 @@ class TestGenerateControlUsername:
         assert len(usernames) > 1
 
 
-class TestScanChunk:
-    async def test_returns_hits_on_success(self):
-        expected = [{"username": "alice", "platform": "GitHub", "url": "https://github.com/alice", "category": None}]
-        with patch("src.main.run_username_osint_structured", new=AsyncMock(return_value=expected)):
-            hits = await scan_chunk("alice", chunk={"GitHub": {}})
-        assert hits == expected
-
-    async def test_returns_none_without_raising_on_timeout(self):
-        async def _hang(*_a, **_k):
-            raise TimeoutError()
-
-        with patch("src.main.run_username_osint_structured", new=_hang):
-            result = await scan_chunk("alice", chunk={"GitHub": {}})
-        assert result is None
-
-    async def test_returns_none_without_raising_on_tool_error(self):
-        from openosint.tools.exceptions import ToolExecutionError
-
-        with patch(
-            "src.main.run_username_osint_structured",
-            new=AsyncMock(side_effect=ToolExecutionError("boom")),
-        ):
-            result = await scan_chunk("alice", chunk={"GitHub": {}})
-        assert result is None
+def hit(platform: str, username: str = "alice") -> dict:
+    return {"username": username, "platform": platform, "url": f"https://{platform}/x", "checkedAt": "2026-12-30"}
 
 
-class TestScanUsername:
-    async def test_aggregates_hits_across_successful_chunks(self):
-        hits_a = [{"platform": "GitHub"}]
-        hits_b = [{"platform": "Reddit"}]
-        with patch("src.main.scan_chunk", new=AsyncMock(side_effect=[hits_a, hits_b])):
-            hits, had_success, skipped = await scan_username(
-                "alice", chunks=[{"a": {}}, {"b": {}}], run_deadline=time.monotonic() + 60
-            )
-        assert hits == hits_a + hits_b
-        assert had_success is True
-        assert skipped == 0
+def test_dmoj_is_never_queried():
+    with patch("src.main.build_sherlock_site_data", return_value={"DMOJ": {}, "GitHub": {}}):
+        assert load_site_catalog() == {"GitHub": {}}
 
-    async def test_had_success_true_if_any_chunk_succeeds(self):
-        with patch("src.main.scan_chunk", new=AsyncMock(side_effect=[None, [{"platform": "GitHub"}]])):
-            hits, had_success, skipped = await scan_username(
-                "alice", chunks=[{"a": {}, "b": {}}, {"c": {}}], run_deadline=time.monotonic() + 60
-            )
-        assert had_success is True
-        assert hits == [{"platform": "GitHub"}]
-        assert skipped == 2
 
-    async def test_had_success_false_when_every_chunk_fails(self):
-        with patch("src.main.scan_chunk", new=AsyncMock(return_value=None)):
-            hits, had_success, skipped = await scan_username(
-                "alice", chunks=[{"a": {}}, {"b": {}, "c": {}}], run_deadline=time.monotonic() + 60
-            )
-        assert had_success is False
-        assert hits == []
-        assert skipped == 3
+async def test_chunks_past_the_run_deadline_are_not_attempted():
+    with patch("src.main.scan_chunk", new=AsyncMock()) as scan:
+        results = [r async for r in scan_chunks("alice", [{"a": {}}, {"b": {}}], time.monotonic() - 1)]
+    scan.assert_not_called()
+    assert [r.skipped for r in results] == [{"a": "notAttempted"}, {"b": "notAttempted"}]
 
-    async def test_stops_early_once_run_deadline_has_passed(self):
-        mock_chunk = AsyncMock(return_value=[{"platform": "GitHub"}])
-        with patch("src.main.scan_chunk", new=mock_chunk):
-            hits, had_success, skipped = await scan_username(
-                "alice", chunks=[{"a": {}}, {"b": {}}, {"c": {}}], run_deadline=time.monotonic() - 1
-            )
-        mock_chunk.assert_not_called()
-        assert skipped == 3
-        assert had_success is False
+
+class TestSummarize:
+    def test_skipped_sites_are_counted_apart_from_not_found(self):
+        results = [
+            ChunkResult(hits=(hit("GitHub"), hit("Noisy")), not_found=3, not_applicable=1),
+            ChunkResult(not_found=2, skipped={"Big": "tooLarge", "Slow": "timeout", "Slow2": "timeout"}),
+        ]
+        summary = summarize(results, frozenset({"Noisy"}))
+        assert summary["accountsFound"] == 1
+        assert summary["sitesNotFound"] == 5
+        assert summary["sitesSkipped"] == 3
+        assert summary["skippedByReason"] == {**dict.fromkeys(SKIP_REASONS, 0), "tooLarge": 1, "timeout": 2}
+        assert summary["skippedSites"] == {"Big": "tooLarge", "Slow": "timeout", "Slow2": "timeout"}
+        counts = ("accountsFound", "sitesNotFound", "sitesSkipped", "sitesNotApplicable", "sitesUnreliable")
+        assert sum(summary[key] for key in counts) == summary["sitesTotal"] == 11
+
+    def test_username_no_site_answered_for_is_failed(self):
+        assert summarize([ChunkResult(not_applicable=2, skipped={"a": "error"})], frozenset())["status"] == "failed"
+
+    def test_hits_on_unreliable_sites_alone_are_not_an_answer(self):
+        assert summarize([ChunkResult(hits=(hit("F3.cool"),))], frozenset({"F3.cool"}))["status"] == "failed"
+
+
+def test_status_message_says_why_usernames_were_not_scanned():
+    summaries = {"a": {"status": "scanned", "accountsFound": 2, "sitesSkipped": 1}, "b": {"status": "not_scanned"}}
+    assert "1 username(s) not scanned (charge limit reached)" in build_status(summaries, limit_reached=True)
+    assert "1 username(s) not scanned (run time budget spent)" in build_status(summaries, limit_reached=False)
 
 
 def test_max_usernames_per_run_matches_spec():
     assert MAX_USERNAMES_PER_RUN == 20
 
 
-class TestChargeLimitStopsTheRun:
-    """Proves main() checks the charge limit before scanning each username
-    (via the charging manager) and stops cleanly once no more
-    `username-scanned` events fit in the budget. The Actor object itself is
-    fully mocked so this test never touches real Apify local storage."""
+def test_dataset_schema_matches_the_rows_pushed():
+    schema = json.loads((ACTOR_CONFIG / "dataset_schema.json").read_text())
+    fields = list(hit("GitHub"))
+    assert list(schema["fields"]["properties"]) == schema["fields"]["required"] == fields
+    assert schema["views"]["overview"]["transformation"]["fields"] == fields
 
-    async def test_stops_before_scanning_once_limit_reached(self):
-        from src.main import main
 
-        mock_actor = MagicMock()
-        mock_actor.__aenter__ = AsyncMock(return_value=mock_actor)
-        mock_actor.__aexit__ = AsyncMock(return_value=False)
-        mock_actor.get_input = AsyncMock(return_value={"usernames": ["alice", "bob", "carol"]})
-        mock_actor.fail = AsyncMock()
-        mock_actor.set_status_message = AsyncMock()
-        mock_actor.set_value = AsyncMock()
-        mock_actor.push_data = AsyncMock()
-        mock_actor.charge = AsyncMock()
+@pytest.fixture
+def run_actor():
+    """Run main() with a mocked Actor. `scans` maps a username to its result; others find nothing."""
 
-        # Budget allows exactly one more `username-scanned` charge for the
-        # first check ("alice"), then none — "bob" and "carol" must never
-        # be scanned.
-        mock_charging_manager = MagicMock()
-        mock_charging_manager.is_event_charge_limit_reached = MagicMock(side_effect=[False, True, True])
-        mock_actor.get_charging_manager = MagicMock(return_value=mock_charging_manager)
+    async def _run(
+        usernames, scans=None, limit_checks=None, push_error=None, saved_summary=None, sites=1, seconds_per_chunk=0
+    ):
+        calls = []
+        clock = MagicMock()
+        clock.monotonic.return_value = 0
+        actor = _run.actor = MagicMock()
+        actor.__aenter__ = AsyncMock(return_value=actor)
+        actor.__aexit__ = AsyncMock(return_value=False)
+        actor.get_input = AsyncMock(return_value={"usernames": usernames})
+        actor.get_value = AsyncMock(return_value=saved_summary)
+        actor.fail = AsyncMock()
+        actor.set_status_message = AsyncMock()
+        actor.push_data = AsyncMock(side_effect=push_error or (lambda rows: calls.append(("push", rows))))
+        actor.set_value = AsyncMock(side_effect=lambda _key, value: calls.append(("summary", value)))
+        actor.charge = AsyncMock(side_effect=lambda event: calls.append(("charge", event)))
+        manager = MagicMock()
+        manager.is_event_charge_limit_reached = MagicMock(side_effect=limit_checks or (lambda _event: False))
+        actor.get_charging_manager = MagicMock(return_value=manager)
 
-        hits = [{"username": "alice", "platform": "GitHub", "url": "https://github.com/alice", "category": None}]
-
-        with (
-            patch("src.main.Actor", mock_actor),
-            patch("src.main.build_sherlock_site_data", return_value={}),
-            patch("src.main.chunk_site_data", return_value=[{}]),
-            patch("src.main.scan_username", new=AsyncMock(side_effect=[([], True, 0), (hits, True, 0)])),
-        ):
-            await main()
-
-        # Only "alice" gets scanned and charged — "bob" and "carol" are
-        # skipped once the pre-scan check reports the limit is reached.
-        assert mock_actor.charge.call_count == 1
-        assert mock_actor.push_data.call_count == 1
-        mock_actor.fail.assert_not_called()
-
-    async def test_does_not_charge_a_username_whose_scan_failed_entirely(self):
-        from src.main import main
-
-        mock_actor = MagicMock()
-        mock_actor.__aenter__ = AsyncMock(return_value=mock_actor)
-        mock_actor.__aexit__ = AsyncMock(return_value=False)
-        mock_actor.get_input = AsyncMock(return_value={"usernames": ["alice", "bob"]})
-        mock_actor.fail = AsyncMock()
-        mock_actor.set_status_message = AsyncMock()
-        mock_actor.set_value = AsyncMock()
-        mock_actor.push_data = AsyncMock()
-        mock_actor.charge = AsyncMock()
-
-        mock_charging_manager = MagicMock()
-        mock_charging_manager.is_event_charge_limit_reached = MagicMock(return_value=False)
-        mock_actor.get_charging_manager = MagicMock(return_value=mock_charging_manager)
-
-        hits = [{"username": "bob", "platform": "GitHub", "url": "https://github.com/bob", "category": None}]
+        async def scan(username, _chunk):
+            clock.monotonic.return_value += seconds_per_chunk
+            return (scans or {}).get(username, ChunkResult(not_found=1))
 
         with (
-            patch("src.main.Actor", mock_actor),
-            patch("src.main.build_sherlock_site_data", return_value={}),
-            patch("src.main.chunk_site_data", return_value=[{}]),
-            # Order: control scan (succeeds, no hits), "alice" (fails
-            # entirely — had_success=False), "bob" (succeeds with a hit).
-            patch(
-                "src.main.scan_username",
-                new=AsyncMock(side_effect=[([], True, 0), ([], False, 40), (hits, True, 0)]),
-            ),
+            patch("src.main.Actor", actor),
+            patch("src.main.build_sherlock_site_data", return_value={f"site{i}": {} for i in range(sites)}),
+            patch("src.main.scan_chunk", new=scan),
+            patch("src.main.time", clock),
         ):
             await main()
+        return actor, calls
 
-        assert mock_actor.charge.call_count == 1
-        assert mock_actor.push_data.call_count == 1
-        mock_actor.fail.assert_not_called()
+    return _run
+
+
+class TestBilling:
+    async def test_restarted_run_does_not_scan_or_charge_a_username_twice(self, run_actor):
+        done = summarize([ChunkResult(not_found=1)], frozenset())
+        actor, calls = await run_actor(["alice", "bob"], saved_summary={"alice": done, "bob": {"status": "not_scanned"}})
+        assert actor.charge.call_count == 1
+        assert calls[-2][1]["alice"] == done
+        assert calls[-2][1]["bob"]["status"] == "scanned"
+
+    async def test_charges_once_per_username_after_its_rows_and_summary(self, run_actor):
+        _, calls = await run_actor(["alice"], {"alice": ChunkResult(hits=(hit("GitHub"),))})
+        assert [name for name, _ in calls] == ["summary", "push", "summary", "charge"]
+        assert calls[1][1] == [hit("GitHub")]
+        assert calls[2][1]["alice"]["accountsFound"] == 1
+        assert calls[3][1] == EVENT_USERNAME_SCANNED == "username-scanned"
+
+    async def test_username_without_accounts_is_delivered_in_summary_then_charged(self, run_actor):
+        actor, calls = await run_actor(["alice"])
+        actor.push_data.assert_not_called()
+        assert calls[-2][1]["alice"]["status"] == "scanned"
+        assert calls[-1][0] == "charge"
+
+    async def test_stops_before_scanning_once_limit_reached(self, run_actor):
+        actor, calls = await run_actor(["alice", "bob", "carol"], limit_checks=[False, True])
+        assert actor.charge.call_count == 1
+        assert [s["status"] for s in calls[-2][1].values()] == ["scanned", "not_scanned", "not_scanned"]
+        actor.fail.assert_not_called()
+
+    async def test_does_not_charge_a_username_whose_scan_failed_entirely(self, run_actor):
+        actor, _ = await run_actor(["alice", "bob"], {"alice": ChunkResult(skipped={"GitHub": "timeout"})})
+        assert actor.charge.call_count == 1
+        actor.fail.assert_not_called()
+
+    async def test_username_cut_short_by_the_time_budget_is_delivered_as_partial_and_not_charged(self, run_actor):
+        # Two chunks per scan: the control scan ends at 1000 s, alice at 2000 s, and
+        # the 2400 s budget runs out between bob's two chunks.
+        actor, calls = await run_actor(
+            ["alice", "bob", "carol"],
+            {"bob": ChunkResult(hits=(hit("GitHub", "bob"),))},
+            sites=_CHUNK_SIZE + 1,
+            seconds_per_chunk=500,
+        )
+        summary = [value for name, value in calls if name == "summary"][-1]
+        assert [entry["status"] for entry in summary.values()] == ["scanned", "partial", "not_scanned"]
+        assert summary["bob"]["accountsFound"] == 1
+        assert summary["bob"]["skippedByReason"]["notAttempted"] == 1
+        assert ("push", [hit("GitHub", "bob")]) in calls
+        assert actor.charge.call_count == 1
+        actor.fail.assert_not_called()
+        assert "1 partial, not charged (run time budget spent): bob" in actor.set_status_message.call_args.args[0]
+
+    async def test_run_with_only_a_partial_username_succeeds_without_a_charge(self, run_actor):
+        actor, _ = await run_actor(["alice"], sites=_CHUNK_SIZE + 1, seconds_per_chunk=1000)
+        actor.charge.assert_not_called()
+        actor.fail.assert_not_called()
+
+    async def test_restarted_run_keeps_a_partial_username_as_delivered(self, run_actor):
+        partial = summarize([ChunkResult(not_found=1, skipped={"a": "notAttempted"})], frozenset())
+        actor, calls = await run_actor(["alice"], saved_summary={"alice": partial})
+        actor.charge.assert_not_called()
+        assert calls[-1][1]["alice"] == partial
+
+    async def test_failed_run_charges_nothing(self, run_actor):
+        actor, _ = await run_actor(["alice"], {"alice": ChunkResult(skipped={"GitHub": "tooLarge"})})
+        actor.charge.assert_not_called()
+        actor.fail.assert_called_once()
+
+    async def test_username_is_not_charged_if_its_rows_could_not_be_pushed(self, run_actor):
+        with pytest.raises(RuntimeError):
+            await run_actor(["alice"], {"alice": ChunkResult(hits=(hit("GitHub"),))}, push_error=RuntimeError("down"))
+        run_actor.actor.charge.assert_not_called()
+
+    async def test_too_many_usernames_fail_with_a_clear_message_before_any_scan(self, run_actor):
+        actor, calls = await run_actor([f"user{i}" for i in range(21)])
+        assert calls == []
+        assert "limit is 20 per run" in actor.fail.call_args.kwargs["status_message"]

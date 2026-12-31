@@ -1,18 +1,18 @@
 {
     "actorOutputSchemaVersion": 1,
     "title": "OpenOSINT Username Recon Output",
-    "description": "Discovered accounts for the requested usernames, one row per username x platform hit.",
+    "description": "Discovered accounts for the requested usernames, plus a coverage summary that separates sites without the account from sites that gave no answer.",
     "properties": {
         "accountsFound": {
             "type": "string",
             "title": "Accounts found",
-            "description": "Dataset of discovered accounts, one item per username x platform hit.",
+            "description": "Dataset of discovered accounts, one item per username x platform hit: username, platform, url and checkedAt (when that platform answered).",
             "template": "{{links.apiDefaultDatasetUrl}}/items"
         },
         "runSummary": {
             "type": "string",
             "title": "Run summary",
-            "description": "Key-value-store record mapping each scanned username to {accountsFound, sitesSkipped, checkedAt} — check sitesSkipped to see when coverage was partial.",
+            "description": "Key-value-store record mapping each username to its status (scanned, partial, failed or not_scanned; only scanned is charged) and coverage: accountsFound, sitesNotFound, sitesSkipped, sitesNotApplicable, sitesUnreliable, sitesTotal, skippedByReason, skippedSites and checkedAt (end of the scan). A skipped site gave no answer: it does not mean 'not found'.",
             "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/SUMMARY"
         }
     }

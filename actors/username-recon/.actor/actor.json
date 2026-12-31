@@ -13,6 +13,7 @@
     "storages": {
         "dataset": "./dataset_schema.json"
     },
+    "defaultMemoryMbytes": 1024,
     "minMemoryMbytes": 512,
     "maxMemoryMbytes": 2048
 }
