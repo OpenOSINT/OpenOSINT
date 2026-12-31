@@ -7,7 +7,8 @@ Off by default. Set it in the environment or in ``config.env``. When on:
 * the "Star on GitHub" prompt and the note about the hosted Investigator Board are not shown;
 * the Globe view draws without its satellite background (no request to EOX);
 * ``search_email`` and ``search_username`` run holehe and sherlock without their update checks. If that is
-  not possible, they refuse to run.
+  not possible, they refuse to run. (sherlock's is skipped in both modes whenever its Python is found:
+  see openosint/tools/sherlock_guard.py.)
 
 It does not change which tools are on, and phoneinfoga is not covered: what it sends has never been verified.
 """
@@ -15,6 +16,8 @@ It does not change which tools are on, and phoneinfoga is not covered: what it s
 from __future__ import annotations
 
 import os
+import sys
+from importlib.util import find_spec
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -31,10 +34,6 @@ _PREFIX = "import sys; sys.path[:] = [p for p in sys.path if p]; "
 NO_UPDATE_CHECK = {
     "holehe": _PREFIX
     + "import holehe.core as t; t.check_update; t.check_update = lambda: None; sys.exit(t.main())",
-    # An empty URL makes requests.get raise before any connection; sherlock catches it and goes on.
-    "sherlock": _PREFIX
-    + "import sherlock_project.sherlock as t; t.forge_api_latest_release; "
-    + "t.forge_api_latest_release = ''; sys.exit(t.main())",
 }
 
 
@@ -62,6 +61,14 @@ def _interpreter(script: str) -> str | None:
         return None
     path = Path(first[2:].decode("utf-8", errors="replace").strip())
     return str(path) if path.name.startswith("python") and path.is_file() else None
+
+
+def tool_python(tool: str, module: str) -> str | None:
+    """The Python that can import *tool*'s module: the one its script names, else our own. None if neither."""
+    script = find_binary(tool)
+    if not script:
+        return None  # not installed: run_subprocess reports that with its install hint
+    return _interpreter(script) or (sys.executable if find_spec(module) else None)
 
 
 def command(tool: str, args: list[str]) -> tuple[str, list[str]]:

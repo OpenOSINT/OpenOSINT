@@ -127,6 +127,7 @@ async def test_sherlock_counts_sites_that_gave_no_answer(monkeypatch):
     out = await search_username.run_username_osint("someone")
     assert "[+] GitHub: https://github.com/someone" in out
     assert "[not checked] 2 of 4 sites" in out and "GitLab" not in out
+    assert "[not checked] blocked (1): Patreon\n[not checked] connection failed (1): Medium" in out
 
 
 async def test_sherlock_with_no_site_answering_is_not_no_accounts(monkeypatch):

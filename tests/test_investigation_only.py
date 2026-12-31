@@ -15,24 +15,13 @@ from openosint.tools import search_email, search_username
 from openosint.tools.exceptions import ToolExecutionError
 from openosint.utils import SubprocessResult
 
-# Stand-ins for the two tools: each "update check" leaves a marker file instead of using the network.
+# Stand-in for holehe: its "update check" leaves a marker file instead of using the network.
 FAKE_HOLEHE = """
 import sys
 def check_update(): open({marker!r}, "w").close()
 def main():
     check_update()
     print("[+] example.com " + " ".join(sys.argv[1:]))
-"""
-FAKE_SHERLOCK = """
-import sys
-forge_api_latest_release = "https://api.github.com/latest"
-def main():
-    try:
-        if not forge_api_latest_release: raise ValueError("Invalid URL")
-        open({marker!r}, "w").close()
-    except Exception as error:
-        print(f"A problem occurred while checking for an update: {{error}}")
-    print("[+] Example: https://example.com/ " + " ".join(sys.argv[1:]))
 """
 
 
@@ -47,24 +36,20 @@ def on(monkeypatch):
 
 
 @pytest.fixture
-def fake_tools(tmp_path, monkeypatch):
-    """Console scripts for both tools; returns the marker an update check would leave."""
+def fake_holehe(tmp_path, monkeypatch):
+    """A console script for holehe; returns the marker an update check would leave."""
     marker = tmp_path / "update-check-ran"
     lib, bin_dir = tmp_path / "lib", tmp_path / "bin"
     bin_dir.mkdir()
-    for tool, package, module, source in (
-        ("holehe", "holehe", "core", FAKE_HOLEHE),
-        ("sherlock", "sherlock_project", "sherlock", FAKE_SHERLOCK),
-    ):
-        (lib / package).mkdir(parents=True)
-        (lib / package / "__init__.py").write_text("")
-        (lib / package / f"{module}.py").write_text(source.format(marker=str(marker)))
-        script = bin_dir / tool
-        script.write_text(f"#!{sys.executable}\nfrom {package}.{module} import main\nmain()\n")
-        script.chmod(0o755)
+    (lib / "holehe").mkdir(parents=True)
+    (lib / "holehe" / "__init__.py").write_text("")
+    (lib / "holehe" / "core.py").write_text(FAKE_HOLEHE.format(marker=str(marker)))
+    script = bin_dir / "holehe"
+    script.write_text(f"#!{sys.executable}\nfrom holehe.core import main\nmain()\n")
+    script.chmod(0o755)
     monkeypatch.setenv("PYTHONPATH", str(lib))
     real = investigation_only.find_binary
-    fake = lambda name: str(bin_dir / name) if name in ("holehe", "sherlock") else real(name)  # noqa: E731
+    fake = lambda name: str(bin_dir / name) if name == "holehe" else real(name)  # noqa: E731
     monkeypatch.setattr(investigation_only, "find_binary", fake)
     monkeypatch.setattr("openosint.utils.find_binary", fake)
     return marker
@@ -156,31 +141,40 @@ async def test_web_keeps_sponsor_names_with_plain_links_and_fetches_no_tiles(on,
 
 
 @pytest.mark.skipif(os.name == "nt", reason="needs a #! console script")
-async def test_holehe_runs_without_its_update_check(on, fake_tools):
+async def test_holehe_runs_without_its_update_check(on, fake_holehe):
     result = await search_email.run_email_osint("a@example.com")
     assert "[+] example.com a@example.com --no-color --no-clear" in result
-    assert not fake_tools.exists()
+    assert not fake_holehe.exists()
 
 
 @pytest.mark.skipif(os.name == "nt", reason="needs a #! console script")
-async def test_sherlock_runs_without_its_update_check_and_with_local_data(on, fake_tools):
-    result = await search_username.run_username_osint("someone")
-    assert "[+] Example" in result and "--local" in result
-    assert "checking for an update" not in result
-    assert not fake_tools.exists()
-
-
-@pytest.mark.skipif(os.name == "nt", reason="needs a #! console script")
-async def test_switch_unset_runs_both_tools_as_before(fake_tools):
+async def test_switch_unset_runs_holehe_as_before(fake_holehe):
     assert "[+] example.com" in await search_email.run_email_osint("a@example.com")
-    assert fake_tools.exists()
-    assert "--local" in await search_username.run_username_osint("someone")  # the site list is never downloaded
+    assert fake_holehe.exists()
+
+
+@pytest.mark.parametrize("mode", ["", "1"])
+async def test_sherlock_never_runs_its_own_main_which_has_the_update_check(mode, tmp_path, monkeypatch):
+    script = tmp_path / "sherlock"
+    script.write_text(f"#!{sys.executable}\n")
+    calls = []
+
+    async def fake(**kwargs):
+        calls.append(kwargs)
+        return SubprocessResult(stdout="[-] GitHub: Not Found!", stderr="", return_code=0)
+
+    monkeypatch.setenv(investigation_only.ENV, mode)
+    monkeypatch.setattr(investigation_only, "find_binary", lambda name: str(script))
+    monkeypatch.setattr(search_username, "run_subprocess", fake)
+    await search_username.run_username_osint("someone")
+    assert calls[0]["args"][0].endswith("sherlock_guard.py")
 
 
 async def test_refuses_when_the_update_check_cannot_be_skipped(on, tmp_path, monkeypatch):
     launcher = tmp_path / "holehe.exe"
     launcher.write_bytes(b"MZ\x00")
     monkeypatch.setattr(investigation_only, "find_binary", lambda name: str(launcher))
+    monkeypatch.setattr(investigation_only, "find_spec", lambda name: None)
     with pytest.raises(ToolExecutionError, match="cannot be skipped"):
         investigation_only.command("holehe", [])
     assert "cannot be skipped" in await search_email.run_email_osint("a@example.com")

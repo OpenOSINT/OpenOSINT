@@ -55,6 +55,19 @@ jobs:
       # Fails on broken links, missing metadata or a stale docs/ build; rebuild with: python scripts/build_site.py
       - run: python scripts/check_site.py
 
+  username-search-windows:
+    name: Username search memory limit (windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      # The gzip bomb under a 1 GB cap, and sherlock's own command as the fallback runs it.
+      - run: pytest tests/test_sherlock_guard.py -v
+
   build:
     name: Build wheel
     runs-on: ubuntu-latest

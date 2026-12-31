@@ -107,7 +107,7 @@ earlier it contacted the domain without asking.
 | What | Host | When |
 |---|---|---|
 | holehe's own update check | `pypi.org`; if a newer version exists it upgrades itself with `pip3 install --upgrade holehe` | each email search (active mode only) |
-| sherlock's own update check | `api.github.com` | each username search (active mode only) |
+| sherlock's own update check | `api.github.com` | each username search (active mode only). In releases after 2.44.0, only where the Python that sherlock is installed in cannot be found |
 | sherlock's online site list, **only in OpenOSINT 2.41.0 and earlier** | `data.sherlockproject.xyz`, `raw.githubusercontent.com` | each username search |
 | Satellite background of the Globe view | `tiles.maps.eox.at`, requested by the local server, not through a configured proxy | when someone opens the Globe view |
 | Links to sponsors, to Bright Data, to API key pages, to GitHub and to the hosted Investigator Board | the linked site | only if someone clicks |
@@ -211,7 +211,7 @@ Minor:
 - The stated reason for a failed connection, or for a malformed answer, can be wrong or technical.
 - WHOIS recognises "not registered" for some endings only, such as .com; for others it says it has no usable data.
 - With `OPENOSINT_INVESTIGATION_ONLY=1`, the Globe view still credits the imagery it does not load.
-- Sites that sherlock's maintainers list as false positives are still contacted; their results are dropped.
+- In 2.44.0 and earlier, sites that sherlock's maintainers list as false positives are still contacted; their results are dropped.
 - The home page's sample calls the email check "passive" for a run that contacted the domain.
 - The `graph-dedup` extra needs a compiler on slim Linux images.
 - Local pages: `/docs` without the final slash opens the app, and this document downloads instead of opening.
