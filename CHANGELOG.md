@@ -9,6 +9,10 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.44.1] — 2026-12-31
+
+One site could use up the memory during a username search. Update if you use `search_username`.
+
 ### Security
 
 - `search_username`: a site can no longer use up the memory. sherlock reads each response whole, and dmoj.ca answers it with a 1 MB gzip file that unpacks to 1 GB, so a scan needed about 4 GB; with less, the system killed it and every result was lost. Now each response is limited to 5 MB after decompression and sites are checked 40 at a time. DMOJ is never queried: with enough memory it was reported as an account for any name.
