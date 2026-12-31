@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
+import sysconfig
 import time
 from pathlib import Path
 
+import psutil
 import pytest
+import urllib3
 
 from openosint import investigation_only
 from openosint.outcome import NOT_CHECKED_LINE, Outcome, classify, not_checked_parts
@@ -22,7 +26,6 @@ sherlock_project = pytest.importorskip("sherlock_project", reason="needs sherloc
 ROOT = Path(__file__).resolve().parent.parent
 FAKE_SITES = ROOT / "actors" / "username-recon" / "tests" / "fake_sites.py"
 CAP_MB = 1024
-needs_ps = pytest.mark.skipif(sys.platform == "win32", reason="reads memory with ps")
 
 TEXT_SCAN = """
 import asyncio
@@ -71,31 +74,44 @@ def install_sites(tmp_path, monkeypatch):
     return _install
 
 
-def _tree_rss_mb(root: int) -> int:
-    """Memory of a process and everything it started."""
-    listing = subprocess.run(["ps", "-axo", "pid=,ppid=,rss="], capture_output=True, text=True, check=True).stdout
-    rows = [tuple(map(int, line.split())) for line in listing.splitlines()]
-    tree = {root}
-    for _ in range(4):  # deeper than the scan ever nests
-        tree |= {pid for pid, parent, _ in rows if parent in tree}
-    return sum(rss for pid, _, rss in rows if pid in tree) // 1024
+def _tree(root: int) -> list[psutil.Process]:
+    """A process and everything it started."""
+    try:
+        process = psutil.Process(root)
+        return [process, *process.children(recursive=True)]
+    except psutil.Error:
+        return []
+
+
+def _memory_mb(process: psutil.Process) -> int:
+    try:
+        info = process.memory_info()
+    except psutil.Error:  # it has just ended
+        return 0
+    return getattr(info, "peak_wset", info.rss) // (1 << 20)  # Windows keeps the peak itself
+
+
+def _kill(process: psutil.Process) -> None:
+    try:
+        process.kill()
+    except psutil.Error:
+        pass
 
 
 def _run_capped(code: str) -> tuple[str, int, int]:
-    """Run code in its own process group; kill all of it at CAP_MB. Returns (stdout, exit code, peak MB)."""
+    """Run code; kill it and all it started at CAP_MB. Returns (stdout, exit code, peak MB)."""
     peak = 0
-    with subprocess.Popen(
-        [sys.executable, "-c", code], cwd=ROOT, stdout=subprocess.PIPE, text=True, start_new_session=True
-    ) as scan:
+    with subprocess.Popen([sys.executable, "-c", code], cwd=ROOT, stdout=subprocess.PIPE, text=True) as scan:
         while scan.poll() is None:
-            peak = max(peak, _tree_rss_mb(scan.pid))
+            tree = _tree(scan.pid)
+            peak = max(peak, sum(map(_memory_mb, tree)))
             if peak > CAP_MB:
-                subprocess.run(["pkill", "-KILL", "-g", str(scan.pid)], check=False)
+                for process in tree:
+                    _kill(process)
             time.sleep(0.03)
         return scan.stdout.read(), scan.returncode, peak
 
 
-@needs_ps
 @pytest.mark.parametrize("code", [TEXT_SCAN, STRUCTURED_SCAN], ids=["text", "structured"])
 def test_a_gzip_bomb_stays_under_the_memory_cap_and_keeps_the_other_results(code, site, install_sites):
     install_sites({"Good": site("found"), "Gone": site("missing"), "Bomb": site("redirect-bomb")})
@@ -144,6 +160,13 @@ def test_every_site_gets_its_own_outcome(site):
         "Limited": "blocked",
         "Broken": "blocked",
         "Format": "not_applicable",
+    }
+
+
+def test_a_message_site_that_refuses_is_not_an_account(site):
+    """Its error page lacks the "no such user" text, which sherlock takes for an account."""
+    assert _scan({code: site(code) for code in ("403", "429", "503")}) == {
+        "403": "blocked", "429": "blocked", "503": "blocked",
     }
 
 
@@ -248,6 +271,30 @@ async def test_fallback_excludes_dmoj_and_warns(no_python, monkeypatch, answer, 
     assert "size limit is not active" in warning and "pip install sherlock-project" in warning
 
 
+async def test_the_fallback_runs_sherlocks_own_command(site, tmp_path, monkeypatch):
+    """The real command, launched the way a machine without sherlock's Python does it, against local sites."""
+    sites = tmp_path / "sites.json"
+    sites.write_text(json.dumps({"Good": site("found"), "Gone": site("missing"), "Dropped": site("drop")}))
+    monkeypatch.setenv("OPENOSINT_ALLOW_ACTIVE", "1")
+    monkeypatch.setenv("PATH", sysconfig.get_path("scripts"), prepend=os.pathsep)
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:9")  # sherlock's update check stays on this machine
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    monkeypatch.setattr(investigation_only, "tool_python", lambda *_: None)
+    monkeypatch.setattr(search_username, "_FALLBACK_SITES", sites)
+
+    out = await search_username.run_username_osint("someone")
+
+    assert f"[+] Good: {site('found')['url'].format('someone')}\n" in out
+    assert f"{NOT_CHECKED_LINE} 1 of 3 sites" in out and "Dropped" in out
+    assert "size limit is not active" in out
+    assert "\r" not in out
+
+
+def test_windows_line_ends_do_not_reach_the_result():
+    out = search_username._format_username_results("[+] A: http://a/x\r\n[-] B: Not Found!\r\n", "x")
+    assert "[+] A: http://a/x\n" in out
+
+
 async def test_no_warning_when_the_guard_runs(monkeypatch):
     async def fake(**kwargs):
         return SubprocessResult(stdout="[-] GitHub: Not Found!", stderr="", return_code=0)
@@ -261,15 +308,24 @@ async def test_no_warning_when_the_guard_runs(monkeypatch):
 # --- answers built to stall or break the scan --------------------------------
 
 
+# Each makes requests or urllib3 raise something that sherlock does not catch, in at least one supported version.
+BAD_URLS = ("http://[::1", "http://a..b/", "http://" + "a" * 70 + ".com/")
+
+
 @pytest.fixture
 def hostile_url():
-    """/charset/<name>/ declares that charset; /slow/ sends a byte now and then for 30 s."""
+    """/charset/<name>/ declares that charset; /slow/ sends a byte now and then for 30 s; /redirect/<n>/ to BAD_URLS."""
     import threading
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             _, kind, charset, *_ = self.path.split("/")
+            if kind == "redirect":
+                self.send_response(302)
+                self.send_header("Location", BAD_URLS[int(charset)])
+                self.end_headers()
+                return
             self.send_response(200)
             self.send_header("Content-Type", f"text/html; charset={charset}")
             self.end_headers()
@@ -278,6 +334,8 @@ def hostile_url():
                     for _ in range(60):
                         self.wfile.write(b"x")
                         time.sleep(0.5)
+                elif charset == "windows-1253":
+                    self.wfile.write(b"\xd2" * 1000)  # not a character in that charset
                 else:
                     self.wfile.write("нет такого".encode("cp1251") if charset == "windows-1251" else b"-" + b"b" * 400_000)
             except OSError:
@@ -311,6 +369,25 @@ def test_a_declared_charset_cannot_stall_or_break_the_batch(site, hostile_url):
     assert time.monotonic() - started < 5
 
 
+def test_a_redirect_to_a_malformed_url_fails_alone(site, hostile_url):
+    bad = {url: {**site("found"), "url": f"{hostile_url}/redirect/{i}/{{}}"} for i, url in enumerate(BAD_URLS)}
+    assert _scan({"Good": site("found"), **bad}) == {"Good": "found", **dict.fromkeys(BAD_URLS, "error")}
+
+
+def test_undecodable_text_is_decoded_once(site, hostile_url, monkeypatch):
+    """sherlock reads .text about seven times, after every time limit; 5 MB of this took half a second each."""
+    from openosint.tools import sherlock_guard
+
+    seen = []
+    outcome = sherlock_guard._outcome
+    monkeypatch.setattr(
+        sherlock_guard, "_outcome", lambda info, result: seen.append(info["request_future"].result()) or outcome(info, result)
+    )
+    _scan({"Greek": {**site("found"), "url": f"{hostile_url}/charset/windows-1253/{{}}"}})
+    assert (seen[0].encoding, seen[0].content.decode("utf-8")) == ("utf-8", "\ufffd" * 1000)
+
+
+@pytest.mark.skipif(not hasattr(urllib3.HTTPResponse, "read1"), reason="known limit with older urllib3")
 def test_a_dripping_body_does_not_leave_its_thread_running(site, hostile_url, monkeypatch):
     import threading
 

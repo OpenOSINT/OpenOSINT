@@ -17,7 +17,7 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - `search_username` names the sites that gave no answer, by reason, on `[not checked]` lines.
-- `search_username`: a site that answers 403, 429 or a server error now counts as blocked, not as "no account". Expect fewer sites under "not found".
+- `search_username`: a site that answers 403, 429 or a server error now counts as blocked, not as "no account" and, for sites recognised by an error text, not as an account. Expect fewer sites under "not found". This does not apply where the limit is off.
 - `search_username`: when the time runs out, the accounts found so far are returned and the other sites are listed as not attempted. Before, the whole scan failed.
 - `search_username` no longer contacts the sites it drops as false positives, makes no sherlock update check, and leaves no `<username>.txt` file (sherlock 0.16.0 wrote one). This does not apply where the limit is off.
 - `run_username_osint_structured()`: each row also has `status` and `reason`. `include_skipped=True` adds a row for each site that gave no answer. The site list passed in is not modified any more.

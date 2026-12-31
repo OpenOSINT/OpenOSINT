@@ -183,8 +183,12 @@ class _TimedRequest:
         except concurrent.futures.TimeoutError:
             self._future.cancel()  # a request still queued must not start later
             self.error = requests.exceptions.ReadTimeout("no answer in time")
-        except Exception as exc:
+        except requests.exceptions.RequestException as exc:
             self.error = exc
+        except Exception as exc:
+            # A redirect to a malformed URL ends in a ValueError or a urllib3 error. sherlock does not
+            # catch those, so one site would lose its whole batch.
+            self.error = requests.exceptions.RequestException(f"{type(exc).__name__}: {exc}")
 
 
 def _limited_session(deadline: float) -> type:
@@ -200,7 +204,10 @@ def _limited_session(deadline: float) -> type:
         if response.is_redirect:
             response.close()
         response._content_consumed = True
-        response.encoding = _charset(response.encoding)  # never None: every .text would guess it, slowly
+        # sherlock reads .text about seven times, after every time limit. Undecodable bytes make that slow
+        # in some charsets, so decode once here. Never None: every .text would guess the charset.
+        response._content = response._content.decode(_charset(response.encoding), "replace").encode("utf-8")
+        response.encoding = "utf-8"
 
     class LimitedSession(upstream.SherlockFuturesSession):
         def request(self, method, url, hooks=None, *args, **kwargs):
@@ -227,19 +234,23 @@ def _limited_sherlock(deadline: float):
     )
 
 
+def _is_refusal_code(http_status: int) -> bool:
+    return http_status in _REFUSAL_CODES or http_status >= 500
+
+
 def _is_refusal(site: dict, http_status: int) -> bool:
     """sherlock reads any status but 2xx as "no account", also when the site refused to answer."""
     error_types = site["errorType"] if isinstance(site["errorType"], list) else [site["errorType"]]
     codes = site.get("errorCode") or []
     expected = codes if isinstance(codes, list) else [codes]
-    is_refusal_code = http_status in _REFUSAL_CODES or http_status >= 500
-    return is_refusal_code and "message" not in error_types and http_status not in expected
+    return _is_refusal_code(http_status) and "message" not in error_types and http_status not in expected
 
 
 def _outcome(site: dict, result: dict) -> str:
     status = result["status"].status
     if status is QueryStatus.CLAIMED:
-        return FOUND
+        # An error page lacks a "message" site's "no such user" text, which sherlock takes for an account.
+        return BLOCKED if _is_refusal_code(result["http_status"]) else FOUND
     if status is QueryStatus.ILLEGAL:
         return NOT_APPLICABLE
     if status is QueryStatus.WAF:
