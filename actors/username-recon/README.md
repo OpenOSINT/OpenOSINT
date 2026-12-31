@@ -9,14 +9,14 @@ Give it a username, get back every platform where that exact handle is registere
 - Hundreds of sites checked per username (social media, developer platforms, gaming, forums) via [sherlock](https://github.com/sherlock-project/sherlock)
 - Every confirmed hit, with platform name and direct URL
 - A control-scan pass that removes false-positive sites before you ever see the results
-- Per-username coverage stats (`accountsFound`, `sitesSkipped`) so you know when a scan was partial
+- Per-username coverage stats that keep "not found" apart from "skipped", so you know when a scan was partial
 
 ## 🏆 Why this Actor
 
 Several sherlock-based username Actors on the Store charge the same $0.04/username. What they don't do:
 
 - **A control scan runs first.** Every run scans one random, never-registered 12-character hex string before it touches your input. Any site that reports *that* string as "claimed" — a wildcard DNS entry, a parked domain, a wiki that generates a valid-looking page for any string — is a confirmed false positive and gets dropped from your results, on top of a static denylist of sites already known to do this. You see accounts a control scan couldn't also "find."
-- **Partial coverage is never hidden.** A handful of unresponsive sites shouldn't sink a whole scan, but silently dropping them would make an incomplete result look exhaustive. The number of sites skipped per username is reported in the run status and in a `SUMMARY` key-value-store record, so you know when coverage was partial.
+- **Partial coverage is never hidden.** A handful of unresponsive sites shouldn't sink a whole scan, but silently dropping them would make an incomplete result look exhaustive. Every site that gave no answer is counted and named, with the reason, in a `SUMMARY` key-value-store record. The run status shows the total.
 - **Pricing that doesn't punish popular usernames.** You pay per username scanned, not per hit — a username with 100+ matches costs the same as one with zero.
 
 ## 🎯 Use cases
@@ -35,7 +35,7 @@ Several sherlock-based username Actors on the Store charge the same $0.04/userna
 
 ## 💰 Pricing
 
-Pay per event — **`username-scanned`: $0.04 per username**, charged once per username that produces at least a partial result set (at least one site batch scanned successfully), regardless of how many accounts were found.
+Pay per event — **`username-scanned`: $0.04 per username**, charged once per username that at least one site gave an answer for and whose scan ran to the end, regardless of how many accounts were found, and only after its results are saved.
 
 | Usernames | Cost |
 |---|---|
@@ -44,7 +44,7 @@ Pay per event — **`username-scanned`: $0.04 per username**, charged once per u
 | ~250 usernames | ~$10 |
 | ~2,500 usernames | ~$100 |
 
-**Not charged:** discovered accounts (pushed to the dataset, but billed per username, not per hit), a username that fails validation, or a username whose scan fails entirely. The Actor checks the remaining budget before starting each username, so a capped run stops cleanly rather than overspending mid-scan.
+**Not charged:** discovered accounts (pushed to the dataset, but billed per username, not per hit), a username that fails validation, a username whose scan fails entirely, or a username whose scan is cut short by the 40-minute run budget (you keep its partial results). The Actor checks your remaining charge limit before starting each username, so a capped run stops cleanly rather than overspending mid-scan.
 
 ## 📥 Input
 
@@ -65,16 +65,46 @@ Pay per event — **`username-scanned`: $0.04 per username**, charged once per u
   "username": "octocat",
   "platform": "GitHub",
   "url": "https://github.com/octocat",
-  "category": null,
-  "checkedAt": "2026-09-17T12:00:00Z"
+  "checkedAt": "2026-09-17T12:00:00.123456+00:00"
 }
 ```
 
-`category` is currently always `null` — sherlock's site catalog doesn't carry a per-platform category taxonomy.
+`checkedAt` is the time (UTC) when that platform answered. Accounts are added to the dataset while the scan runs.
+
+> **Changed in 0.1.3:** the `category` field is gone. It was always `null`. `checkedAt` used to be the end of the username's scan; it is now the time of each check.
 
 ### Run summary (key-value store)
 
-Alongside the dataset, each run writes a `SUMMARY` record to its key-value store: a map of `{username: {accountsFound, sitesSkipped, checkedAt}}` covering every username that was scanned. Check this if you need per-username coverage stats without scanning the whole dataset.
+Alongside the dataset, each run writes a `SUMMARY` record to its key-value store: one entry per username in your input.
+
+```json
+{
+  "octocat": {
+    "status": "scanned",
+    "accountsFound": 101,
+    "sitesNotFound": 264,
+    "sitesSkipped": 34,
+    "sitesNotApplicable": 12,
+    "sitesUnreliable": 7,
+    "sitesTotal": 418,
+    "skippedByReason": { "tooLarge": 1, "timeout": 3, "blocked": 25, "error": 5, "notAttempted": 0 },
+    "skippedSites": { "ExampleSite": "tooLarge" },
+    "checkedAt": "2026-09-17T12:00:45.123456+00:00"
+  }
+}
+```
+
+(Example values; `skippedSites` is shortened.) The five counts after `status` add up to `sitesTotal`:
+
+| Field | Meaning |
+|---|---|
+| `accountsFound` | Sites with the account; these are the dataset rows |
+| `sitesNotFound` | Sites that answered: no such account |
+| `sitesSkipped` | Sites that gave **no answer**. The account may or may not exist there |
+| `sitesNotApplicable` | Sites that do not allow this username, so nothing was asked |
+| `sitesUnreliable` | Sites that also "found" the random control username; left out of the dataset |
+
+`skippedByReason` splits `sitesSkipped`: `tooLarge` (the page passed 5 MB unpacked), `timeout`, `blocked` (the site refused the request, for example a bot check or HTTP 403, 429 or 5xx), `error` (connection failed) and `notAttempted` (the 40-minute run budget was spent). `status` is `scanned` (the only one charged), `partial` (the run budget ended during this username: the results so far are delivered, not charged), `failed` (no site answered, not charged) or `not_scanned` (not charged).
 
 ## 🤖 Use with AI agents (MCP)
 
@@ -109,7 +139,7 @@ Because pricing is per-username rather than per-hit, an agent can query several 
 
 **How is this different from other sherlock-based Actors?** Most charge the same per-username price but skip the control scan — the same 12-hex-string check that catches wildcard DNS entries and parked-domain "hits" before they reach your results. This one runs it on every scan, and reports partial coverage explicitly instead of presenting a partial result as complete.
 
-**What if a username comes back with zero hits?** That's still a billable, real result — a clean "not found anywhere in this catalog" is useful information, not a failed run. Only a scan that fails entirely (every site batch errors out) goes uncharged.
+**What if a username comes back with zero hits?** That's still a billable, real result — a clean "not found anywhere in this catalog" is useful information, not a failed run. Only a scan that no site answered, or that the run budget cut short, goes uncharged. Check `sitesSkipped` in `SUMMARY` before you read zero hits as "not registered".
 
 **What if my run has issues?** Check the run log first — most failures are a malformed username in the input list. If something looks wrong with billing or output, open an issue on the [GitHub repo](https://github.com/OpenOSINT/OpenOSINT) or reach out via the Actor's Store page.
 

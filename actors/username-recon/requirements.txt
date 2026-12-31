@@ -1,3 +1,8 @@
 apify >= 4.0.2, < 5.0.0
 openosint >= 2.29.0
-sherlock-project
+# Exact: src/scanner.py patches sherlock's session class.
+sherlock-project == 0.16.2
+# Imported directly by src/scanner.py. Older urllib3 unpacks a gzip bomb whole,
+# even when read in small pieces.
+requests >= 2.32.0
+urllib3 >= 2.6.3, < 3.0.0

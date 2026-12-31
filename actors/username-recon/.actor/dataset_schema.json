@@ -22,17 +22,11 @@
                 "description": "Direct URL to the discovered profile.",
                 "example": "https://github.com/johndoe"
             },
-            "category": {
-                "type": ["string", "null"],
-                "title": "Category",
-                "description": "Platform category, when known. Currently always null — sherlock's site catalog carries no category taxonomy.",
-                "example": null
-            },
             "checkedAt": {
                 "type": "string",
                 "title": "Checked at",
-                "description": "ISO 8601 timestamp when this platform was checked.",
-                "example": "2026-09-17T12:00:00Z"
+                "description": "ISO 8601 time (UTC) when this platform answered the check for this username.",
+                "example": "2026-09-17T12:00:00.123456+00:00"
             }
         },
         "required": ["username", "platform", "url", "checkedAt"]
@@ -41,7 +35,7 @@
         "overview": {
             "title": "Overview",
             "transformation": {
-                "fields": ["username", "platform", "url", "category", "checkedAt"]
+                "fields": ["username", "platform", "url", "checkedAt"]
             },
             "display": {
                 "component": "table",
@@ -49,7 +43,6 @@
                     "username": { "label": "Username" },
                     "platform": { "label": "Platform" },
                     "url": { "label": "Profile URL", "format": "link" },
-                    "category": { "label": "Category" },
                     "checkedAt": { "label": "Checked at" }
                 }
             }
