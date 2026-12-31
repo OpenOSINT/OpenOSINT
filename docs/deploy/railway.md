@@ -10,7 +10,7 @@ real deploy. The public link, with the referral code, is in [`data/go_links.json
 
 | Field | Value |
 |---|---|
-| Source (Docker image) | `ghcr.io/openosint/openosint:2.44.0` |
+| Source (Docker image) | `ghcr.io/openosint/openosint:2.44.1` |
 | Public networking | HTTP |
 | Volume mount path | `/data` |
 | Healthcheck path | `/api/health` |
