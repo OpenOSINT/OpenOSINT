@@ -264,6 +264,7 @@
 </tr>
 </tbody>
 </table></div>
+<p>Install sherlock in the same environment as OpenOSINT (with uv: <code>uv tool install openosint --with sherlock-project</code>). The username search limits how much memory one site's response can use, and for that it needs the Python that sherlock is installed in. A separate install works too when its <code>sherlock</code> command names that Python. Where it does not, which is usual on Windows, the search still runs, without that limit, and the result says so.</p>
 <p>The Docker image already includes holehe, sherlock and sublist3r, and the <code>graph</code>, <code>ollama</code> and <code>openai</code> extras.</p>
 <h2 id="check-that-it-works">Check that it works</h2>
 <pre><code class="language-bash">openosint --help

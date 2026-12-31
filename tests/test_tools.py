@@ -122,29 +122,7 @@ class TestSearchUsernameMissingBinary:
 
 
 class TestSearchUsernameStructured:
-    def test_parses_claimed_sites_only(self, monkeypatch):
-        pytest.importorskip("sherlock_project", reason="requires sherlock-project (pip install sherlock-project)")
-        from sherlock_project.result import QueryResult, QueryStatus
-
-        from openosint.tools.search_username import _run_sherlock_structured
-
-        raw_results = {
-            "GitHub": {
-                "status": QueryResult("alice", "GitHub", "https://github.com/alice", QueryStatus.CLAIMED),
-            },
-            "SomeSite": {
-                "status": QueryResult("alice", "SomeSite", "https://somesite.com/alice", QueryStatus.AVAILABLE),
-            },
-        }
-        monkeypatch.setattr(
-            "sherlock_project.sherlock.sherlock", lambda *a, **k: raw_results
-        )
-
-        found = _run_sherlock_structured("alice", site_data={}, timeout_seconds=10)
-
-        assert found == [
-            {"username": "alice", "platform": "GitHub", "url": "https://github.com/alice", "category": None}
-        ]
+    """What it returns for real responses is in test_sherlock_guard.py."""
 
     def test_wraps_sherlock_exceptions(self, monkeypatch):
         pytest.importorskip("sherlock_project", reason="requires sherlock-project (pip install sherlock-project)")
@@ -156,8 +134,8 @@ class TestSearchUsernameStructured:
 
         monkeypatch.setattr("sherlock_project.sherlock.sherlock", _boom)
 
-        with pytest.raises(ToolExecutionError):
-            _run_sherlock_structured("alice", site_data={}, timeout_seconds=10)
+        with pytest.raises(ToolExecutionError, match="network is down"):
+            _run_sherlock_structured("alice", {"GitHub": {}}, timeout_seconds=10)
 
 
 # ---------------------------------------------------------------------------

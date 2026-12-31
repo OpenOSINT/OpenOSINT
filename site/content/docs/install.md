@@ -56,6 +56,8 @@ Four tools call a separate program, which must be on your `PATH`. They are noisy
 | `search_domain` | sublist3r | `pip install sublist3r` |
 | `search_phone` | phoneinfoga | see its project page |
 
+Install sherlock in the same environment as OpenOSINT (with uv: `uv tool install openosint --with sherlock-project`). The username search limits how much memory one site's response can use, and for that it needs the Python that sherlock is installed in. A separate install works too when its `sherlock` command names that Python. Where it does not, which is usual on Windows, the search still runs, without that limit, and the result says so.
+
 The Docker image already includes holehe, sherlock and sublist3r, and the `graph`, `ollama` and `openai` extras.
 
 ## Check that it works

@@ -53,3 +53,8 @@ FALSE_POSITIVE_SITES: frozenset[str] = frozenset({
     "social.tchncs.de",
     "xHamster",
 })
+
+# Never sent a request, by the scan or by the fallback list. dmoj.ca redirects sherlock to a 1 MB gzip
+# file that unpacks to 1 GB, and with enough memory sherlock then reports an account for any name.
+# sherlock_guard.py repeats this name, because it cannot import from openosint.
+NEVER_QUERIED: frozenset[str] = frozenset({"DMOJ"})

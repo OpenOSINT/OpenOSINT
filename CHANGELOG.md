@@ -9,6 +9,21 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- `search_username`: a site can no longer use up the memory. sherlock reads each response whole, and dmoj.ca answers it with a 1 MB gzip file that unpacks to 1 GB, so a scan needed about 4 GB; with less, the system killed it and every result was lost. Now each response is limited to 5 MB after decompression and sites are checked 40 at a time. DMOJ is never queried: with enough memory it was reported as an account for any name.
+  - The limit needs the Python that sherlock is installed in. Where it cannot be found (usual for `uv tool` on Windows), the search runs without the limit, on a site list without DMOJ, and the result says so. To turn it on: `pip install sherlock-project` in OpenOSINT's environment, or `uv tool install openosint --with sherlock-project`.
+
+### Changed
+
+- `search_username` names the sites that gave no answer, by reason, on `[not checked]` lines.
+- `search_username`: a site that answers 403, 429 or a server error now counts as blocked, not as "no account". Expect fewer sites under "not found".
+- `search_username`: when the time runs out, the accounts found so far are returned and the other sites are listed as not attempted. Before, the whole scan failed.
+- `search_username` no longer contacts the sites it drops as false positives, makes no sherlock update check, and leaves no `<username>.txt` file (sherlock 0.16.0 wrote one). This does not apply where the limit is off.
+- `run_username_osint_structured()`: each row also has `status` and `reason`. `include_skipped=True` adds a row for each site that gave no answer. The site list passed in is not modified any more.
+
+### Docs
+
 - Docs: one-click deploy on Railway (README, web UI page), with the values of the template in `docs/deploy/railway.md`.
 
 ## [2.44.0] — 2026-12-30
