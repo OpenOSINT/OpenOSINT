@@ -23,10 +23,12 @@ import sys
 if __name__ == "__main__":  # Python put this folder first on the path; its modules must not shadow others
     sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != os.path.dirname(os.path.abspath(__file__))]
 
+import codecs  # noqa: E402
 import concurrent.futures  # noqa: E402
 import gc  # noqa: E402
 import json  # noqa: E402
 import logging  # noqa: E402
+import re  # noqa: E402
 import time  # noqa: E402
 import traceback  # noqa: E402
 import types  # noqa: E402
@@ -75,6 +77,10 @@ LINES = {
 }
 
 _REFUSAL_CODES = (403, 429)
+
+# Charsets that web pages use. Python has others that a site must not choose: punycode takes hours on a
+# few MB, and idna raises where sherlock does not expect it, which loses the whole batch.
+_PAGE_CHARSETS = re.compile(r"ascii|utf-(8|16).*|iso8859-\d+|cp\d+|koi8-.*|gb.*|big5.*|euc_.*|shift_jis.*|iso2022_.*|mac-.*")
 
 
 class SiteResult(NamedTuple):
@@ -126,10 +132,21 @@ def _unpack(chunks: Iterable[bytes], encoding: str) -> bytes:
     return bytes(body)
 
 
+def _charset(declared: str | None) -> str:
+    try:
+        name = codecs.lookup(declared or "utf-8").name
+    except (LookupError, ValueError):
+        return "utf-8"
+    return name if _PAGE_CHARSETS.fullmatch(name) else "utf-8"
+
+
 def _read_body(response: requests.Response, deadline: float) -> bytes:
     def chunks() -> Iterator[bytes]:
+        # read1 returns what has arrived, so the deadline is also checked for a site that drips bytes.
+        # Older urllib3 lacks it. There the batch still ends on time, but the request thread lives on.
+        read = getattr(response.raw, "read1", response.raw.read)
         while True:
-            data = response.raw.read(READ_BYTES, decode_content=False)
+            data = read(READ_BYTES, decode_content=False)
             if not data:
                 return
             yield data
@@ -183,7 +200,7 @@ def _limited_session(deadline: float) -> type:
         if response.is_redirect:
             response.close()
         response._content_consumed = True
-        response.encoding = response.encoding or "utf-8"  # else every .text guesses it, slowly
+        response.encoding = _charset(response.encoding)  # never None: every .text would guess it, slowly
 
     class LimitedSession(upstream.SherlockFuturesSession):
         def request(self, method, url, hooks=None, *args, **kwargs):

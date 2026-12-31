@@ -256,3 +256,69 @@ async def test_no_warning_when_the_guard_runs(monkeypatch):
     monkeypatch.setattr(investigation_only, "tool_python", lambda *_: sys.executable)
     monkeypatch.setattr(search_username, "run_subprocess", fake)
     assert "size limit" not in await search_username.run_username_osint("someone")
+
+
+# --- answers built to stall or break the scan --------------------------------
+
+
+@pytest.fixture
+def hostile_url():
+    """/charset/<name>/ declares that charset; /slow/ sends a byte now and then for 30 s."""
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            _, kind, charset, *_ = self.path.split("/")
+            self.send_response(200)
+            self.send_header("Content-Type", f"text/html; charset={charset}")
+            self.end_headers()
+            try:
+                if kind == "slow":
+                    for _ in range(60):
+                        self.wfile.write(b"x")
+                        time.sleep(0.5)
+                else:
+                    self.wfile.write("нет такого".encode("cp1251") if charset == "windows-1251" else b"-" + b"b" * 400_000)
+            except OSError:
+                pass  # the client hung up, as it should
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    server.daemon_threads = True
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}"
+    server.shutdown()
+
+
+def test_a_declared_charset_cannot_stall_or_break_the_batch(site, hostile_url):
+    def entry(charset: str, message: str = "No such user") -> dict:
+        return {**site("found"), "url": f"{hostile_url}/charset/{charset}/{{}}", "errorMsg": message}
+
+    started = time.monotonic()
+    outcomes = _scan({
+        "Punycode": entry("punycode"),
+        "Idna": entry("idna"),
+        "Unknown": entry("no-such-charset"),
+        "Cyrillic": entry("windows-1251", "нет такого"),
+        "Good": site("found"),
+    })
+    assert outcomes == {
+        "Punycode": "found", "Idna": "found", "Unknown": "found", "Cyrillic": "not_found", "Good": "found",
+    }
+    assert time.monotonic() - started < 5
+
+
+def test_a_dripping_body_does_not_leave_its_thread_running(site, hostile_url, monkeypatch):
+    import threading
+
+    from openosint.tools import sherlock_guard
+
+    monkeypatch.setattr(sherlock_guard, "MIN_BATCH_SECONDS", 2)
+    before = set(threading.enumerate())
+    assert _scan({"Slow": {**site("found"), "url": f"{hostile_url}/slow/utf-8/{{}}"}}) == {"Slow": "timeout"}
+    time.sleep(2)
+    left = [t for t in set(threading.enumerate()) - before if t.name.startswith("ThreadPoolExecutor")]
+    assert not left
