@@ -208,6 +208,8 @@ def _limited_session(deadline: float) -> type:
         # in some charsets, so decode once here. Never None: every .text would guess the charset.
         response._content = response._content.decode(_charset(response.encoding), "replace").encode("utf-8")
         response.encoding = "utf-8"
+        if len(response._content) > MAX_BODY_BYTES:  # each undecodable byte becomes three
+            raise ResponseTooLarge(f"text over {MAX_BODY_BYTES} bytes")
 
     class LimitedSession(upstream.SherlockFuturesSession):
         def request(self, method, url, hooks=None, *args, **kwargs):

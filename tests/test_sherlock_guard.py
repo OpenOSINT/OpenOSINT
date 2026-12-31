@@ -336,6 +336,8 @@ def hostile_url():
                         time.sleep(0.5)
                 elif charset == "windows-1253":
                     self.wfile.write(b"\xd2" * 1000)  # not a character in that charset
+                elif charset == "us-ascii":
+                    self.wfile.write(b"\xff" * (2 << 20))  # 2 MB that become 6 MB of replacement characters
                 else:
                     self.wfile.write("нет такого".encode("cp1251") if charset == "windows-1251" else b"-" + b"b" * 400_000)
             except OSError:
@@ -385,6 +387,11 @@ def test_undecodable_text_is_decoded_once(site, hostile_url, monkeypatch):
     )
     _scan({"Greek": {**site("found"), "url": f"{hostile_url}/charset/windows-1253/{{}}"}})
     assert (seen[0].encoding, seen[0].content.decode("utf-8")) == ("utf-8", "\ufffd" * 1000)
+
+
+def test_the_size_limit_also_holds_after_decoding(site, hostile_url):
+    grows = {**site("found"), "url": f"{hostile_url}/charset/us-ascii/{{}}"}
+    assert _scan({"Good": site("found"), "Grows": grows}) == {"Good": "found", "Grows": "too_large"}
 
 
 @pytest.mark.skipif(not hasattr(urllib3.HTTPResponse, "read1"), reason="known limit with older urllib3")
