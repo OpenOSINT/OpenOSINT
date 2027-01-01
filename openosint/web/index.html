@@ -1885,6 +1885,15 @@ document.addEventListener('alpine:init', () => {
           }),
           signal: AbortSignal.timeout(6000),
         });
+        // Every refusal of a typed address (a login in it, a disallowed host,
+        // client-supplied backends switched off) is the same HTTP 403 with no
+        // "reachable" field, so it must not be read as an endpoint that is down.
+        if (r.status === 403) {
+          let refused = null;
+          try { refused = await r.json(); } catch {}
+          this.openaiTestResult = refused?.message || 'Refused — the server did not accept this Base URL.';
+          return;
+        }
         const d = await r.json();
         if (!d.reachable) {
           this.openaiTestResult = d.message || 'Unreachable — check Base URL / that the endpoint is running';
