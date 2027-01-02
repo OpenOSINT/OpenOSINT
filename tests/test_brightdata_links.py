@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import datetime
 import re
+import shutil
+import subprocess
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -15,6 +17,7 @@ from openosint.settings_catalog import missing_keys_message, public_catalog
 ROOT = Path(__file__).resolve().parent.parent
 REFERRAL_IDS = {"signup": "openosint-signup"}
 PRODUCT_PAGE_IDS = ("jx2wfi", "openosint-unlocker")  # retired: tool rows link to /docs/bright-data/
+RETIRED_IDS = (*PRODUCT_PAGE_IDS, "984ni58s2oad")  # the last one: the old default program link
 REFERRAL_ID = REFERRAL_IDS["signup"]
 REFERRAL_URL_RE = re.compile(r"https://get\.brightdata\.com/[A-Za-z0-9_-]+[^\s)\"'<>`]*")
 
@@ -313,6 +316,21 @@ class TestRepositoryFiles:
             text = path.read_text(encoding="utf-8")
             for retired in PRODUCT_PAGE_IDS:
                 assert f"get.brightdata.com/{retired}" not in text, path.relative_to(ROOT)
+
+    def test_no_tracked_file_contains_a_retired_id(self):
+        """Covers what the site check and the tests above do not: docs/*.md, actors/, skills/, CHANGELOG.md."""
+        if not (ROOT / ".git").exists() or not shutil.which("git"):
+            pytest.skip("needs a git checkout to list the tracked files")
+        this_file = Path(__file__).resolve().relative_to(ROOT).as_posix()
+        patterns = [arg for retired in RETIRED_IDS for arg in ("-e", retired)]
+
+        found = subprocess.run(
+            ["git", "grep", "-l", "-F", *patterns, "--", ".", f":(exclude){this_file}"],
+            cwd=ROOT, capture_output=True, text=True, timeout=60,
+        )
+
+        assert found.returncode in (0, 1), found.stderr  # 1 = no match; anything else is a git error
+        assert found.stdout.splitlines() == [], "retired Bright Data link: use openosint-signup"
 
     def test_tool_rows_link_to_the_setup_page(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
