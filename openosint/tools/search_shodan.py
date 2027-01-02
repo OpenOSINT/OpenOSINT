@@ -118,8 +118,24 @@ async def run_shodan_osint(query: str, timeout_seconds: int = _DEFAULT_TIMEOUT, 
         return "Scan error: 'shodan' library is not installed. Install it with: pip install shodan"
 
     logger.info("Starting Shodan lookup for: %s", query)
+    timed_out = False
     try:
         api = shodan.Shodan(resolved_key, proxies=get_requests_proxies())
+        session = getattr(api, "_session", None)
+        if session is not None and hasattr(session, "request"):
+            orig_request = session.request
+
+            def _request_with_timeout(*args, **kwargs):
+                nonlocal timed_out
+                kwargs.setdefault("timeout", float(timeout_seconds))
+                try:
+                    return orig_request(*args, **kwargs)
+                except Exception as exc:
+                    if isinstance(exc, TimeoutError) or "timeout" in type(exc).__name__.lower():
+                        timed_out = True
+                    raise
+
+            session.request = _request_with_timeout
         if _is_ip_address(query):
             data = await asyncio.wait_for(
                 asyncio.to_thread(api.host, query),
@@ -138,6 +154,8 @@ async def run_shodan_osint(query: str, timeout_seconds: int = _DEFAULT_TIMEOUT, 
     except asyncio.TimeoutError:
         return f"Scan error: Shodan request timed out after {timeout_seconds}s."
     except shodan.APIError as exc:  # type: ignore
+        if timed_out:
+            return f"Scan error: Shodan request timed out after {timeout_seconds}s."
         logger.warning("Shodan API error: %s", exc)
         return f"Scan error: Shodan API error: {exc}"
     except OSINTError as exc:
