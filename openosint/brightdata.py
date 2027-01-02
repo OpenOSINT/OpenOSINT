@@ -83,11 +83,27 @@ PROMO_TEXT = (
     f"Promo code {PROMO_CODE}: 30% off your first SERP API / Web Unlocker payment, "
     f"until {PROMO_LAST_DAY.isoformat()}."
 )
-# Where to enter it (attribution needs it). Only on the Bright Data docs page and in `setup brightdata`.
+# Where to enter it (attribution needs it). Only on the Bright Data docs page, in `setup brightdata` and
+# in add_funds_hint().
 PROMO_HOW_TO = "Enter it in your Bright Data dashboard under Billing → Apply a promo code."
 # The promo sentence as it appears in published files, so the site build can rewrite or remove it.
 # PROMO_TEXT must keep this shape: "Promo code <code>: <text without a full stop>."
 PROMO_RE = re.compile(r" ?Promo code \S+: [^.\n]*\.")
+# The disclosure where the code appears without a referral link ("through this link" would be wrong).
+# PROMO_DOCS_URL says the code and the deposit match can be used together.
+PROMO_DOCS_URL = "https://docs.brightdata.com/general/account/billing-and-pricing/promo-codes"
+PROMO_CODE_DISCLOSURE = (
+    "It can be combined with the deposit match; OpenOSINT earns a referral commission if you use it."
+)
+
+# Bright Data's first-deposit match, with every figure. Source: DEPOSIT_MATCH_URL (read 2027-01-02).
+# Edit here to change it, or set it to "" to remove add_funds_hint() everywhere; then run
+# `python scripts/build_site.py`.
+DEPOSIT_MATCH_URL = "https://docs.brightdata.com/general/account/billing-and-pricing"
+DEPOSIT_MATCH_TEXT = (
+    "Bright Data's docs say it matches your first deposit dollar-for-dollar, up to $500, in credits to "
+    "use within 90 days; keeping them needs at least $5 of usage a month."
+)
 
 # Static catalogs (settings, web tool metadata) hold these; resolve() fills them at use time,
 # so the link reflects the surface and opt-out of the running process, not of import time.
@@ -161,6 +177,19 @@ def promo(today: datetime.date | None = None) -> str:
 def promo_how_to(today: datetime.date | None = None) -> str:
     """Where to enter the code, or "" whenever :func:`promo` is off."""
     return PROMO_HOW_TO if promo(today) else ""
+
+
+def add_funds_hint(today: datetime.date | None = None, *, published: bool = False) -> str:
+    """What makes adding funds cheaper: the deposit match and, while it runs, the promo code.
+
+    Referral links off: the deposit match alone. Investigation-only: "", that mode carries no offers.
+    ``published`` is for the site build, which ignores both settings like :func:`static_link`.
+    """
+    if not DEPOSIT_MATCH_TEXT or (investigation_only.is_on() and not published):
+        return ""
+    if not promo(today) or not (published or links_enabled()):
+        return DEPOSIT_MATCH_TEXT
+    return f"{DEPOSIT_MATCH_TEXT} {promo(today)} {promo_how_to(today)} {PROMO_CODE_DISCLOSURE}"
 
 
 def disclosure() -> str:
