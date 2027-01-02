@@ -2610,7 +2610,7 @@ wheels = [
 
 [[package]]
 name = "openosint"
-version = "2.44.1"
+version = "2.45.0"
 source = { editable = "." }
 dependencies = [
     { name = "aiohttp" },

@@ -9,6 +9,8 @@ OpenOSINT adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [2.45.0] — 2027-01-02
+
 ### Changed
 
 - Bright Data: the account-suspended message (HTTP 407) and the rate-limit message (HTTP 429, first time per process) now mention Bright Data's first-deposit match and, until 2027-03-13, the promo code, where to enter it and the referral disclosure. `OPENOSINT_NO_REFERRAL_LINKS=1` keeps only the deposit match; `OPENOSINT_INVESTIGATION_ONLY=1` removes the whole hint.

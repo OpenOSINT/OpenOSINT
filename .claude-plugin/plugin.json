@@ -1,6 +1,6 @@
 {
   "name": "openosint",
-  "version": "2.44.1",
+  "version": "2.45.0",
   "description": "Passive OSINT and external exposure checks for domains, IPs and organizations: skills /osint and /exposure plus the OpenOSINT MCP server (passive mode).",
   "author": { "name": "OpenOSINT", "url": "https://github.com/OpenOSINT" },
   "license": "MIT",
