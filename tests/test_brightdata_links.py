@@ -431,12 +431,33 @@ class TestPromoCode:
         running = bool(brightdata.promo())
         page = (ROOT / "docs" / "docs" / "bright-data" / "index.html").read_text(encoding="utf-8")
 
-        assert page.count(how_to) == (2 if running else 0)  # Referral links paragraph + step 1
+        assert page.count(how_to) == (3 if running else 0)  # Referral links, step 1, limits
         for path in TestRepositoryFiles()._files():
             if path.parent.name != "bright-data":
                 assert how_to not in path.read_text(encoding="utf-8"), path.relative_to(ROOT)
         message = missing_keys_message("scrape_url", ["BRIGHTDATA_API_KEY", "BRIGHTDATA_UNLOCKER_ZONE"])
         assert how_to not in message and how_to not in brightdata.dorks_hint("x.com", configured=False)
+
+    def test_add_funds_hint_expires_with_the_promo_and_keeps_the_deposit_match(self):
+        last = brightdata.PROMO_LAST_DAY
+
+        hint = brightdata.add_funds_hint(last)
+        assert brightdata.PROMO_TEXT in hint and "commission" in hint
+        assert brightdata.add_funds_hint(last + datetime.timedelta(days=1)) == brightdata.DEPOSIT_MATCH_TEXT
+
+    def test_an_empty_deposit_match_removes_the_whole_hint(self, monkeypatch):
+        monkeypatch.setattr(brightdata, "DEPOSIT_MATCH_TEXT", "")
+
+        assert brightdata.add_funds_hint(brightdata.PROMO_LAST_DAY) == ""
+
+    @pytest.mark.parametrize("env", [brightdata.OPT_OUT_ENV, "OPENOSINT_INVESTIGATION_ONLY"])
+    def test_the_published_hint_ignores_the_builders_environment(self, monkeypatch, env):
+        last = brightdata.PROMO_LAST_DAY
+        expected = brightdata.add_funds_hint(last)
+        monkeypatch.setenv(env, "1")
+
+        assert brightdata.add_funds_hint(last, published=True) == expected
+        assert brightdata.add_funds_hint(last) != expected
 
     def test_web_settings_show_the_promo_once_and_the_disclosure_on_every_field(self, monkeypatch):
         monkeypatch.setattr(brightdata, "promo", lambda today=None: brightdata.PROMO_TEXT)

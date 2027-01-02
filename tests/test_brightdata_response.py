@@ -6,6 +6,7 @@ import pytest
 
 import requests
 
+from openosint import brightdata, brightdata_response, investigation_only
 from openosint.brightdata_response import (
     BILLING_URL,
     STATUS_PAGE_URL,
@@ -126,6 +127,89 @@ class TestRateLimit:
 
         assert err.kind is Kind.RATE_LIMITED and err.stop_batch is False
         assert "1,000 requests/minute" in str(err) and BILLING_URL in str(err)
+
+
+MATCH = (
+    "Bright Data's docs say it matches your first deposit dollar-for-dollar, up to $500, in credits to "
+    "use within 90 days; keeping them needs at least $5 of usage a month."
+)
+OFFERS = (
+    f"{MATCH} Promo code openosintbd: 30% off your first SERP API / Web Unlocker payment, until 2027-03-13. "
+    "Enter it in your Bright Data dashboard under Billing → Apply a promo code. It can be combined with the "
+    "deposit match; OpenOSINT earns a referral commission if you use it."
+)
+SUSPENDED = (
+    "Bright Data suspended your account (HTTP 407, client_10020): the free credits ran out and the account "
+    "has no balance. Add funds at https://brightdata.com/cp/setting/billing."
+)
+RATE_LIMITED = (
+    "Bright Data rate limit (HTTP 429). Slow down and retry. Bright Data documents a limit of 1,000 "
+    "requests/minute for accounts without funds; adding funds lifts it: "
+    "https://brightdata.com/cp/setting/billing."
+)
+
+
+def _suspended() -> Resp:
+    return Resp(407, "", {"x-brd-err-code": "client_10020"})
+
+
+class TestAddFundsHint:
+    """The two messages that say to add funds carry Bright Data's offers; no other message does."""
+
+    @pytest.fixture(autouse=True)
+    def _fresh_process(self, monkeypatch):
+        monkeypatch.delenv(brightdata.OPT_OUT_ENV, raising=False)
+        monkeypatch.delenv(investigation_only.ENV, raising=False)
+        monkeypatch.setattr(brightdata_response, "_rate_limit_hint_shown", False)
+        monkeypatch.setattr(brightdata, "promo", lambda today=None: brightdata.PROMO_TEXT)
+
+    @pytest.fixture(params=["promo on", "promo expired", "referral links off", "investigation only"])
+    def hint(self, request, monkeypatch) -> str:
+        """Set up one mode and return the hint expected in it."""
+        if request.param == "promo on":
+            return f" {OFFERS}"
+        if request.param == "promo expired":
+            monkeypatch.setattr(brightdata, "promo", lambda today=None: "")
+        elif request.param == "referral links off":
+            monkeypatch.setenv(brightdata.OPT_OUT_ENV, "1")
+        else:
+            monkeypatch.setenv(investigation_only.ENV, "1")
+            return ""
+        return f" {MATCH}"
+
+    def test_the_suspended_message_in_each_mode(self, hint):
+        assert str(_classify(_suspended())) == SUSPENDED + hint
+
+    def test_the_rate_limit_message_in_each_mode(self, hint):
+        assert str(_classify(Resp(429, ""))) == RATE_LIMITED + hint
+
+    def test_the_rate_limit_hint_shows_once_per_process(self):
+        messages = [str(_classify(Resp(429, ""))) for _ in range(3)]
+
+        assert messages == [f"{RATE_LIMITED} {OFFERS}", RATE_LIMITED, RATE_LIMITED]
+
+    def test_the_suspended_hint_is_not_limited(self):
+        messages = [str(_classify(_suspended())) for _ in range(2)]
+
+        assert messages == [f"{SUSPENDED} {OFFERS}"] * 2
+
+    @pytest.mark.parametrize(
+        "response",
+        [
+            Resp(401, "Invalid token"),
+            Resp(400, 'zone "z" not found'),
+            Resp(400, "bad request"),
+            Resp(403, "policy"),
+            Resp(502, "Bad Gateway"),
+            Resp(502, "", {"x-brd-err-code": "client_10100"}),
+            Resp(200, "", {"x-brd-status-code": "403", "x-brd-error-code": "reject_block"}),
+            Resp(200, "", {"x-brd-status-code": "429"}),  # the target's own 429
+        ],
+    )
+    def test_no_other_message_carries_it(self, response):
+        message = str(_classify(response))
+
+        assert "deposit" not in message and "openosintbd" not in message and "commission" not in message
 
 
 class TestBrightDataSideErrors:

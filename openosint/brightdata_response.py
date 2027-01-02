@@ -18,7 +18,8 @@ One place decides what a failure means, from what Bright Data documents:
 * On the Direct API the outer status is 200 and the real one is ``x-brd-status-code``; messages that
   print a status next to an ``x-brd`` code use that one.
 
-Messages for existing users carry dashboard pages, never the referral link.
+Messages for existing users carry dashboard pages, never the referral link. The two that say to add
+funds also carry :func:`openosint.brightdata.add_funds_hint`.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from enum import Enum
 
 import requests
 
-from openosint.brightdata import BILLING_URL, TOKEN_URL, ZONE_CREATE_URL, ZONES_URL
+from openosint.brightdata import BILLING_URL, TOKEN_URL, ZONE_CREATE_URL, ZONES_URL, add_funds_hint
 from openosint.tools.exceptions import ToolExecutionError
 
 # Official Bright Data status page (confirmed by Bright Data): added to outage and timeout messages.
@@ -44,6 +45,9 @@ _BLOCK_ERROR_CODES = frozenset({"reject_block", "http_status"})
 _RETRY_HINT = "query temporarily blocked by Bright Data, retry after 15 seconds"
 _VERIFICATION_HINT = "search engine returned a verification page; not billed"
 _BLOCK_HINT = "the target blocked the request (captcha or protection page); a retry may succeed"
+
+# A 429 does not stop a batch, so its add-funds hint shows once per process, not on every failed query.
+_rate_limit_hint_shown = False
 
 
 class Kind(str, Enum):
@@ -146,6 +150,17 @@ def _service_error(status: int) -> BrightDataError:
     return _fail(message, Kind.SERVICE_ERROR, status, stop=True)
 
 
+def _rate_limited() -> BrightDataError:
+    global _rate_limit_hint_shown
+    hint = "" if _rate_limit_hint_shown else add_funds_hint()
+    _rate_limit_hint_shown = True
+    message = (
+        "Bright Data rate limit (HTTP 429). Slow down and retry. Bright Data documents a limit of 1,000 "
+        f"requests/minute for accounts without funds; adding funds lifts it: {BILLING_URL}. {hint}"
+    )
+    return _fail(message.rstrip(), Kind.RATE_LIMITED, 429)
+
+
 def classify(
     response, *, api_key: str, zone: str, zone_env: str, product: str
 ) -> BrightDataError | None:
@@ -160,9 +175,9 @@ def classify(
     if brd_code == SUSPENDED_CODE:
         message = (
             f"Bright Data suspended your account (HTTP {shown}, {SUSPENDED_CODE}): the free credits ran "
-            f"out and the account has no balance. Add funds at {BILLING_URL}."
+            f"out and the account has no balance. Add funds at {BILLING_URL}. {add_funds_hint()}"
         )
-        return _fail(message, Kind.ACCOUNT_SUSPENDED, shown, SUSPENDED_CODE, stop=True)
+        return _fail(message.rstrip(), Kind.ACCOUNT_SUSPENDED, shown, SUSPENDED_CODE, stop=True)
     if brd_code == USAGE_LIMIT_CODE:
         name = f" '{zone}'" if zone else ""
         message = (
@@ -194,11 +209,7 @@ def classify(
         )
         return _fail(message, Kind.FORBIDDEN, 403, brd_code)
     if status == 429 and brd_status is None:
-        message = (
-            "Bright Data rate limit (HTTP 429). Slow down and retry. Bright Data documents a limit of "
-            f"1,000 requests/minute for accounts without funds; adding funds lifts it: {BILLING_URL}"
-        )
-        return _fail(message, Kind.RATE_LIMITED, 429)
+        return _rate_limited()
     if brd_status is not None:
         if 200 <= brd_status < 300:
             return None

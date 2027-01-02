@@ -268,6 +268,7 @@ The requested page does not exist.
 <h2 id="usage-and-limits">Usage and limits</h2>
 <ul>
 <li>Check your remaining credits and add funds at <a href="https://brightdata.com/cp/setting/billing">brightdata.com/cp/setting/billing</a>.</li>
+<li>Bright Data's docs say it matches your first deposit dollar-for-dollar, up to $500, in credits to use within 90 days; keeping them needs at least $5 of usage a month. Promo code openosintbd: 30% off your first SERP API / Web Unlocker payment, until 2027-03-13. Enter it in your Bright Data dashboard under Billing → Apply a promo code. It can be combined with the deposit match; OpenOSINT earns a referral commission if you use it. Check the current terms in Bright Data's docs: <a href="https://docs.brightdata.com/general/account/billing-and-pricing">billing</a> and <a href="https://docs.brightdata.com/general/account/billing-and-pricing/promo-codes">promo codes</a>.</li>
 <li>When the free credits run out and your account has funds, requests continue and are billed. With no funds, Bright Data suspends the account until you add some (see the HTTP 407 message below). Credits renew on the 1st of each month and do not roll over.</li>
 <li>Accounts without deposited funds are limited to 1,000 requests a minute.</li>
 </ul>
@@ -281,7 +282,7 @@ The requested page does not exist.
 <p>For <code>scrape_url</code> the message says Web Unlocker and <code>BRIGHTDATA_UNLOCKER_ZONE</code>.</p>
 <pre><code class="language-text">Bright Data suspended your account (HTTP 407, client_10020): the free credits ran out and the account has no balance. Add funds at https://brightdata.com/cp/setting/billing.
 </code></pre>
-<p>Bright Data confirmed this response. Adding funds is the only fix; the token and zones are fine.</p>
+<p>Bright Data confirmed this response. Adding funds is the only fix; the token and zones are fine. The message goes on with the offers listed under <a href="#usage-and-limits">Usage and limits</a>, except with <code>OPENOSINT_INVESTIGATION_ONLY=1</code>; with <code>OPENOSINT_NO_REFERRAL_LINKS=1</code> it leaves out the promo code.</p>
 <pre><code class="language-text">Bright Data zone 'NAME' reached its usage limit (HTTP 502, client_10100). Raise or remove the limit at https://brightdata.com/cp/zones.
 </code></pre>
 <p>A usage limit set on the zone itself, not your credits (<a href="https://docs.brightdata.com/proxy-networks/errorCatalog">Bright Data error catalog</a>).</p>

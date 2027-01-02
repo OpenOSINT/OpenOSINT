@@ -134,6 +134,7 @@ The requested page does not exist.
 ## Usage and limits
 
 - Check your remaining credits and add funds at [brightdata.com/cp/setting/billing](https://brightdata.com/cp/setting/billing).
+- %%BRIGHTDATA_ADD_FUNDS%% Check the current terms in Bright Data's docs: [billing](https://docs.brightdata.com/general/account/billing-and-pricing) and [promo codes](https://docs.brightdata.com/general/account/billing-and-pricing/promo-codes).
 - When the free credits run out and your account has funds, requests continue and are billed. With no funds, Bright Data suspends the account until you add some (see the HTTP 407 message below). Credits renew on the 1st of each month and do not roll over.
 - Accounts without deposited funds are limited to 1,000 requests a minute.
 
@@ -157,7 +158,7 @@ For `scrape_url` the message says Web Unlocker and `BRIGHTDATA_UNLOCKER_ZONE`.
 Bright Data suspended your account (HTTP 407, client_10020): the free credits ran out and the account has no balance. Add funds at https://brightdata.com/cp/setting/billing.
 ```
 
-Bright Data confirmed this response. Adding funds is the only fix; the token and zones are fine.
+Bright Data confirmed this response. Adding funds is the only fix; the token and zones are fine. The message goes on with the offers listed under [Usage and limits](#usage-and-limits), except with `OPENOSINT_INVESTIGATION_ONLY=1`; with `OPENOSINT_NO_REFERRAL_LINKS=1` it leaves out the promo code.
 
 ```text
 Bright Data zone 'NAME' reached its usage limit (HTTP 502, client_10100). Raise or remove the limit at https://brightdata.com/cp/zones.

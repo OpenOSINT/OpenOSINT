@@ -172,12 +172,13 @@ def noise_markdown() -> str:
 
 def token_values() -> dict[str, str]:
     from openosint.agent import DEFAULT_ANTHROPIC_MODEL
-    from openosint.brightdata import promo, promo_how_to, static_link
+    from openosint.brightdata import add_funds_hint, promo, promo_how_to, static_link
     from openosint.tool_policy import DEFAULT_MAX_CALLS, DEFAULT_MAX_CALLS_MULTI
 
     return {
         "VERSION": project_version(),
         "BRIGHTDATA_LINK_DOCS": static_link("docs", "docs"),
+        "BRIGHTDATA_ADD_FUNDS": add_funds_hint(published=True),
         "BRIGHTDATA_PROMO_HOW_TO": promo_how_to(),
         "BRIGHTDATA_PROMO": promo(),  # "" once expired: --check then fails until the site is rebuilt
         "MAX_CALLS": str(DEFAULT_MAX_CALLS),

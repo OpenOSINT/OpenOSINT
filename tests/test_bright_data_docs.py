@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from openosint import brightdata
 from openosint.brightdata_response import classify
 from openosint.tools import scrape_url, search_dorks_live, search_footprint
 
@@ -118,7 +119,17 @@ class TestTroubleshootingQuotesTheCode:
         ]
 
         for message in messages:
-            assert message in page, message
+            # The page shows the offers once, under "Usage and limits", not inside the quote.
+            quoted = message.removesuffix(f" {brightdata.add_funds_hint()}")
+            assert quoted in page, quoted
+
+    def test_usage_and_limits_shows_the_offers_and_links_their_source(self, page):
+        limits = page.split("## Usage and limits")[1].split("## Troubleshooting")[0]
+        bullet = next(line for line in limits.splitlines() if "%%BRIGHTDATA_ADD_FUNDS%%" in line)
+
+        assert f"]({brightdata.DEPOSIT_MATCH_URL})" in bullet
+        assert f"]({brightdata.PROMO_DOCS_URL})" in bullet
+        assert "matches your first deposit dollar-for-dollar" in BUILT.read_text(encoding="utf-8")
 
     def test_the_scrape_url_variant_the_page_describes_exists(self):
         message = _message(
