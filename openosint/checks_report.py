@@ -284,7 +284,7 @@ def group_check(entry: str, outcome: Outcome, failed_parts: list[str]) -> dict[s
 
 def lost(tool: str, tool_input: object) -> Check:
     """A check that started and gave no result, because the connection or the stream broke."""
-    return Check(tool, target_of(tool_input), known_outcome=Outcome.NOT_CHECKED, is_lost=True)
+    return Check(tool, target_of(tool_input, tool), known_outcome=Outcome.NOT_CHECKED, is_lost=True)
 
 
 def section(checks: list[Check], earlier: list[Check] | tuple[Check, ...] = ()) -> str:
@@ -380,9 +380,60 @@ def checks_from_text(text: str) -> list[Check]:
     return found
 
 
-def target_of(tool_input: object) -> str:
+_TOOL_TARGET_ARG: dict[str, str] = {
+    "search_email": "email",
+    "search_username": "username",
+    "search_leakcheck": "query",
+    "search_breach": "email",
+    "search_whois": "domain",
+    "search_ip": "ip",
+    "search_domain": "domain",
+    "generate_dorks": "target",
+    "search_paste": "query",
+    "search_phone": "phone",
+    "search_shodan": "query",
+    "search_virustotal": "target",
+    "search_censys": "target",
+    "search_ip2location": "ip",
+    "search_abuseipdb": "ip",
+    "search_github": "query",
+    "search_rdap": "domain",
+    "search_dns": "domain",
+    "search_gdelt_geo": "query",
+    "search_dorks_live": "target",
+    "scrape_url": "url",
+    "search_footprint": "target",
+}
+
+_FALLBACK_TARGET_KEYS: tuple[str, ...] = (
+    "target",
+    "query",
+    "domain",
+    "ip",
+    "email",
+    "username",
+    "url",
+    "phone",
+)
+
+
+def target_of(tool_input: object, tool: str = "") -> str:
     """The text a tool was asked about, for the list."""
-    # search_type says what the target is; it is never the target.
-    values = [v for k, v in tool_input.items() if k != "search_type"] if isinstance(tool_input, dict) else [tool_input]
-    first = next((v for v in values if isinstance(v, str) and v.strip()), "")
+    first = ""
+    if isinstance(tool_input, dict):
+        named_key = _TOOL_TARGET_ARG.get(tool)
+        if named_key and isinstance(tool_input.get(named_key), str) and tool_input[named_key].strip():
+            first = tool_input[named_key]
+        else:
+            for key in _FALLBACK_TARGET_KEYS:
+                value = tool_input.get(key)
+                if isinstance(value, str) and value.strip():
+                    first = value
+                    break
+            else:
+                # search_type says what the target is; it is never the target.
+                values = [v for k, v in tool_input.items() if k != "search_type"]
+                first = next((v for v in values if isinstance(v, str) and v.strip()), "")
+    elif isinstance(tool_input, str) and tool_input.strip():
+        first = tool_input
     return re.sub(r"[\s()*,;#<>`]+", " ", first).strip()[:80]

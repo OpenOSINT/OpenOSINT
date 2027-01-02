@@ -749,7 +749,7 @@ class _BudgetedRun:
         with use_budget(budget or ToolBudget()):
             response = await self._run(prompt, on_tool_call, tool_calls)  # type: ignore[attr-defined]
         earlier = self._checks
-        new = [Check(c.name, target_of(c.input), c.result) for c in tool_calls]
+        new = [Check(c.name, target_of(c.input, c.name), c.result) for c in tool_calls]
         self._checks = [*earlier, *new]  # a later message may sum up earlier results
         has_text = bool(response.content) and not response.error
         return replace(
