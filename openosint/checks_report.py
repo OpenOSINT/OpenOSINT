@@ -91,6 +91,22 @@ _TOPICS: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = tuple(
         (r"github|repositor", {"search_github"}),
         (r"search[- ]engine|web mentions?|google results?", {"search_dorks_live", "search_footprint"}),
         (r"phone|carrier", {"search_phone"}),
+        (r"\bshodan\b", {"search_shodan"}),
+        (r"\bcensys\b", {"search_censys"}),
+        (r"\bvirus\s*total\b", {"search_virustotal"}),
+        (r"\babuseipdb\b", {"search_abuseipdb"}),
+        (r"\bip2location\b", {"search_ip2location"}),
+        (r"\bipinfo\b", {"search_ip"}),
+        (r"\bleakcheck\b", {"search_leakcheck"}),
+        (r"\bhave\s*i\s*been\s*pwned\b|\bhibp\b", {"search_breach"}),
+        (r"\bpsbdmp\b", {"search_paste"}),
+        (r"\brdap\b", {"search_rdap"}),
+        (r"\bgdelt\b", {"search_gdelt_geo"}),
+        (r"\bsherlock\b", {"search_username"}),
+        (r"\bholehe\b", {"search_email"}),
+        (r"\bsublist3r\b", {"search_domain"}),
+        (r"\bphoneinfoga\b", {"search_phone"}),
+        (r"\bbright\s*data\b", {"search_dorks_live", "search_footprint"}),
     )
 )
 _ABSENCE_RE = re.compile(
